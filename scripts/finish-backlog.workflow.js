@@ -119,7 +119,7 @@ const CONFIG = {
   // Generated files the implementer and docs agent must never hand-edit.
   generated: "scripts/guardrails/*.json (regenerate only for dependencies the brief approves)",
   // agent-check targets the implementer may run for its inner loop. Never auto or full.
-  targetedChecks: ["tasks", "structure", "guardrails", "generated", "harness-tests", "lint", "test", "build"],
+  targetedChecks: ["tasks", "structure", "guardrails", "generated", "harness-tests", "lint", "maintainability", "test", "build"],
   // Exact commit trailer, matching the harness's attribution rule for this repo.
   commitTrailer: "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
   // What grades a brief. A change to any of these halts for owner review unless the brief has
@@ -145,12 +145,17 @@ const CONFIG = {
     ".prettierrc",
     ".prettierignore",
     "commitlint.config.js",
+    "scripts/maintainability/**",
+    "eslint.maintainability.config.mjs",
+    ".dependency-cruiser.cjs",
+    "knip.json",
     ".github/workflows/**",
   ],
   // Read-only reporters the cleanup agent runs to find leftovers — e.g. the maintainability skill's
   // dead-code and duplication tools. Never a fixer. Empty: the agent finds leftovers by reading.
   cleanupTools: [
-    // "npx knip --reporter compact",
+    "npx knip --reporter compact --no-exit-code",
+    "npx jscpd src --silent --reporters consoleFull",
   ],
 };
 // Cheap model for the roles that only run commands and report raw output (snapshot, stage,

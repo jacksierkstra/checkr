@@ -1,0 +1,130 @@
+{
+  "$comment": "Maintainability ratchet for checkr. thresholds records each limit, the tool that enforces it, and why; the limit itself lives in that tool's config. signals are run by ratchet.mjs: {tmp} is a temp dir outside the repo.",
+  "thresholds": [
+    {
+      "signal": "cognitive complexity per function",
+      "max": 15,
+      "enforcedBy": "eslint.maintainability.config.mjs (sonarjs/cognitive-complexity)",
+      "why": "Above ~15 an agent edits a function without holding all of its branches in context."
+    },
+    {
+      "signal": "function length",
+      "max": 60,
+      "enforcedBy": "eslint.maintainability.config.mjs (max-lines-per-function)",
+      "why": "A function longer than a screen is read partially and changed wrongly."
+    },
+    {
+      "signal": "file length",
+      "max": 400,
+      "enforcedBy": "eslint.maintainability.config.mjs (max-lines)",
+      "why": "Large files cost every task that opens them; they usually hide two modules."
+    },
+    {
+      "signal": "parameters per function",
+      "max": 4,
+      "enforcedBy": "eslint.maintainability.config.mjs (max-params)",
+      "why": "Long parameter lists invite wrong argument order; pass an object."
+    },
+    {
+      "signal": "nesting depth",
+      "max": 4,
+      "enforcedBy": "eslint.maintainability.config.mjs (max-depth)",
+      "why": "Deep nesting hides which conditions hold at the innermost line; return early instead."
+    },
+    {
+      "signal": "dead code",
+      "max": 0,
+      "enforcedBy": "knip (knip.json)",
+      "why": "Unused files and exports are slop agents copy as if they were live patterns."
+    },
+    {
+      "signal": "duplication",
+      "max": "5% total, no new clones",
+      "enforcedBy": "jscpd",
+      "why": "Copies drift apart; one fix lands in one of them. Tests are included by owner decision."
+    },
+    {
+      "signal": "architecture",
+      "max": 0,
+      "enforcedBy": ".dependency-cruiser.cjs",
+      "why": "Cycles and wrong-way imports make every change touch more than it should."
+    }
+  ],
+  "signals": [
+    {
+      "name": "lint-metrics",
+      "cmd": "npx",
+      "args": [
+        "eslint",
+        "--config",
+        "eslint.maintainability.config.mjs",
+        "--no-inline-config",
+        "--format",
+        "json",
+        "src"
+      ],
+      "parser": "eslint-json",
+      "rules": [
+        "sonarjs/cognitive-complexity",
+        "max-lines",
+        "max-lines-per-function",
+        "max-params",
+        "max-depth"
+      ],
+      "fix": "Run npm ci."
+    },
+    {
+      "name": "dead-code",
+      "cmd": "npx",
+      "args": [
+        "knip",
+        "--reporter",
+        "json",
+        "--no-exit-code"
+      ],
+      "parser": "knip-json",
+      "fix": "Run npm ci.",
+      "$comment": "No knip/unresolved: knip misreads the ts-patch plugin entries in tsconfig.json, and the build already fails on an unresolved import.",
+      "rules": [
+        "knip/files",
+        "knip/dependencies",
+        "knip/devDependencies",
+        "knip/unlisted",
+        "knip/binaries",
+        "knip/exports",
+        "knip/types",
+        "knip/enumMembers",
+        "knip/duplicates"
+      ]
+    },
+    {
+      "name": "duplication",
+      "cmd": "npx",
+      "args": [
+        "jscpd",
+        "src",
+        "--reporters",
+        "json",
+        "--output",
+        "{tmp}",
+        "--silent"
+      ],
+      "reportFile": "{tmp}/jscpd-report.json",
+      "parser": "jscpd-json",
+      "maxPercentage": 5,
+      "fix": "Run npm ci."
+    },
+    {
+      "name": "architecture",
+      "cmd": "npx",
+      "args": [
+        "depcruise",
+        "src",
+        "--output-type",
+        "json"
+      ],
+      "parser": "depcruise-json",
+      "fix": "Run npm ci."
+    }
+  ]
+}

@@ -37,15 +37,18 @@ const SAMPLES = {
   "src/AGENTS.md": ALWAYS_ON,
   "src/CLAUDE.md": ALWAYS_ON,
   ".scratch/notes.md": ALWAYS_ON,
-  "src/benchmark/run.ts": [...ALWAYS_ON, "lint"],
-  "src/lib/xml/parser.test.ts": [...ALWAYS_ON, "lint", "test"],
-  "src/index.ts": [...ALWAYS_ON, "lint", "build", "test"],
+  "src/benchmark/run.ts": [...ALWAYS_ON, "lint", "maintainability"],
+  "src/lib/xml/parser.test.ts": [...ALWAYS_ON, "lint", "maintainability", "test"],
+  "src/index.ts": [...ALWAYS_ON, "lint", "maintainability", "build", "test"],
   "scripts/agent-check.mjs": ORDER,
   ".claude/commands/x.md": ORDER,
   "package.json": ORDER,
   "tsconfig.build.json": ORDER,
   "vitest.config.ts": ORDER,
   ".prettierrc": ORDER,
+  "knip.json": ORDER,
+  ".dependency-cruiser.cjs": ORDER,
+  "eslint.maintainability.config.mjs": ORDER,
 };
 // --------------------------------------------------------------------------------------------------
 

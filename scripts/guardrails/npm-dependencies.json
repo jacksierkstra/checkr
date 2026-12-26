@@ -8,9 +8,13 @@
     "dev:@typescript-eslint/eslint-plugin",
     "dev:@typescript-eslint/parser",
     "dev:@vitest/coverage-v8",
+    "dev:dependency-cruiser",
     "dev:eslint",
     "dev:eslint-plugin-prettier",
+    "dev:eslint-plugin-sonarjs",
+    "dev:jscpd",
     "dev:jsdom",
+    "dev:knip",
     "dev:prettier",
     "dev:rimraf",
     "dev:ts-node",
@@ -19,5 +23,11 @@
     "dev:typescript",
     "dev:typescript-transform-paths",
     "dev:vitest"
-  ]
+  ],
+  "approvedBy": {
+    "dev:dependency-cruiser": "CK-003",
+    "dev:eslint-plugin-sonarjs": "CK-003",
+    "dev:jscpd": "CK-003",
+    "dev:knip": "CK-003"
+  }
 }

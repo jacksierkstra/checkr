@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/*.{mjs,workflow.js}",
+    "scripts/guardrails/*.mjs",
+    "scripts/maintainability/*.mjs",
+    "eslint.maintainability.config.mjs"
+  ],
+  "project": ["src/**/*.ts", "scripts/**/*.{js,mjs}"],
+  "paths": {
+    "@lib/*.js": ["./src/lib/*.ts"],
+    "@lib/*": ["./src/lib/*.ts"],
+    "@benchmark/*.js": ["./src/benchmark/*.ts"],
+    "@benchmark/*": ["./src/benchmark/*.ts"]
+  },
+  "ignoreDependencies": ["jscpd", "typescript-transform-paths"]
+}

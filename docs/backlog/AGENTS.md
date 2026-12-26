@@ -12,7 +12,8 @@ Tracker for build work. Decisions live in AGENTS.md and the canonical docs (ADRs
 
 Ids are `CK-NNN`, never reused. Priority `P1`–`P3`. Optional frontmatter `touches_harness: true`
 marks a brief whose purpose is to change what grades briefs (checks, their config, tests); the batch
-workflow runs it only when the owner approves it for that run.
+workflow runs it only when the owner approves it for that run. A brief that fixes a baselined
+maintainability finding needs it too, because `--shrink` rewrites `scripts/maintainability/baseline.json`.
 
 `## Verification` holds backticked commands only, one per bullet (`` - `node scripts/agent-check.mjs auto` ``):
 the batch workflow runs each from the committed brief and halts on a bullet that is not one.

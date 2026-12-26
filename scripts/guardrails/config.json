@@ -20,6 +20,26 @@
       "rule": "A superseded ADR is named (ADR-NNNN) by a brief that removes its remnants",
       "enforcedBy": "scripts/guardrails/check.mjs (invariant supersededWithoutRemoval)",
       "why": "An overturned decision leaves code, config and docs behind; without a tracked removal brief they linger as slop that agents copy."
+    },
+    {
+      "rule": "No new function over 15 cognitive complexity, 60 lines, 4 parameters or nesting depth 4, and no new file over 400 lines",
+      "enforcedBy": "scripts/maintainability/ratchet.mjs (signal lint-metrics)",
+      "why": "Agents edit long or branching code without holding all of it in context."
+    },
+    {
+      "rule": "No new unused file, export, type or dependency",
+      "enforcedBy": "scripts/maintainability/ratchet.mjs (signal dead-code)",
+      "why": "Agents copy dead code as if it were a live pattern."
+    },
+    {
+      "rule": "No new copy-pasted block",
+      "enforcedBy": "scripts/maintainability/ratchet.mjs (signal duplication)",
+      "why": "A fix lands in one of the copies."
+    },
+    {
+      "rule": "Imports point one way (core, validator, xsd, xml, types), without cycles; only src/lib/xml/parser.ts imports @xmldom/xmldom",
+      "enforcedBy": "scripts/maintainability/ratchet.mjs (signal architecture, .dependency-cruiser.cjs)",
+      "why": "The three responsibilities stay separable (ADR-017 for the DOM fallback)."
     }
   ],
   "disableAllowlist": []

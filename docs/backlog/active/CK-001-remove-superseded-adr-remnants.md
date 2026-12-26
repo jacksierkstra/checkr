@@ -8,6 +8,7 @@ depends_on: []
 required_context: [docs/adr/ADR-017-native-domparser.md, src/lib/xsd/pipeline/steps/list.ts]
 optional_context: []
 estimate: S
+touches_harness: true
 ---
 
 ## Context

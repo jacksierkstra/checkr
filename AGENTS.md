@@ -38,8 +38,10 @@ files you will change, and the verification command.
 - `src/index.ts` exports only `Checkr`, `ValidationResult`, `ValidationError` and `ValidationErrorCode`.
   Everything else is internal (ADR-021). Enforced by `guardrails`.
 - No new dependency without owner approval. The only runtime dependency is `@xmldom/xmldom`, the
-  `DOMParser` fallback for Node.js (ADR-017); only `src/lib/xml/parser.ts` may import it. The inventory
-  is enforced by `guardrails`.
+  `DOMParser` fallback for Node.js (ADR-017); only `src/lib/xml/parser.ts` may import it. Enforced by
+  `guardrails` (the inventory) and `maintainability` (the import).
+- Imports in `src/lib/` point one way: `core`, `validator`, `xsd`, `xml`, `types`. No cycles. Enforced by
+  `maintainability`.
 - Output is ESM-only. Never add a `require` export condition or CJS output (ADR-022).
 - Do not implement `xs:import`, `xs:include` or `xs:redefine`: they need external or multi-document
   loading, which the API does not support (ADR-009).
@@ -76,6 +78,7 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | Library source, behaviour | `test` |
 | Types, exports, module paths | `build` |
 | Formatting or lint (auto-fix: `npm run lint:fix`, `npm run format`) | `lint` |
+| Function size, duplication, dead code, layers | `maintainability` |
 | Briefs or the ledger | `tasks` |
 | Docs, paths or commands named in docs | `structure` |
 | Dependencies or `src/index.ts` exports | `guardrails` |
@@ -94,15 +97,21 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^[^/]+\.md$` | always-on only | root docs; always-on structure check covers them |
 | `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on checks cover them |
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
-| `^src\/benchmark\/` | `lint` | benchmark; not built or tested |
-| `^src\/.*\.test\.ts$` | `lint`, `test` | tests; excluded from the build |
-| `^src\/` | `lint`, `build`, `test` | library source |
+| `^src\/benchmark\/` | `lint`, `maintainability` | benchmark; not built or tested |
+| `^src\/.*\.test\.ts$` | `lint`, `maintainability`, `test` | tests; excluded from the build |
+| `^src\/` | `lint`, `maintainability`, `build`, `test` | library source |
 | `^scripts\/` | everything | harness scripts |
 | `^\.claude\/` | everything | harness commands |
-| `^(package(-lock)?\.json\|tsconfig(\.build)?\.json\|(vitest\|eslint)\.config\.[jt]s\|\.prettier(rc\|ignore))$` | everything | shared build config |
+| `^(package(-lock)?\.json\|tsconfig(\.build)?\.json\|(vitest\|eslint)\.config\.[jt]s\|\.prettier(rc\|ignore)\|knip\.json\|\.dependency-cruiser\.cjs\|eslint\.maintainability\.config\.mjs)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
 CI runs raw commands, never `agent-check`: today only `npm test`, so `lint` and `build` are proven locally.
+
+## Maintainability
+The ratchet (`node scripts/maintainability/ratchet.mjs`) fails new complexity, size, dead-code,
+duplication and layering findings. Never add to its baseline to pass; fix or report. When you fix a
+listed finding, run it with `--shrink`; only the owner runs `--init`. While you write code:
+`docs/maintainability.md`.
 
 ## Definition of Done
 The change is complete, every rule above holds, the targeted check passes, then `auto` passes.
