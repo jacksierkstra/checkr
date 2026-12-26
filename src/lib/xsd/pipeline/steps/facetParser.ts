@@ -23,7 +23,9 @@ export const parseRestrictionFacets = (restriction: Element): Partial<Restrictio
 
   const enumNodes = restriction.getElementsByTagNameNS(XSD_NAMESPACE, "enumeration");
   if (enumNodes.length > 0) {
-    facets.enumeration = Array.from(enumNodes).map((enumNode) => enumNode.getAttribute("value") || "");
+    facets.enumeration = Array.from(enumNodes).map(
+      (enumNode) => enumNode.getAttribute("value") || "",
+    );
   }
 
   const patternEls = restriction.getElementsByTagNameNS(XSD_NAMESPACE, "pattern");
@@ -33,7 +35,8 @@ export const parseRestrictionFacets = (restriction: Element): Partial<Restrictio
       .map((el) => el.getAttribute("value"))
       .filter((v): v is string => v !== null && v.length > 0);
     if (patterns.length > 0) {
-      facets.pattern = patterns.length === 1 ? patterns[0] : patterns.map((p) => `(?:${p})`).join("|");
+      facets.pattern =
+        patterns.length === 1 ? patterns[0] : patterns.map((p) => `(?:${p})`).join("|");
     }
   }
 

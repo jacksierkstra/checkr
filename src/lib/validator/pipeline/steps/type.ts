@@ -10,7 +10,10 @@ function normalizeWhiteSpace(raw: string, mode: "preserve" | "replace" | "collap
     case "replace":
       return raw.replace(/[\t\n\r]/g, " ");
     case "collapse":
-      return raw.replace(/[\t\n\r]/g, " ").replace(/\s+/g, " ").trim();
+      return raw
+        .replace(/[\t\n\r]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
   }
 }
 
@@ -488,7 +491,11 @@ export const validateType: NodeValidationStep = (node, schema) => {
       break;
     }
     case "xs:duration":
-      if (!/^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(text) || text === "P" || text === "-P") {
+      if (
+        !/^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(text) ||
+        text === "P" ||
+        text === "-P"
+      ) {
         errors.push({
           code: "TYPE_MISMATCH",
           message: `Element <${schema.name}> must be a valid ISO 8601 duration (e.g. P1Y2M3DT4H), but found "${text}".`,
@@ -573,7 +580,7 @@ export const validateType: NodeValidationStep = (node, schema) => {
       }
       break;
     case "xs:base64Binary":
-      if (!/^[A-Za-z0-9+/\s]*={0,2}$/.test(text) || (text.replace(/\s/g, "").length % 4 !== 0)) {
+      if (!/^[A-Za-z0-9+/\s]*={0,2}$/.test(text) || text.replace(/\s/g, "").length % 4 !== 0) {
         errors.push({
           code: "TYPE_MISMATCH",
           message: `Element <${schema.name}> must be valid Base64-encoded binary, but found "${text}".`,

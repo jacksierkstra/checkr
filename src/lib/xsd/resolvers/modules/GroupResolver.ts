@@ -2,7 +2,12 @@ import { XSDElement, XSDAttribute } from "@lib/types/xsd.js";
 import { IGroupResolver } from "./interfaces.js";
 
 export class GroupResolver implements IGroupResolver {
-  constructor(private schema: { groups?: Record<string, XSDElement[]>; attributeGroups?: Record<string, XSDAttribute[]> }) {}
+  constructor(
+    private schema: {
+      groups?: Record<string, XSDElement[]>;
+      attributeGroups?: Record<string, XSDAttribute[]>;
+    },
+  ) {}
 
   resolveGroups(element: XSDElement): XSDElement {
     return this.resolveElement(element, new Set());
@@ -30,7 +35,9 @@ export class GroupResolver implements IGroupResolver {
       resolved.extension = {
         ...resolved.extension,
         attributes: this.resolveAttributes(resolved.extension.attributes, stack),
-        children: resolved.extension.children ? this.expandChildren(resolved.extension.children, stack) : undefined,
+        children: resolved.extension.children
+          ? this.expandChildren(resolved.extension.children, stack)
+          : undefined,
         choices: resolved.extension.choices?.map((choice) => ({
           ...choice,
           elements: this.expandChildren(choice.elements, stack) ?? [],
@@ -42,7 +49,9 @@ export class GroupResolver implements IGroupResolver {
       resolved.restriction = {
         ...resolved.restriction,
         attributes: this.resolveAttributes(resolved.restriction.attributes, stack),
-        children: resolved.restriction.children ? this.expandChildren(resolved.restriction.children, stack) : undefined,
+        children: resolved.restriction.children
+          ? this.expandChildren(resolved.restriction.children, stack)
+          : undefined,
         choices: resolved.restriction.choices?.map((choice) => ({
           ...choice,
           elements: this.expandChildren(choice.elements, stack) ?? [],
@@ -53,7 +62,10 @@ export class GroupResolver implements IGroupResolver {
     return resolved;
   }
 
-  private expandChildren(children: XSDElement[] | undefined, stack: Set<string>): XSDElement[] | undefined {
+  private expandChildren(
+    children: XSDElement[] | undefined,
+    stack: Set<string>,
+  ): XSDElement[] | undefined {
     if (!children || children.length === 0) return children;
 
     return children.flatMap((child) => {
@@ -83,7 +95,10 @@ export class GroupResolver implements IGroupResolver {
     });
   }
 
-  private resolveAttributes(attributes: XSDAttribute[] | undefined, stack: Set<string>): XSDAttribute[] | undefined {
+  private resolveAttributes(
+    attributes: XSDAttribute[] | undefined,
+    stack: Set<string>,
+  ): XSDAttribute[] | undefined {
     if (!attributes || attributes.length === 0) return attributes;
 
     return attributes.flatMap((attr) => {
@@ -97,7 +112,9 @@ export class GroupResolver implements IGroupResolver {
       }
 
       stack.add(attr.attributeGroupRef);
-      const expanded = group.flatMap((groupAttr) => this.resolveAttributes([groupAttr], stack) ?? []);
+      const expanded = group.flatMap(
+        (groupAttr) => this.resolveAttributes([groupAttr], stack) ?? [],
+      );
       stack.delete(attr.attributeGroupRef);
       return expanded.length > 0 ? expanded : [attr];
     });

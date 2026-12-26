@@ -6,7 +6,10 @@ import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
-function matchesNamespaceConstraint(ns: string | null | undefined, constraint: string | undefined): boolean {
+function matchesNamespaceConstraint(
+  ns: string | null | undefined,
+  constraint: string | undefined,
+): boolean {
   if (!constraint) return true;
   if (constraint === "##local") return !ns;
   if (constraint.startsWith("##other:")) {
@@ -156,7 +159,9 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
   const declaredAttributes = schema.attributes ?? [];
 
   const errors: ValidationError[] = declaredAttributes.flatMap((attr: XSDAttribute) => {
-    const value = attr.namespace ? node.getAttributeNS(attr.namespace, attr.name) : node.getAttribute(attr.name);
+    const value = attr.namespace
+      ? node.getAttributeNS(attr.namespace, attr.name)
+      : node.getAttribute(attr.name);
     const attrErrors: ValidationError[] = [];
 
     if (attr.use === "prohibited") {
@@ -196,7 +201,13 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
 
     // Type validation for present, non-empty values
     if (effectiveValue !== null && effectiveValue.trim() !== "") {
-      const typeError = validateAttrType(attr.name, schema.name, effectiveValue, attr.type, schema.notations);
+      const typeError = validateAttrType(
+        attr.name,
+        schema.name,
+        effectiveValue,
+        attr.type,
+        schema.notations,
+      );
       if (typeError) attrErrors.push(typeError);
       attrErrors.push(...validateAttrFacets(attr.name, schema.name, effectiveValue, attr));
     }
@@ -205,7 +216,8 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
   });
 
   // Check for unexpected attributes (attributes in XML not declared in schema)
-  const strictWildcard = schema.allowAnyAttribute && schema.anyAttributeProcessContents === "strict";
+  const strictWildcard =
+    schema.allowAnyAttribute && schema.anyAttributeProcessContents === "strict";
   if (!schema.allowAnyAttribute || strictWildcard) {
     Array.from(node.attributes).forEach((attr) => {
       // Allow xmlns namespace declarations and xsi:* attributes
@@ -213,7 +225,9 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
       if (attr.namespaceURI === XSI_NAMESPACE) return;
       if (attr.name === "xmlns" || attr.name.startsWith("xmlns:")) return;
 
-      const declared = declaredAttributes.some((declaredAttr) => matchesSchemaAttribute(attr, declaredAttr));
+      const declared = declaredAttributes.some((declaredAttr) =>
+        matchesSchemaAttribute(attr, declaredAttr),
+      );
       if (!declared) {
         errors.push({
           code: "ATTRIBUTE_INVALID",
@@ -229,7 +243,9 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
       if (attr.namespaceURI === XSI_NAMESPACE) return;
       if (attr.name === "xmlns" || attr.name.startsWith("xmlns:")) return;
       // Check if declared (declared attrs are always allowed)
-      const declared = declaredAttributes.some((declaredAttr) => matchesSchemaAttribute(attr, declaredAttr));
+      const declared = declaredAttributes.some((declaredAttr) =>
+        matchesSchemaAttribute(attr, declaredAttr),
+      );
       if (declared) return;
       if (!matchesNamespaceConstraint(attr.namespaceURI, schema.anyAttributeNamespace)) {
         errors.push({

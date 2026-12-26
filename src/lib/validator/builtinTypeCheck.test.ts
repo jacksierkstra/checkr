@@ -59,14 +59,14 @@ describe("isValidBuiltinType", () => {
     ["xs:NCName", "1invalid", false],
     // xs:long — 64-bit signed range
     ["xs:long", "0", true],
-    ["xs:long", "9223372036854775807", true],   // INT64_MAX
-    ["xs:long", "-9223372036854775808", true],  // INT64_MIN
-    ["xs:long", "9223372036854775808", false],  // INT64_MAX + 1
+    ["xs:long", "9223372036854775807", true], // INT64_MAX
+    ["xs:long", "-9223372036854775808", true], // INT64_MIN
+    ["xs:long", "9223372036854775808", false], // INT64_MAX + 1
     ["xs:long", "-9223372036854775809", false], // INT64_MIN - 1
     ["xs:long", "3.14", false],
     // xs:unsignedLong — 64-bit unsigned range
     ["xs:unsignedLong", "0", true],
-    ["xs:unsignedLong", "18446744073709551615", true],  // UINT64_MAX
+    ["xs:unsignedLong", "18446744073709551615", true], // UINT64_MAX
     ["xs:unsignedLong", "18446744073709551616", false], // UINT64_MAX + 1
     ["xs:unsignedLong", "-1", false],
     ["xs:ID", "myId", true],
@@ -92,10 +92,7 @@ describe("isValidBuiltinType", () => {
     ["xs:base64Binary", "SGVsbG8=", true],
     ["xs:base64Binary", "!!!", false],
     ["xs:unknownCustomType", "any value", true],
-  ])(
-    "isValidBuiltinType(%s, %s) === %s",
-    (type: string, value: string, expected: boolean) => {
-      expect(isValidBuiltinType(value, type)).toBe(expected);
-    },
-  );
+  ])("isValidBuiltinType(%s, %s) === %s", (type: string, value: string, expected: boolean) => {
+    expect(isValidBuiltinType(value, type)).toBe(expected);
+  });
 });

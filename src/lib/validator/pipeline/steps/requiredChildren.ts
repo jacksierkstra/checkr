@@ -23,11 +23,12 @@ export const validateRequiredChildren: NodeValidationStep = (xmlNode, schemaElem
       ...(childDef.blockedSubstitutes ?? []).map((s) => s.toLowerCase()),
     ]);
     // Compare names in a case-insensitive manner, including substitution group members
-    const matchingChildren = childrenElements.filter(
-      (child) => {
-        return matchesSchemaElement(child, childDef) || acceptedNames.has((child?.localName || child?.tagName || "").toLowerCase());
-      }
-    );
+    const matchingChildren = childrenElements.filter((child) => {
+      return (
+        matchesSchemaElement(child, childDef) ||
+        acceptedNames.has((child?.localName || child?.tagName || "").toLowerCase())
+      );
+    });
 
     if (matchingChildren.length < minOccurs) {
       // If the element is absent but has a default, treat it as present

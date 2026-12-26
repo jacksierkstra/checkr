@@ -37,7 +37,9 @@ export function isValidBuiltinType(value: string, type: string): boolean {
     case "xs:IDREFS":
     case "xs:ENTITIES": {
       const tokens = value.trim().split(/\s+/);
-      return tokens.length > 0 && tokens[0] !== "" && tokens.every((t) => /^[a-zA-Z_][\w.-]*$/.test(t));
+      return (
+        tokens.length > 0 && tokens[0] !== "" && tokens.every((t) => /^[a-zA-Z_][\w.-]*$/.test(t))
+      );
     }
     case "xs:QName":
     case "xs:NOTATION":
@@ -133,9 +135,7 @@ export function isValidBuiltinType(value: string, type: string): boolean {
     case "xs:hexBinary":
       return /^([0-9A-Fa-f]{2})*$/.test(value);
     case "xs:base64Binary":
-      return (
-        /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0
-      );
+      return /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0;
     case "xs:anyURI":
       return value.trim().length > 0;
     default:

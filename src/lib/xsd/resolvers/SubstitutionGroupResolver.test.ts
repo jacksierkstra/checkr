@@ -96,12 +96,21 @@ describe("xs:substitutionGroup support", () => {
     `;
 
     // "base" itself
-    expect(checkr.validate(`<container><base>x</base></container>`, transitiveSchema).valid).toBe(true);
+    expect(checkr.validate(`<container><base>x</base></container>`, transitiveSchema).valid).toBe(
+      true,
+    );
     // direct substitute
-    expect(checkr.validate(`<container><derived>x</derived></container>`, transitiveSchema).valid).toBe(true);
+    expect(
+      checkr.validate(`<container><derived>x</derived></container>`, transitiveSchema).valid,
+    ).toBe(true);
     // transitive substitute
-    expect(checkr.validate(`<container><moreDerived>x</moreDerived></container>`, transitiveSchema).valid).toBe(true);
+    expect(
+      checkr.validate(`<container><moreDerived>x</moreDerived></container>`, transitiveSchema)
+        .valid,
+    ).toBe(true);
     // unrelated element
-    expect(checkr.validate(`<container><other>x</other></container>`, transitiveSchema).valid).toBe(false);
+    expect(checkr.validate(`<container><other>x</other></container>`, transitiveSchema).valid).toBe(
+      false,
+    );
   });
 });

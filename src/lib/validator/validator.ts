@@ -5,7 +5,10 @@ import {
   GlobalValidationPipeline,
   GlobalValidationPipelineImpl,
 } from "@lib/validator/pipeline/global.js";
-import { NodeValidationPipeline, NodeValidationPipelineImpl } from "@lib/validator/pipeline/node.js";
+import {
+  NodeValidationPipeline,
+  NodeValidationPipelineImpl,
+} from "@lib/validator/pipeline/node.js";
 import { validateAttributes } from "@lib/validator/pipeline/steps/attributes.js";
 import { validateConstraints } from "@lib/validator/pipeline/steps/constraints.js";
 import { validateElementFixed } from "@lib/validator/pipeline/steps/elementFixed.js";

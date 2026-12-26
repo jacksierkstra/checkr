@@ -58,11 +58,12 @@ export class SubstitutionGroupResolver {
   private enrichElement(el: XSDElement, map: SubstitutionMap): XSDElement {
     const substitutes = map[el.name];
     const blocksSubstitution = this.blocksSubstitution(el.block);
-    const enriched: XSDElement = substitutes && !blocksSubstitution
-      ? { ...el, allowedSubstitutes: substitutes }
-      : substitutes && blocksSubstitution
-        ? { ...el, blockedSubstitutes: substitutes }
-        : { ...el };
+    const enriched: XSDElement =
+      substitutes && !blocksSubstitution
+        ? { ...el, allowedSubstitutes: substitutes }
+        : substitutes && blocksSubstitution
+          ? { ...el, blockedSubstitutes: substitutes }
+          : { ...el };
 
     if (enriched.children && enriched.children.length > 0) {
       enriched.children = enriched.children.map((child) => this.enrichElement(child, map));

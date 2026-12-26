@@ -16,7 +16,13 @@ describe("validateIdentityConstraints", () => {
           identityConstraints: [
             { kind: "key", name: "personKey", selector: "person", fields: ["@id"] },
             { kind: "unique", name: "uniqueEmail", selector: "person", fields: ["@email"] },
-            { kind: "keyref", name: "personRef", refer: "personKey", selector: "person", fields: ["@friend"] },
+            {
+              kind: "keyref",
+              name: "personRef",
+              refer: "personKey",
+              selector: "person",
+              fields: ["@friend"],
+            },
           ],
           children: [
             {

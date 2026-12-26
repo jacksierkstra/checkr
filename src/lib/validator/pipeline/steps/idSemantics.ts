@@ -35,7 +35,9 @@ function collectSemanticValues(
   }
 
   for (const attr of schema.attributes ?? []) {
-    const value = attr.namespace ? xmlNode.getAttributeNS(attr.namespace, attr.name) : xmlNode.getAttribute(attr.name);
+    const value = attr.namespace
+      ? xmlNode.getAttributeNS(attr.namespace, attr.name)
+      : xmlNode.getAttribute(attr.name);
     if (!value) continue;
 
     if (isIdType(attr.type)) {
@@ -46,7 +48,8 @@ function collectSemanticValues(
     }
 
     if (isIdRefType(attr.type) && isValidBuiltinType(value, attr.type!)) {
-      const tokens = attr.type === "xs:IDREFS" ? value.trim().split(/\s+/).filter(Boolean) : [value.trim()];
+      const tokens =
+        attr.type === "xs:IDREFS" ? value.trim().split(/\s+/).filter(Boolean) : [value.trim()];
       tokens.forEach((token) => refs.push({ value: token }));
     }
   }
@@ -62,7 +65,7 @@ function walkSchema(
 
   const childSchemas = [
     ...(schema.children || []),
-    ...((schema.choices || []).flatMap((choice) => choice.elements)),
+    ...(schema.choices || []).flatMap((choice) => choice.elements),
   ];
 
   for (const childSchema of childSchemas) {

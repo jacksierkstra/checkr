@@ -130,7 +130,11 @@ export interface IRefResolver {
    * @param maxOccurs Occurrence constraint from the ref site
    * @returns The resolved element, or undefined if the ref target is not found
    */
-  resolveElementRef(ref: string, minOccurs?: number, maxOccurs?: number | "unbounded"): XSDElement | undefined;
+  resolveElementRef(
+    ref: string,
+    minOccurs?: number,
+    maxOccurs?: number | "unbounded",
+  ): XSDElement | undefined;
 
   /**
    * Resolves an xs:attribute ref= placeholder to the global attribute definition.

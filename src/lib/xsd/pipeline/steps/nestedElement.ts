@@ -19,14 +19,22 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
       if (res.choices.length > 0) {
         result.choices.push(...res.choices);
       }
-      if (res.allowAnyChild) { result.allowAnyChild = true; result.anyProcessContents = res.anyProcessContents; result.anyNamespace = res.anyNamespace; }
+      if (res.allowAnyChild) {
+        result.allowAnyChild = true;
+        result.anyProcessContents = res.anyProcessContents;
+        result.anyNamespace = res.anyNamespace;
+      }
     } else if (this.isXsdElement(el, "complexType")) {
       const res = this.parseContainer(el, false);
       result.children.push(...res.children);
       if (res.choices.length > 0) {
         result.choices.push(...res.choices);
       }
-      if (res.allowAnyChild) { result.allowAnyChild = true; result.anyProcessContents = res.anyProcessContents; result.anyNamespace = res.anyNamespace; }
+      if (res.allowAnyChild) {
+        result.allowAnyChild = true;
+        result.anyProcessContents = res.anyProcessContents;
+        result.anyNamespace = res.anyNamespace;
+      }
     } else {
       const complexTypes = Array.from(el.childNodes)
         .filter((node) => {
@@ -41,12 +49,22 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
         if (res.choices.length > 0) {
           result.choices.push(...res.choices);
         }
-        if (res.allowAnyChild) { result.allowAnyChild = true; result.anyProcessContents = res.anyProcessContents; result.anyNamespace = res.anyNamespace; }
+        if (res.allowAnyChild) {
+          result.allowAnyChild = true;
+          result.anyProcessContents = res.anyProcessContents;
+          result.anyNamespace = res.anyNamespace;
+        }
       });
     }
 
     return result.allowAnyChild
-      ? { children: result.children, choices: result.choices, allowAnyChild: true, anyProcessContents: result.anyProcessContents, anyNamespace: result.anyNamespace }
+      ? {
+          children: result.children,
+          choices: result.choices,
+          allowAnyChild: true,
+          anyProcessContents: result.anyProcessContents,
+          anyNamespace: result.anyNamespace,
+        }
       : { children: result.children, choices: result.choices };
   }
 
@@ -54,7 +72,13 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     el: Element,
     isInChoice: boolean = false,
     isInAll: boolean = false,
-  ): { children: XSDElement[]; choices: XSDChoice[]; allowAnyChild: boolean; anyProcessContents?: "strict" | "lax" | "skip"; anyNamespace?: string } {
+  ): {
+    children: XSDElement[];
+    choices: XSDChoice[];
+    allowAnyChild: boolean;
+    anyProcessContents?: "strict" | "lax" | "skip";
+    anyNamespace?: string;
+  } {
     let children: XSDElement[] = [];
     let choices: XSDChoice[] = [];
     let allowAnyChild = false;
@@ -122,8 +146,14 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
           maxOccursAttr === "unbounded"
             ? ("unbounded" as const)
             : parseInt(maxOccursAttr && maxOccursAttr.trim() !== "" ? maxOccursAttr : "1", 10);
-        const effectiveMaxOccurs = isInAll && maxOccurs !== "unbounded" ? Math.min(maxOccurs, 1) : maxOccurs;
-        children.push({ name: localRef, groupRef: localRef, minOccurs, maxOccurs: effectiveMaxOccurs });
+        const effectiveMaxOccurs =
+          isInAll && maxOccurs !== "unbounded" ? Math.min(maxOccurs, 1) : maxOccurs;
+        children.push({
+          name: localRef,
+          groupRef: localRef,
+          minOccurs,
+          maxOccurs: effectiveMaxOccurs,
+        });
       } else if (this.isXsdElement(child, "any")) {
         allowAnyChild = true;
         const pc = child.getAttribute("processContents");
@@ -146,14 +176,21 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     return isNaN(parsed) ? defaultVal : parsed;
   }
 
-  private parseMaxOccurrence(attr: string | null, defaultVal: number | "unbounded"): number | "unbounded" {
+  private parseMaxOccurrence(
+    attr: string | null,
+    defaultVal: number | "unbounded",
+  ): number | "unbounded" {
     if (!attr || attr.trim() === "") return defaultVal;
     if (attr === "unbounded") return "unbounded";
     const parsed = parseInt(attr, 10);
     return isNaN(parsed) ? defaultVal : parsed;
   }
 
-  private parseElement(el: Element, isInChoice: boolean = false, isInAll: boolean = false): XSDElement | null {
+  private parseElement(
+    el: Element,
+    isInChoice: boolean = false,
+    isInAll: boolean = false,
+  ): XSDElement | null {
     const name = el.getAttribute("name");
     const ref = el.getAttribute("ref");
 
@@ -178,7 +215,11 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
       maxOccurs = maxOccurs === "unbounded" ? 1 : Math.min(maxOccurs, 1);
     }
 
-    const xsdElement: XSDElement = { name: effectiveName, minOccurs: effectiveMinOccurs, maxOccurs };
+    const xsdElement: XSDElement = {
+      name: effectiveName,
+      minOccurs: effectiveMinOccurs,
+      maxOccurs,
+    };
 
     if (ref && !name) {
       // Mark as a ref placeholder; resolver will replace with global definition

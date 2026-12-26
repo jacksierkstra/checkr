@@ -1,5 +1,5 @@
 import { GroupResolver } from "./GroupResolver";
-import { XSDElement, XSDSchema } from "@lib/types/xsd";
+import { XSDSchema } from "@lib/types/xsd";
 
 describe("GroupResolver", () => {
   it("expands group and attributeGroup references", () => {
@@ -7,7 +7,10 @@ describe("GroupResolver", () => {
       elements: [],
       types: {},
       groups: {
-        nameGroup: [{ name: "first", type: "xs:string" }, { name: "last", type: "xs:string" }],
+        nameGroup: [
+          { name: "first", type: "xs:string" },
+          { name: "last", type: "xs:string" },
+        ],
       },
       attributeGroups: {
         metaAttrs: [{ name: "lang", type: "xs:string" }],

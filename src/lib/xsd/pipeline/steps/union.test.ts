@@ -60,8 +60,15 @@ describe("ParseUnionStep", () => {
     `;
     const result = step.execute(parseElement(xsd));
     expect(result.unionInlineMembers).toHaveLength(2);
-    expect(result.unionInlineMembers![0]).toMatchObject({ type: "xs:integer", minInclusive: 0, maxInclusive: 100 });
-    expect(result.unionInlineMembers![1]).toMatchObject({ type: "xs:string", enumeration: ["unlimited"] });
+    expect(result.unionInlineMembers![0]).toMatchObject({
+      type: "xs:integer",
+      minInclusive: 0,
+      maxInclusive: 100,
+    });
+    expect(result.unionInlineMembers![1]).toMatchObject({
+      type: "xs:string",
+      enumeration: ["unlimited"],
+    });
     // memberTypes not present
     expect(result.unionMemberTypes).toBeUndefined();
   });
@@ -86,7 +93,10 @@ describe("ParseUnionStep", () => {
     const result = step.execute(parseElement(xsd));
     expect(result.unionMemberTypes).toEqual(["xs:boolean"]);
     expect(result.unionInlineMembers).toHaveLength(1);
-    expect(result.unionInlineMembers![0]).toMatchObject({ type: "xs:string", enumeration: ["yes", "no"] });
+    expect(result.unionInlineMembers![0]).toMatchObject({
+      type: "xs:string",
+      enumeration: ["yes", "no"],
+    });
   });
 
   it("should return empty when xs:union has no memberTypes", () => {

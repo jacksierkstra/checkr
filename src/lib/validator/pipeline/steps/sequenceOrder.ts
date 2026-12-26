@@ -12,7 +12,9 @@ export const validateSequenceOrder: NodeValidationStep = (
   const schemaIndexMap = new Map<string, number>();
   schema.children
     .filter((child) => !child.inAll)
-    .forEach((child, i) => schemaIndexMap.set(`${child.namespace ?? ""}:${child.name.toLowerCase()}`, i));
+    .forEach((child, i) =>
+      schemaIndexMap.set(`${child.namespace ?? ""}:${child.name.toLowerCase()}`, i),
+    );
 
   if (schemaIndexMap.size === 0) return [];
 

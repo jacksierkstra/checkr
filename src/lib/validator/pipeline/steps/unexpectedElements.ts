@@ -1,7 +1,10 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
-function matchesNamespaceConstraint(ns: string | null | undefined, constraint: string | undefined): boolean {
+function matchesNamespaceConstraint(
+  ns: string | null | undefined,
+  constraint: string | undefined,
+): boolean {
   if (!constraint) return true; // default is ##any
   if (constraint === "##local") return !ns;
   if (constraint.startsWith("##other:")) {
@@ -47,7 +50,7 @@ export const validateUnexpectedElements: NodeValidationStep = (node, schema) => 
     const childName = (childEl.localName || childEl.tagName || "").toLowerCase();
     const blocked = [
       ...(schema.children ?? []),
-      ...((schema.choices ?? []).flatMap((choice) => choice.elements)),
+      ...(schema.choices ?? []).flatMap((choice) => choice.elements),
     ].some((declaredChild) =>
       (declaredChild.blockedSubstitutes ?? []).some((s) => s.toLowerCase() === childName),
     );

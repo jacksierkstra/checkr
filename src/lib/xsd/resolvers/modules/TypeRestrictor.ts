@@ -1,5 +1,10 @@
 import { XSDElement } from "@lib/types/xsd.js";
-import { ITypeRestrictor, ITypeRegistry, IResolutionCache, IElementResolver } from "./interfaces.js";
+import {
+  ITypeRestrictor,
+  ITypeRegistry,
+  IResolutionCache,
+  IElementResolver,
+} from "./interfaces.js";
 
 /**
  * Handles resolution of type restrictions
@@ -33,9 +38,11 @@ export class TypeRestrictor implements ITypeRestrictor {
     if (baseTypeName === "xs:anyType") {
       const result: XSDElement = { ...element };
       this.applyRestrictionFacets(result, element);
-      if (element.restriction.children !== undefined) result.children = element.restriction.children;
+      if (element.restriction.children !== undefined)
+        result.children = element.restriction.children;
       if (element.restriction.choices !== undefined) result.choices = element.restriction.choices;
-      if (element.restriction.attributes !== undefined) result.attributes = element.restriction.attributes;
+      if (element.restriction.attributes !== undefined)
+        result.attributes = element.restriction.attributes;
       result.restriction = undefined;
       return result;
     }

@@ -180,7 +180,10 @@ export class XSDPipelineParserImpl implements XSDParser {
     schema: XSDSchema,
   ): { [key: string]: XSDElement } {
     return Object.fromEntries(
-      Object.entries(items).map(([key, value]) => [key, this.applyNamespaceToElement(value, schema, true)]),
+      Object.entries(items).map(([key, value]) => [
+        key,
+        this.applyNamespaceToElement(value, schema, true),
+      ]),
     );
   }
 
@@ -189,7 +192,10 @@ export class XSDPipelineParserImpl implements XSDParser {
     schema: XSDSchema,
   ): { [key: string]: XSDElement[] } {
     return Object.fromEntries(
-      Object.entries(items).map(([key, value]) => [key, value.map((el) => this.applyNamespaceToElement(el, schema, false))]),
+      Object.entries(items).map(([key, value]) => [
+        key,
+        value.map((el) => this.applyNamespaceToElement(el, schema, false)),
+      ]),
     );
   }
 
@@ -198,7 +204,10 @@ export class XSDPipelineParserImpl implements XSDParser {
     schema: XSDSchema,
   ): { [key: string]: XSDAttribute[] } {
     return Object.fromEntries(
-      Object.entries(items).map(([key, value]) => [key, value.map((attr) => this.applyNamespaceToAttribute(attr, schema, false))]),
+      Object.entries(items).map(([key, value]) => [
+        key,
+        value.map((attr) => this.applyNamespaceToAttribute(attr, schema, false)),
+      ]),
     );
   }
 
@@ -214,15 +223,22 @@ export class XSDPipelineParserImpl implements XSDParser {
     if (resolved.final === undefined && schema.finalDefault) {
       resolved.final = schema.finalDefault;
     }
-    const effectiveForm = resolved.form ?? (isTopLevel ? "qualified" : schema.elementFormDefault ?? "unqualified");
+    const effectiveForm =
+      resolved.form ?? (isTopLevel ? "qualified" : (schema.elementFormDefault ?? "unqualified"));
     resolved.namespace = this.resolveNamespace(effectiveForm, schema.targetNamespace, isTopLevel);
 
     // Resolve namespace tokens for xs:any wildcard constraint
     if (resolved.anyNamespace) {
-      resolved.anyNamespace = this.resolveNamespaceToken(resolved.anyNamespace, schema.targetNamespace);
+      resolved.anyNamespace = this.resolveNamespaceToken(
+        resolved.anyNamespace,
+        schema.targetNamespace,
+      );
     }
     if (resolved.anyAttributeNamespace) {
-      resolved.anyAttributeNamespace = this.resolveNamespaceToken(resolved.anyAttributeNamespace, schema.targetNamespace);
+      resolved.anyAttributeNamespace = this.resolveNamespaceToken(
+        resolved.anyAttributeNamespace,
+        schema.targetNamespace,
+      );
     }
 
     // Propagate schema-level notation declarations so validators can access them
@@ -231,17 +247,23 @@ export class XSDPipelineParserImpl implements XSDParser {
     }
 
     if (resolved.attributes) {
-      resolved.attributes = resolved.attributes.map((attr) => this.applyNamespaceToAttribute(attr, schema, false));
+      resolved.attributes = resolved.attributes.map((attr) =>
+        this.applyNamespaceToAttribute(attr, schema, false),
+      );
     }
 
     if (resolved.children) {
-      resolved.children = resolved.children.map((child) => this.applyNamespaceToElement(child, schema, false));
+      resolved.children = resolved.children.map((child) =>
+        this.applyNamespaceToElement(child, schema, false),
+      );
     }
 
     if (resolved.choices) {
       resolved.choices = resolved.choices.map((choice) => ({
         ...choice,
-        elements: choice.elements.map((child) => this.applyNamespaceToElement(child, schema, false)),
+        elements: choice.elements.map((child) =>
+          this.applyNamespaceToElement(child, schema, false),
+        ),
       }));
     }
 
@@ -256,7 +278,9 @@ export class XSDPipelineParserImpl implements XSDParser {
         ),
         choices: resolved.extension.choices?.map((choice) => ({
           ...choice,
-          elements: choice.elements.map((child) => this.applyNamespaceToElement(child, schema, false)),
+          elements: choice.elements.map((child) =>
+            this.applyNamespaceToElement(child, schema, false),
+          ),
         })),
       };
     }
@@ -272,7 +296,9 @@ export class XSDPipelineParserImpl implements XSDParser {
         ),
         choices: resolved.restriction.choices?.map((choice) => ({
           ...choice,
-          elements: choice.elements.map((child) => this.applyNamespaceToElement(child, schema, false)),
+          elements: choice.elements.map((child) =>
+            this.applyNamespaceToElement(child, schema, false),
+          ),
         })),
       };
     }
@@ -287,7 +313,7 @@ export class XSDPipelineParserImpl implements XSDParser {
   ): XSDAttribute {
     const resolved = { ...attr };
     const effectiveForm =
-      resolved.form ?? (isTopLevel ? "qualified" : schema.attributeFormDefault ?? "unqualified");
+      resolved.form ?? (isTopLevel ? "qualified" : (schema.attributeFormDefault ?? "unqualified"));
     resolved.namespace = this.resolveNamespace(effectiveForm, schema.targetNamespace, isTopLevel);
     return resolved;
   }

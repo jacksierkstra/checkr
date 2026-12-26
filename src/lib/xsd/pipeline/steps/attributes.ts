@@ -9,11 +9,13 @@ const directChildElements = (node: Element): Element[] =>
 
 export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
-    const { attributes, allowAnyAttribute, anyAttributeProcessContents, anyAttributeNamespace } = this.parseAttributeContainer(el);
+    const { attributes, allowAnyAttribute, anyAttributeProcessContents, anyAttributeNamespace } =
+      this.parseAttributeContainer(el);
     const result: Partial<XSDElement> = { attributes };
     if (allowAnyAttribute) {
       result.allowAnyAttribute = true;
-      if (anyAttributeProcessContents) result.anyAttributeProcessContents = anyAttributeProcessContents;
+      if (anyAttributeProcessContents)
+        result.anyAttributeProcessContents = anyAttributeProcessContents;
       if (anyAttributeNamespace) result.anyAttributeNamespace = anyAttributeNamespace;
     }
     return result;
@@ -75,21 +77,33 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
           if (content) {
             const nested = this.parseAttributeContainer(content);
             attributes.push(...nested.attributes);
-            if (nested.allowAnyAttribute) { allowAnyAttribute = true; anyAttributeProcessContents = nested.anyAttributeProcessContents; anyAttributeNamespace = nested.anyAttributeNamespace; }
+            if (nested.allowAnyAttribute) {
+              allowAnyAttribute = true;
+              anyAttributeProcessContents = nested.anyAttributeProcessContents;
+              anyAttributeNamespace = nested.anyAttributeNamespace;
+            }
           }
           break;
         }
         case "complexType": {
           const nested = this.parseAttributeContainer(child);
           attributes.push(...nested.attributes);
-          if (nested.allowAnyAttribute) { allowAnyAttribute = true; anyAttributeProcessContents = nested.anyAttributeProcessContents; anyAttributeNamespace = nested.anyAttributeNamespace; }
+          if (nested.allowAnyAttribute) {
+            allowAnyAttribute = true;
+            anyAttributeProcessContents = nested.anyAttributeProcessContents;
+            anyAttributeNamespace = nested.anyAttributeNamespace;
+          }
           break;
         }
         case "extension":
         case "restriction": {
           const nested = this.parseAttributeContainer(child);
           attributes.push(...nested.attributes);
-          if (nested.allowAnyAttribute) { allowAnyAttribute = true; anyAttributeProcessContents = nested.anyAttributeProcessContents; anyAttributeNamespace = nested.anyAttributeNamespace; }
+          if (nested.allowAnyAttribute) {
+            allowAnyAttribute = true;
+            anyAttributeProcessContents = nested.anyAttributeProcessContents;
+            anyAttributeNamespace = nested.anyAttributeNamespace;
+          }
           break;
         }
       }
@@ -120,7 +134,9 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
       form: this.parseForm(attr),
     };
 
-    const simpleType = directChildElements(attr).find((child) => this.isXsdElement(child) && child.localName === "simpleType");
+    const simpleType = directChildElements(attr).find(
+      (child) => this.isXsdElement(child) && child.localName === "simpleType",
+    );
     if (simpleType) {
       const restriction = directChildElements(simpleType).find(
         (child) => this.isXsdElement(child) && child.localName === "restriction",

@@ -346,7 +346,10 @@ describe("Validator", () => {
       </xs:schema>
     `;
     expect(
-      validator.validate(`<person xmlns="http://example.com"><nickname xmlns="">A</nickname></person>`, override).valid,
+      validator.validate(
+        `<person xmlns="http://example.com"><nickname xmlns="">A</nickname></person>`,
+        override,
+      ).valid,
     ).toBe(true);
   });
 
@@ -363,7 +366,11 @@ describe("Validator", () => {
         </xs:element>
       </xs:schema>
     `;
-    expect(validator.validate(`<record><A>1</A><A>2</A></record>`, xsd).errors.some((e) => e.code === "OCCURRENCE_VIOLATION")).toBe(true);
+    expect(
+      validator
+        .validate(`<record><A>1</A><A>2</A></record>`, xsd)
+        .errors.some((e) => e.code === "OCCURRENCE_VIOLATION"),
+    ).toBe(true);
     expect(validator.validate(`<record><B>2</B><A>1</A></record>`, xsd).valid).toBe(true);
   });
 
@@ -393,9 +400,17 @@ describe("Validator", () => {
         </xs:element>
       </xs:schema>
     `;
-    expect(validator.validate(`<item status="x" code="A"/>`, xsd).errors.some((e) => e.code === "ATTRIBUTE_INVALID")).toBe(true);
-    expect(validator.validate(`<item code="C"/>`, xsd).errors.some((e) => e.code === "PATTERN_MISMATCH")).toBe(true);
-    expect(validator.validate(`<label>AB</label>`, xsd).errors.some((e) => e.code === "RANGE_VIOLATION")).toBe(true);
+    expect(
+      validator
+        .validate(`<item status="x" code="A"/>`, xsd)
+        .errors.some((e) => e.code === "ATTRIBUTE_INVALID"),
+    ).toBe(true);
+    expect(
+      validator.validate(`<item code="C"/>`, xsd).errors.some((e) => e.code === "PATTERN_MISMATCH"),
+    ).toBe(true);
+    expect(
+      validator.validate(`<label>AB</label>`, xsd).errors.some((e) => e.code === "RANGE_VIOLATION"),
+    ).toBe(true);
   });
 
   it("should block final and substitution derivations", () => {
@@ -424,7 +439,10 @@ describe("Validator", () => {
         </xs:element>
       </xs:schema>
     `;
-    const blockedExt = validator.validate(`<blocked><baseChild>A</baseChild><extra>B</extra></blocked>`, xsd);
+    const blockedExt = validator.validate(
+      `<blocked><baseChild>A</baseChild><extra>B</extra></blocked>`,
+      xsd,
+    );
     expect(blockedExt.errors.some((e) => e.code === "DERIVATION_BLOCKED")).toBe(true);
     const blockedSub = validator.validate(`<wrapper><member>A</member></wrapper>`, xsd);
     expect(blockedSub.errors.some((e) => e.code === "DERIVATION_BLOCKED")).toBe(true);

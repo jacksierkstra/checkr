@@ -23,7 +23,7 @@ function evaluateXPathNodes(context: Node, expression: string): Node[] {
 }
 
 function nodeValue(node: Node): string {
-  return (node.nodeType === 2 ? node.nodeValue ?? "" : node.textContent ?? "").trim();
+  return (node.nodeType === 2 ? (node.nodeValue ?? "") : (node.textContent ?? "")).trim();
 }
 
 function evaluateFieldValues(context: Node, xpath: string): string[] {
@@ -32,11 +32,7 @@ function evaluateFieldValues(context: Node, xpath: string): string[] {
     .filter(Boolean);
 }
 
-function collectConstraints(
-  xmlNode: Element,
-  schema: XSDElement,
-  errors: ValidationError[],
-): void {
+function collectConstraints(xmlNode: Element, schema: XSDElement, errors: ValidationError[]): void {
   const constraints = schema.identityConstraints ?? [];
   if (constraints.length === 0) return;
 
@@ -60,7 +56,9 @@ function collectConstraints(
     const localValues = new Set<string>();
 
     for (const selectedNode of selectedNodes) {
-      const fieldValues = constraint.fields.flatMap((field) => evaluateFieldValues(selectedNode, field));
+      const fieldValues = constraint.fields.flatMap((field) =>
+        evaluateFieldValues(selectedNode, field),
+      );
       if (fieldValues.length === 0) {
         if (constraint.kind === "key") {
           errors.push({
@@ -97,7 +95,9 @@ function collectConstraints(
     const selectedNodes = evaluateXPathNodes(xmlNode, constraint.selector);
     const referenced = valuesByName.get(constraint.refer);
     for (const selectedNode of selectedNodes) {
-      const fieldValues = constraint.fields.flatMap((field) => evaluateFieldValues(selectedNode, field));
+      const fieldValues = constraint.fields.flatMap((field) =>
+        evaluateFieldValues(selectedNode, field),
+      );
       for (const fieldValue of fieldValues) {
         if (!referenced?.has(fieldValue)) {
           errors.push({
@@ -114,16 +114,21 @@ function collectConstraints(
 
   const childSchemas = [
     ...(schema.children || []),
-    ...((schema.choices || []).flatMap((choice) => choice.elements)),
+    ...(schema.choices || []).flatMap((choice) => choice.elements),
   ];
 
   for (const childSchema of childSchemas) {
-    const childNodes = directChildElements(xmlNode).filter((child) => matchesSchemaElement(child, childSchema));
+    const childNodes = directChildElements(xmlNode).filter((child) =>
+      matchesSchemaElement(child, childSchema),
+    );
     childNodes.forEach((childNode) => collectConstraints(childNode, childSchema, errors));
   }
 }
 
-export const validateIdentityConstraints = (xmlDoc: XMLDocument, schema: XSDSchema): ValidationError[] => {
+export const validateIdentityConstraints = (
+  xmlDoc: XMLDocument,
+  schema: XSDSchema,
+): ValidationError[] => {
   const errors: ValidationError[] = [];
 
   for (const rootSchema of schema.elements) {
