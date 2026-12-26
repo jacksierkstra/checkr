@@ -178,4 +178,6 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 ## Known Limitations
 
 - **Built-in types are checked less strictly on elements than on attributes.** Elements miss the `xs:long` / `xs:unsignedLong` bounds, reject some valid forms (`+1.5`, `INF`, dates with a timezone), and skip range facets on derived integer types such as `xs:int`. Tracked as CK-004.
+- **An inline `xs:simpleType` on a nested element is ignored.** Any value is accepted. A named type, or an inline type on a global element, is checked. Tracked as CK-007.
+- **An inline `xs:complexType` on a nested element is only partly checked.** Its attributes, `xs:simpleContent` and `xs:complexContent` are ignored. A named type, or an inline type on a global element, is checked in full. Tracked as CK-008.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).
