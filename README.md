@@ -4,7 +4,7 @@
 ![NPM Version](https://img.shields.io/npm/v/@jacksierkstra/checkr)
 ![License](https://img.shields.io/github/license/jacksierkstra/checkr)
 
-Checkr is a **TypeScript-based XML validation library** for validating XML documents against XSD schemas. It is designed to be lightweight, extensible, and dependency-free beyond pure TypeScript/JavaScript.
+Checkr is a **TypeScript-based XML validation library** for validating XML documents against XSD schemas. It is designed to be lightweight, and extensible. Its only runtime dependency is `@xmldom/xmldom`, the fallback parser for runtimes without a global `DOMParser` (Node.js).
 
 ## Features
 
@@ -116,7 +116,6 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 `xs:annotation`, `xs:documentation`, and `xs:appinfo` are silently ignored — they are purely informational and carry no validation semantics.
 
 ### Out of scope
-- 🚧 **`xsi:type` runtime type override** — when an XML element carries `xsi:type="T"`, the validator does not currently switch to the named type. See [feat-xsi-type](docs/backlog/feat-xsi-type.md).
 - 🚧 **`xs:import`, `xs:include`, `xs:redefine`** — single-document schemas only; multi-document composition is not supported. See [ADR-009](docs/adr/ADR-009-deferred-xsd-features.md).
 
 ## Running Tests

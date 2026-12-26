@@ -1,0 +1,23 @@
+{
+  "$comment": "npm dependencies — closed set. No new dependency without owner approval (recorded in the task brief's Decision/Outcome).",
+  "generatedBy": "node scripts/guardrails/check.mjs --update",
+  "entries": [
+    "@xmldom/xmldom",
+    "dev:@commitlint/cli",
+    "dev:@commitlint/config-conventional",
+    "dev:@typescript-eslint/eslint-plugin",
+    "dev:@typescript-eslint/parser",
+    "dev:@vitest/coverage-v8",
+    "dev:eslint",
+    "dev:eslint-plugin-prettier",
+    "dev:jsdom",
+    "dev:prettier",
+    "dev:rimraf",
+    "dev:ts-node",
+    "dev:ts-patch",
+    "dev:tsx",
+    "dev:typescript",
+    "dev:typescript-transform-paths",
+    "dev:vitest"
+  ]
+}

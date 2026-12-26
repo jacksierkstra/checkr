@@ -17,7 +17,7 @@
     "publish:local": "npm run clean && npm run build && npm pack",
     "prepack": "npm run build",
     "prepublishOnly": "npm run build",
-    "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
+    "lint": "eslint \"src/**/*.ts\" --max-warnings 0 && node scripts/lint-directives.mjs",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\""

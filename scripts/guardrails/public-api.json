@@ -1,0 +1,10 @@
+{
+  "$comment": "public API — closed set. src/index.ts exports only Checkr and the public validation types (ADR-021).",
+  "generatedBy": "node scripts/guardrails/check.mjs --update",
+  "entries": [
+    "Checkr",
+    "ValidationError",
+    "ValidationErrorCode",
+    "ValidationResult"
+  ]
+}

@@ -1,0 +1,8 @@
+# Backlog ledger
+
+Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together with the brief's frontmatter.
+
+| id | title | status | priority |
+|----|-------|--------|----------|
+| CK-001 | Remove remnants of superseded ADRs | todo | P2 |
+| CK-002 | Make the benchmark script run again | todo | P3 |

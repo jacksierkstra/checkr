@@ -177,6 +177,4 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 
 ## Known Limitations
 
-- **`xsi:type` runtime type override is not supported.** When an XML element carries `xsi:type="T"`, the validator does not switch to the named type. The element is validated against its declared schema type only. See [feat-xsi-type](./backlog/feat-xsi-type.md) in the backlog.
-- **`xs:long` / `xs:unsignedLong` range bounds not enforced.** These types only validate the lexical integer pattern, not the exact 64-bit value bounds. See [fix-long-range](./backlog/fix-long-range.md) in the backlog.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

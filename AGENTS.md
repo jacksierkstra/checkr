@@ -1,249 +1,137 @@
-# Checkr – Agent Instructions
+# AGENTS.md
 
-Checkr is a TypeScript library that validates XML documents against XSD schemas. It targets both Node.js 18+ and browser environments and has **zero runtime dependencies** — it uses the native `DOMParser` API available in Node.js 18+ and all modern browsers.
+## Project
+Checkr is a TypeScript library that validates XML documents against XSD schemas, in Node.js 18+ and
+browsers. It ships to npm as ESM (`@jacksierkstra/checkr`) through release-please. How types resolve:
+`docs/type-system.md`.
 
-The public API returns `ValidationResult: { valid: boolean; errors: ValidationError[] }`. Errors are structured objects with a stable `code` field, never plain strings. Parse errors (malformed XML/XSD) are always returned as `ValidationResult` values. Programmer errors inside pipeline steps are **re-thrown** so they surface as stack traces rather than silent `valid: false` results.
+## Instruction priority
+1. This file
+2. Nested `AGENTS.md` in the directory you are working in
+3. The task brief (`docs/backlog/active/`)
+4. Canonical docs and ADRs: `docs/adr/`, `docs/type-system.md`
+5. Existing code and nearby tests
 
-## Source of Truth
+Higher wins on **rules**: what to do, how, and what never to do. On **facts** — a path, a name, a
+command, what the code does today — the repository wins over every doc, this file included. A doc
+that names something the code does not have is stale: follow the code, and fix the stale line in
+the same change or report it (file and line). **If two sources disagree on a rule — or docs and code
+disagree on a constraint relevant to your change — stop and report it. Do not pick one.**
 
-1. This file (`AGENTS.md`)
-2. `/docs` — ADRs, backlog, type-system guide
-3. Existing code
+**must** / **never** are absolute. **should** is a strong default; deviating requires a stated
+reason. **may** is optional. Conditional qualifiers ("when affected") scope a rule to changes that
+touch that concern — they are not discretion to skip a guardrail.
 
-When in doubt: check docs → read code → ask. Do **not** guess or invent behaviour.
+## Read order
+1. This file. 2. The nested `AGENTS.md` for the area you touch. 3. The brief, then only the docs its
+`required_context` names. Adding an XSD feature: also `docs/adding-an-xsd-feature.md`.
 
-## Operating Mode
+Never read for orientation: `node_modules/`, `dist/`, `coverage/`, `docs/backlog/legacy/`,
+`docs/backlog/archive/`, `CHANGELOG.md`.
 
-- Use minimum necessary context — do **not** read entire files unless required
-- Load sections only when relevant to the task
-- Prefer applying known rules over exploring the codebase
-- Run the smallest useful check first; expand only on failure
+**Stop reading when you know:** the task goal, the affected area, the constraints that apply, the
+files you will change, and the verification command.
 
-## Commands
+## Boundaries
+- Three responsibilities, wired in `Checkr` and never merged: `XMLParserImpl` (XML string to DOM),
+  `XSDPipelineParserImpl` (XSD string to `XSDSchema`), `ValidatorImpl` (DOM plus schema to errors).
+- `src/index.ts` exports only `Checkr`, `ValidationResult`, `ValidationError` and `ValidationErrorCode`.
+  Everything else is internal (ADR-021). Enforced by `guardrails`.
+- No new dependency without owner approval. The only runtime dependency is `@xmldom/xmldom`, the
+  `DOMParser` fallback for Node.js (ADR-017); only `src/lib/xml/parser.ts` may import it. The inventory
+  is enforced by `guardrails`.
+- Output is ESM-only. Never add a `require` export condition or CJS output (ADR-022).
+- Do not implement `xs:import`, `xs:include` or `xs:redefine`: they need external or multi-document
+  loading, which the API does not support (ADR-009).
+- Do not increase complexity or reduce correctness. A change that makes behaviour less predictable is wrong.
 
-```sh
-npm test                                         # full test suite + coverage
-npm run build                                    # compile → dist/ (use tspc, not tsc)
-npm run clean                                    # delete dist/
+## Generated files — never hand-edit
+| File | Regenerate with |
+| --- | --- |
+| `scripts/guardrails/npm-dependencies.json` | `node scripts/guardrails/check.mjs --update` |
+| `scripts/guardrails/public-api.json` | `node scripts/guardrails/check.mjs --update` |
 
-npx vitest run src/lib/xsd/parser.test.ts       # single test file — fastest feedback
-npx vitest run -t "validates type"              # tests matching a name pattern
+## Git
+Commit directly on `main`. Never create a branch unless explicitly told to. Commit only when asked;
+push only when asked.
 
-npm run lint                                     # ESLint (must pass with 0 warnings)
-npm run lint:fix                                 # auto-fix lint violations
-npm run format:check                             # Prettier check (CI gate)
-npm run format                                   # reformat all source files
+Messages follow [Conventional Commits](https://www.conventionalcommits.org/); release-please derives
+the version from them, and CI runs `commitlint` on pull requests. Breaking changes take a `!` suffix or a
+`BREAKING CHANGE:` footer. Example: `fix: correct minOccurs default when attribute is absent`.
+
+## Verification
+```
+node scripts/agent-check.mjs <target...> [--dry-run] [--require-scope] [--verbose]
+```
+Each check prints exactly `NAME_PASS (Ns)` or `NAME_FAIL (Ns)`. Grep the marker; never interpret
+prose. Never pipe output to a file in the repo; never load passing output into context. On failure,
+re-run only the smallest failing target with `--verbose`, fix, re-run it, then close with `auto`.
+
+**`auto` closes every task.** It maps the uncommitted paths to the checks they can break (first
+match wins; unmapped paths run everything) and always runs the cheap repo-wide checks.
+
+| You changed | Smallest target |
+| --- | --- |
+| One source or test file, inner loop | `npx vitest run <file>` or `npx vitest run -t "<name>"` |
+| Library source, behaviour | `test` |
+| Types, exports, module paths | `build` |
+| Formatting or lint (auto-fix: `npm run lint:fix`, `npm run format`) | `lint` |
+| Briefs or the ledger | `tasks` |
+| Docs, paths or commands named in docs | `structure` |
+| Dependencies or `src/index.ts` exports | `guardrails` |
+| Harness scripts or config | `harness-tests` |
+
+Explicit-only (never run by `auto` or `full`): `benchmark`, when a change targets performance.
+
+`auto` rule table, generated from `RULES` in `scripts/agent-check.config.mjs`. After changing `RULES`,
+replace it with the output of `node scripts/agent-check.mjs --print-rules`; the always-on
+`rules-table` check fails while the two differ.
+
+<!-- BEGIN:agent-check-rules -->
+| Paths | Runs | Why |
+| --- | --- | --- |
+| `^docs\/` | always-on only | docs and backlog; always-on checks cover them |
+| `^[^/]+\.md$` | always-on only | root docs; always-on structure check covers them |
+| `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on checks cover them |
+| `^\.scratch\/` | always-on only | owner scratch notes, not built |
+| `^src\/benchmark\/` | `lint` | benchmark; not built or tested |
+| `^src\/.*\.test\.ts$` | `lint`, `test` | tests; excluded from the build |
+| `^src\/` | `lint`, `build`, `test` | library source |
+| `^scripts\/` | everything | harness scripts |
+| `^\.claude\/` | everything | harness commands |
+| `^(package(-lock)?\.json\|tsconfig(\.build)?\.json\|(vitest\|eslint)\.config\.[jt]s\|\.prettier(rc\|ignore))$` | everything | shared build config |
+<!-- END:agent-check-rules -->
+
+CI runs raw commands, never `agent-check`: today only `npm test`, so `lint` and `build` are proven locally.
+
+## Definition of Done
+The change is complete, every rule above holds, the targeted check passes, then `auto` passes.
+**No leftovers:** nothing the change made unused survives it. That covers orphaned files, dead exports,
+the old side of a migration, commented-out code, debug output, and TODOs without a brief id.
+Leftovers older than your change go in a brief, not into your diff.
+Report exactly — `Targets selected` is the `AGENT_CHECK_TARGETS:` line from the run, copied verbatim:
+
+```md
+Verification complete.
+
+- Targeted check: PASS
+- Scoped verification (`auto`): PASS
+- Targets selected: <the AGENT_CHECK_TARGETS line from the run, verbatim>
+- Passing output was not loaded into context
+- No verification logs were created
 ```
 
-**Verification order:** run targeted file/pattern tests first. Only run `npm test` when touching shared logic or before committing. Inspect full output only on failure — a passing summary is enough.
-
-## Commit messages
-
-All commits must follow the **[Conventional Commits](https://www.conventionalcommits.org/)** format. CI blocks non-conforming messages via `commitlint`.
-
-```
-feat: add xs:sequence ordering validation
-fix: correct minOccurs default when attribute is absent
-chore: update dependencies
-docs: clarify dual-namespace lookup removal
-test: add coverage for xs:restriction pattern
-refactor: extract numeric facet logic into helper
-```
-
-Breaking changes require a `!` suffix or `BREAKING CHANGE:` footer:
-
-```
-feat!: replace string errors with structured ValidationError
-```
-
-## Backlog
-
-All known bugs and planned features are tracked in [`docs/backlog/README.md`](docs/backlog/README.md).
-
-**Rules for agents:**
-
-1. **Before starting** any XSD feature or bugfix, check `docs/backlog/README.md`. If the item exists, set its `Status` to `in-progress` in both the index and the item's `.md` file.
-2. **After completing** an item, update its `Status` to `done` in both files.
-3. **When you discover a new gap** (a bug or missing feature not already listed), create a new `docs/backlog/<id>.md` file using the template in `docs/backlog/README.md` and add a row to the index table.
-4. Keep the index and individual files **in sync** — status must be consistent between them.
-
----
-
-## Before Coding — Required Checklist
-
-Before writing any code, confirm:
-
-- Correct module/file location identified
-- Feature is **not** in the out-of-scope list below
-- Error handling contract will be preserved (return `ValidationError[]`; don't swallow programmer errors)
-- Co-located tests will be added alongside the implementation
-
----
-
-## Deferred XSD features — do not implement
-
-The following features are deferred because they require loading external resources or multi-document schema composition, which is not yet supported by the library API:
-
-- `xs:import`, `xs:include`, `xs:redefine`
-
-## Architecture overview
-
-The library is split into three responsibilities wired together in `Checkr`:
-
-1. **`XMLParserImpl`** — parses raw XML strings into a DOM via native `DOMParser`  
-2. **`XSDPipelineParserImpl`** — parses XSD strings into an `XSDSchema` object tree  
-3. **`ValidatorImpl`** — walks the XML DOM against the parsed schema and collects errors
-
-Do not merge these responsibilities.
-
-### Public API surface
-
-`src/index.ts` exports **only**:
-
-```ts
-export { Checkr } from "@lib/core/main";
-export type { ValidationResult, ValidationError, ValidationErrorCode } from "@lib/types/validation";
-```
-
-Implementation classes (`XMLParserImpl`, `XSDPipelineParserImpl`, `ValidatorImpl`) and their interfaces are **internal**. Never add a new export to `src/index.ts` without explicit architectural justification.
-
-### Module format
-
-The build output is **ESM-only** (`"type": "module"` in `package.json`). Do not add a `"require"` export condition or CJS output. The minimum supported Node.js version is **18**.
-
-### Error handling contract
-
-`ValidatorImpl.validate` splits errors into two categories:
-
-- **Parse errors** (malformed XML or XSD input) — caught and returned as `ValidationResult` with `code: "PARSE_ERROR"`. The caller never needs a `try/catch` for bad input.
-- **Programmer errors** (a `TypeError`, `RangeError`, or unexpected `null` inside a pipeline step or resolver) — **re-thrown**. These are bugs in the library. Swallowing them would hide them behind a silent `valid: false`.
-
-Validation steps and resolvers must follow the same rule:
-- Return `ValidationError[]` (empty = no errors). Never throw.
-- If a step encounters an unexpected node type, a null reference, or a malformed attribute it cannot handle: return `[]` and skip it silently, or return a descriptive `ValidationError`. Do not invent a separate error handling strategy.
-
-A `ValidationError` has this shape (all fields except `code` and `message` are optional):
-
-```ts
-interface ValidationError {
-  code: ValidationErrorCode;  // stable, machine-readable — key on this in tests
-  message: string;            // human-readable English — NOT a stable API, may change
-  element?: string;           // local name of the XML element involved
-  expected?: unknown;         // schema expectation (type name, min/max, pattern, …)
-  actual?: unknown;           // value or count found in the document
-}
-```
-
-Do not add retry logic or Promise rejection handling around the public `validate` method.
-
-### Test environment
-
-The test environment is `jsdom` under Vitest. Do not change it. The library targets both Node.js and browsers, and tests must exercise the browser `DOMParser` path that jsdom provides as a spec-compliant global.
-
-## How to add support for a new XSD feature
-
-This is the most common change to this codebase. Follow these steps in order:
-
-**1. Add fields to the schema types** (`src/lib/types/xsd.ts`)  
-Add any new properties to `XSDElement`, `XSDRestriction`, `XSDExtension`, or introduce a new interface if needed. This is the source of truth for what the library understands.
-
-**2. Add an XSD parsing step** (`src/lib/xsd/pipeline/steps/`)  
-Create a new class implementing `PipelineStep<Element, Partial<XSDElement>>`. The `execute` method receives a raw DOM `Element` and must return **only the fields it is responsible for** as a `Partial<XSDElement>`. Do not return a full object. Register it in `XSDPipelineParserImpl` by calling `.addStep(new YourStep())`.
-
-**3. Add a validation step if needed** (`src/lib/validator/pipeline/steps/`)  
-If the new feature requires runtime validation, create a function matching `NodeValidationStep = (node: Element, schema: XSDElement) => ValidationError[]` or `GlobalValidationStep = (nodes: Element[], schema: XSDElement) => ValidationError[]`. Register node-level steps in `ValidatorImpl`'s `nodePipeline`, occurrence-style steps in `globalPipeline`.
-
-> **Document-level steps** (signature `(xmlDoc: XMLDocument, schema: XSDSchema) => ValidationError[]`) sit outside both pipelines and are called directly in `ValidatorImpl.validate()`. Only `validateRootElements` uses this pattern. Introduce a new document-level function only if the check genuinely needs the full document root and the entire `XSDSchema` — most new validation rules belong in the node or global pipeline instead.
-
-Each function must return `ValidationError[]` — never `string[]`, never `void`. Use a structured `code` from `ValidationErrorCode` and populate `element`, `expected`, and `actual` where applicable. Example:
-
-```ts
-import { NodeValidationStep, ValidationError } from "@lib/types/validation";
-
-export const validateMyFeature: NodeValidationStep = (node, schema) => {
-  const errors: ValidationError[] = [];
-  // ...
-  errors.push({
-    code: "TYPE_MISMATCH",
-    message: `Element <${schema.name}> must be X, but found "${node.textContent}".`,
-    element: schema.name,
-    expected: "X",
-    actual: node.textContent,
-  });
-  return errors;
-};
-```
-
-**4. Update the resolver if the feature involves type references**  
-Use this rule to decide:
-- If the feature is a **new form of type inheritance** (e.g., `xs:union`): add a new module + interface pair in `src/lib/xsd/resolvers/modules/`, following the pattern in `interfaces.ts`.
-- If the feature **extends existing inheritance behaviour** (e.g., a new property on `xs:extension`): update the relevant existing module behind its existing interface.
-
-**5. Write a co-located test file**  
-Place `yourFeature.test.ts` next to `yourFeature.ts`. Use inline XML/XSD strings — no fixture files. Tests must be self-contained and avoid file I/O so the test suite runs identically in Node.js and browser environments.
-
-## Critical conventions
-
-### DOM querying — use `getElementsByTagNameNS` directly
-
-The library uses the native `DOMParser` API, which handles XML namespaces correctly. Always query using the XSD namespace URI and the local tag name:
-
-```ts
-const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
-
-const el = parent.getElementsByTagNameNS(XSD_NAMESPACE, "sequence")[0] as Element;
-```
-
-Do **not** add a `getElementsByTagName("xs:sequence")` fallback — this was required by the old `@xmldom/xmldom` dependency but is no longer needed and can match unrelated elements. For checking a single element's identity, use a helper like `ParseExtensionStep.isXsdElement()` as the canonical pattern:
-
-```ts
-private isXsdElement(el: Element, name: string): boolean {
-  return el.localName === name && el.namespaceURI === this.XSD_NAMESPACE;
-}
-```
-
-### Path alias
-
-Use `@lib/*` for all imports within `src/`. It maps to `src/lib/*` and is configured in both `tsconfig.json` and `vitest.config.ts`. Never use deep relative paths like `../../../lib/types/xsd`.
-
-### Type definitions belong in `src/lib/types/`
-
-`xsd.ts`, `xml.ts`, and `validation.ts` are the only places shared interfaces and types live. Do not define types inline in implementation files or duplicate them.
-
-### XSD pipeline steps return partials — not full elements
-
-Each `PipelineStep` must only populate the fields it owns. `ElementAssembler.mergePartialElements` merges step results with a spread (`{ ...acc, ...partial }`). Two consequences:
-
-- **Scalar fields**: the last step to write a field wins. Do not set fields you don't own.
-- **Array fields** (`children`, `attributes`, `enumeration`, etc.): spread does a full replacement, not a merge. If two steps both return `children`, the second one will silently discard the first. Each array field must be owned by exactly one step.
-
-### Resolver modules are interface-backed
-
-Every module in `src/lib/xsd/resolvers/modules/` implements a named interface from `interfaces.ts`. When adding a new resolver module, define its interface in `interfaces.ts` first, then implement it. This keeps the orchestrator (`ModularTypeReferenceResolver`) decoupled from concrete implementations.
-
-### Common mistakes — anti-patterns to avoid
-
-| ❌ Wrong | ✅ Right |
-|---|---|
-| Return `string[]` from a validation step | Return `ValidationError[]` with a `code` field |
-| `getElementsByTagName("xs:sequence")` lookup | `getElementsByTagNameNS(XSD_NAMESPACE, "sequence")` |
-| `import … from "@xmldom/xmldom"` | Use native DOM globals (`Element`, `Document`) — no import needed |
-| Catch all exceptions in `validate()` | Only catch parse errors; let programmer errors propagate |
-| Export implementation classes from `src/index.ts` | Export only `Checkr` and the public types |
-| Use `console.warn` / `console.log` in pipeline steps | Return a `ValidationError` or `[]`; no side-effects |
-| Assert on exact `error.message` text in tests | Assert on `error.code` — messages are not a stable API |
-
-## Task Execution Pattern
-
-For every task:
-
-1. **Identify** — find the relevant rules in this file and the affected files in the codebase
-2. **Implement** — make the minimal change; do not touch unrelated code
-3. **Test** — add a co-located test file; run targeted tests first
-4. **Verify** — confirm lint passes, full suite is green before committing
-
-## Final Rule
-
-Do not increase complexity. Do not reduce correctness.
-
-If a change makes behaviour less predictable or harder to understand, it is wrong.
+Guardrails: never edit a baseline in `scripts/guardrails/` to make a check pass. A plain `--update`
+only drops removed entries; accepting an addition needs `--update --approve=<brief-id>` naming the
+brief that the owner approved it in. Without that, report the violation instead.
+
+## Work tracking
+Tasks are briefs in `docs/backlog/`. Read `docs/backlog/AGENTS.md` before you write, close or
+batch-run a brief, or supersede an ADR. Half-formed ideas go in `docs/DRAFTS.md`, which carries its
+own protocol.
+
+**Docs cleanup:** after a change that alters behaviour, run `/docs-cleanup <paths touched>`.
+
+## Harness improvement
+If a task exposes stale docs, a broken command, or a missing guardrail, fix it in the same change.
+If you cannot, report the exact gap — file, line, and what is wrong.

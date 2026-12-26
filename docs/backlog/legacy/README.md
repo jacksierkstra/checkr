@@ -1,5 +1,7 @@
 # Checkr Backlog
 
+> **Closed.** This is the pre-harness tracker, kept as history. New work goes in numbered briefs: see `docs/backlog/AGENTS.md`. The index below is authoritative where an item file still says `backlog`.
+
 This index tracks all known gaps, bugs, and planned features for the Checkr XSD validation library. Each item has a dedicated file with a full problem description, acceptance criteria, and implementation hints.
 
 **Status values:** `backlog` · `in-progress` · `done` · `deferred`

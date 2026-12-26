@@ -1,0 +1,26 @@
+{
+  "$comment": "Where each guardrail runs. Every prose rule that names a closed set appears here with the tool that fails on it — including rules enforced elsewhere (linter import bans, build-framework module edges). disableAllowlist is read by scripts/lint-directives.mjs, when installed.",
+  "guardrails": [
+    {
+      "rule": "No new npm dependency without owner approval",
+      "enforcedBy": "scripts/guardrails/check.mjs (inventory npm-dependencies.json, severity error)",
+      "why": "Code is mostly agent-written; dependencies are the cheapest thing to add and the most expensive to remove."
+    },
+    {
+      "rule": "src/index.ts exports only Checkr and the public validation types (ADR-021)",
+      "enforcedBy": "scripts/guardrails/check.mjs (inventory public-api.json, severity error)",
+      "why": "Every export of a published package is a compatibility promise; implementation classes stay internal."
+    },
+    {
+      "rule": "No `any`, floating promises, unused variables or console output in library code",
+      "enforcedBy": "eslint.config.js (npm run lint)",
+      "why": "Pipeline steps report through ValidationError values, never side effects."
+    },
+    {
+      "rule": "A superseded ADR is named (ADR-NNNN) by a brief that removes its remnants",
+      "enforcedBy": "scripts/guardrails/check.mjs (invariant supersededWithoutRemoval)",
+      "why": "An overturned decision leaves code, config and docs behind; without a tracked removal brief they linger as slop that agents copy."
+    }
+  ],
+  "disableAllowlist": []
+}
