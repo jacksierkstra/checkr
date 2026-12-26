@@ -1,49 +1,31 @@
 import { XSDElement, XSDRestriction, XSDChoice } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { parseRestrictionFacets } from "./facetParser.js";
+import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
 export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
-    // Handle a top-level xs:simpleType element (el IS the simpleType, not a wrapper)
-    if (el.localName === "simpleType") {
-      return this.parseSimpleTypeRestriction(el);
-    }
+    const simpleType = ownSimpleType(el);
+    if (simpleType) return this.parseSimpleTypeRestriction(simpleType);
 
-    // Handle a top-level xs:complexType element (named type with complex content restriction)
-    if (el.localName === "complexType" && el.namespaceURI === XSD_NAMESPACE) {
-      const complexContent = el.getElementsByTagNameNS(XSD_NAMESPACE, "complexContent")[0];
-      const restriction = el.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
-      if (restriction) {
-        const parsed = this.parseComplexTypeRestriction(restriction);
-        const mixedAttr = complexContent?.getAttribute("mixed") ?? el.getAttribute("mixed");
-        if (mixedAttr === "true") parsed.mixed = true;
-        return parsed;
-      }
-      return {};
-    }
+    // A named type is the complexType itself; an element holds one as a direct child
+    const complexType =
+      el.localName === "complexType" ? el : directXsdChildren(el, "complexType")[0];
+    if (!complexType) return {};
 
-    const simpleType = el.getElementsByTagNameNS(XSD_NAMESPACE, "simpleType")[0];
-    if (simpleType) {
-      return this.parseSimpleTypeRestriction(simpleType);
-    }
+    const content =
+      directXsdChildren(complexType, "complexContent")[0] ??
+      directXsdChildren(complexType, "simpleContent")[0];
+    const restriction = content && directXsdChildren(content, "restriction")[0];
+    if (!restriction) return {};
 
-    const complexType = el.getElementsByTagNameNS(XSD_NAMESPACE, "complexType")[0];
-    if (complexType) {
-      const complexContent = complexType.getElementsByTagNameNS(XSD_NAMESPACE, "complexContent")[0];
-      const restriction = complexType.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
-      if (restriction) {
-        const parsed = this.parseComplexTypeRestriction(restriction);
-        // xs:complexContent mixed= overrides xs:complexType mixed= per XSD 1.0 §3.8.3
-        const mixedAttr =
-          complexContent?.getAttribute("mixed") ?? complexType.getAttribute("mixed");
-        if (mixedAttr === "true") parsed.mixed = true;
-        return parsed;
-      }
-    }
-
-    return {};
+    const parsed = this.parseComplexTypeRestriction(restriction);
+    // xs:complexContent mixed= overrides xs:complexType mixed= per XSD 1.0 §3.8.3
+    const mixedAttr = content.getAttribute("mixed") ?? complexType.getAttribute("mixed");
+    if (mixedAttr === "true") parsed.mixed = true;
+    return parsed;
   }
 
   private parseSimpleTypeRestriction(simpleType: Element): Partial<XSDElement> {

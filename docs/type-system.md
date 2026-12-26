@@ -178,5 +178,4 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 ## Known Limitations
 
 - **Built-in types are checked less strictly on elements than on attributes.** Elements miss the `xs:long` / `xs:unsignedLong` bounds, reject some valid forms (`+1.5`, `INF`, dates with a timezone), and skip range facets on derived integer types such as `xs:int`. Tracked as CK-004.
-- **An inline `xs:simpleType` on an attribute is also applied to the element that carries it,** which rejects valid documents. Use a named type instead. Tracked as CK-006.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

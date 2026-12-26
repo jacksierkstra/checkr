@@ -1,6 +1,7 @@
 import { XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { parseRestrictionFacets } from "./facetParser.js";
+import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
@@ -8,7 +9,7 @@ type InlineMember = NonNullable<XSDElement["unionInlineMembers"]>[number];
 
 export class ParseUnionStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
-    const simpleType = el.getElementsByTagNameNS(XSD_NAMESPACE, "simpleType")[0] as Element;
+    const simpleType = ownSimpleType(el);
     if (!simpleType) return {};
 
     const unionEl = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "union")[0] as Element;
@@ -24,9 +25,7 @@ export class ParseUnionStep implements PipelineStep<Element, Partial<XSDElement>
     }
 
     // Inline xs:simpleType member children
-    const inlineSimpleTypes = Array.from(
-      unionEl.getElementsByTagNameNS(XSD_NAMESPACE, "simpleType"),
-    ).filter((child) => child.parentNode === unionEl);
+    const inlineSimpleTypes = directXsdChildren(unionEl, "simpleType");
 
     if (inlineSimpleTypes.length > 0) {
       const inlineMembers: InlineMember[] = inlineSimpleTypes

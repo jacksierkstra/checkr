@@ -2,6 +2,7 @@ import { XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "./attributes.js";
 import { parseRestrictionFacets } from "./facetParser.js";
+import { directXsdChildren } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
@@ -9,18 +10,18 @@ export class ParseSimpleContentStep implements PipelineStep<Element, Partial<XSD
   private attributeParser = new ParseAttributesStep();
 
   execute(el: Element): Partial<XSDElement> {
-    const complexType = el.getElementsByTagNameNS(XSD_NAMESPACE, "complexType")[0];
+    const complexType = directXsdChildren(el, "complexType")[0];
     if (!complexType) return {};
 
-    const simpleContent = complexType.getElementsByTagNameNS(XSD_NAMESPACE, "simpleContent")[0];
+    const simpleContent = directXsdChildren(complexType, "simpleContent")[0];
     if (!simpleContent) return {};
 
-    const extension = simpleContent.getElementsByTagNameNS(XSD_NAMESPACE, "extension")[0];
+    const extension = directXsdChildren(simpleContent, "extension")[0];
     if (extension) {
       return this.parseExtension(extension);
     }
 
-    const restriction = simpleContent.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
+    const restriction = directXsdChildren(simpleContent, "restriction")[0];
     if (restriction) {
       return this.parseRestriction(restriction);
     }

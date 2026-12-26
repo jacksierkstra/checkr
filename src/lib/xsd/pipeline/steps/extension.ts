@@ -1,6 +1,7 @@
 import { XSDElement, XSDExtension } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "./attributes.js";
+import { directXsdChildren } from "./ownNodes.js";
 
 export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElement>> {
   private attributeParser: ParseAttributesStep;
@@ -17,7 +18,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
     const complexType: Element | undefined =
       el.localName === "complexType" && el.namespaceURI === this.XSD_NAMESPACE
         ? el
-        : (el.getElementsByTagNameNS(this.XSD_NAMESPACE, "complexType")[0] as Element | undefined);
+        : directXsdChildren(el, "complexType")[0];
     if (!complexType) return {};
 
     const mixed = complexType.getAttribute("mixed");
@@ -31,7 +32,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
       result.abstract = true;
     }
 
-    const content = complexType.getElementsByTagNameNS(this.XSD_NAMESPACE, "complexContent")[0];
+    const content = directXsdChildren(complexType, "complexContent")[0];
     if (!content) return result;
 
     // xs:complexContent mixed= overrides xs:complexType mixed= per XSD 1.0 §3.8.3
@@ -42,7 +43,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
       result.mixed = false;
     }
 
-    const extension = content.getElementsByTagNameNS(this.XSD_NAMESPACE, "extension")[0];
+    const extension = directXsdChildren(content, "extension")[0];
     if (!extension) return result;
 
     const base = extension.getAttribute("base");

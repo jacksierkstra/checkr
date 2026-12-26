@@ -3,7 +3,7 @@ id: CK-006
 title: Stop an attribute's inline simpleType from applying to its element
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/pipeline/steps/restriction.ts, src/lib/xsd/pipeline/steps/list.ts, src/AGENTS.md]
 optional_context: []
@@ -63,3 +63,24 @@ None. Touches `list.ts`, like CK-001: do not run them in parallel.
 - `node scripts/agent-check.mjs lint maintainability build test`
 
 ## Decision/Outcome
+
+An element's inline type is now its direct child. The lookup lives in
+`src/lib/xsd/pipeline/steps/ownNodes.ts`; `ownSimpleType` returns the node itself when a step receives
+a named `xs:simpleType`.
+
+- **Same fault, also fixed:** the enumeration, list and union steps; the `complexType`, content, extension
+  and restriction lookups in the restriction, extension and simpleContent steps, where a child element's
+  type leaked into its parent; and `facetParser.ts`, where an attribute's facets leaked into a
+  simpleContent restriction. Facets now come from the restriction itself, or per facet from its anonymous
+  base type when it has none.
+- **Surprise:** the list and union steps now read a named `xs:simpleType` itself. They used to see only
+  a `simpleType` nested in it, so a named list or union was skipped. `PropertyMerger` still drops those
+  fields for `type="..."` references; an inline restriction of such a type now gets them.
+- **`list.ts` prefix fallback:** kept for CK-001, but limited to direct children. Unchanged it would have
+  brought the leak back.
+- **`extension.ts`** keeps its own named-type check. Simplifying it fixes a baselined complexity finding,
+  which needs `--shrink`, and this brief may not touch the baseline.
+- **Left alone:** `parseRestrictionAttributes` in `restriction.ts`, and the `fixed`/`default` lookups by
+  name in `extension.ts` and `simpleContent.ts`, still search all descendants for `xs:attribute`. An
+  inline `xs:simpleType` on a nested (non-global) element is still not parsed by `nestedElement.ts`.
+  Neither has a brief yet.

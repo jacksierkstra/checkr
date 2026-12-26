@@ -23,12 +23,8 @@ Do not add retry logic or Promise rejection handling around the public `validate
 
 ## DOM querying
 
-Query by XSD namespace URI and local name:
-
-```ts
-const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
-const el = parent.getElementsByTagNameNS(XSD_NAMESPACE, "sequence")[0] as Element;
-```
+Query by XSD namespace URI and local name. For a node's own children, use the helpers in
+`src/lib/xsd/pipeline/steps/ownNodes.ts`: `getElementsByTagNameNS` also returns deeper descendants.
 
 Never add a `getElementsByTagName("xs:sequence")` fallback: the prefix is the author's choice, and the
 fallback can match unrelated elements. To check one element's identity, follow

@@ -1,11 +1,9 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { parseRestrictionFacets } from "./facetParser.js";
+import { directChildElements } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
-
-const directChildElements = (node: Element): Element[] =>
-  Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
 
 export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
