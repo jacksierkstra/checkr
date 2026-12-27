@@ -75,7 +75,7 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | You changed | Smallest target |
 | --- | --- |
 | One source or test file, inner loop | `npx vitest run <file>` or `npx vitest run -t "<name>"` |
-| Library source, behaviour | `test` |
+| Library source, behaviour | `test`, then `conformance` |
 | Types, exports, module paths | `build` |
 | Formatting or lint (auto-fix: `npm run lint:fix`, `npm run format`) | `lint` |
 | Function size, duplication, dead code, layers | `maintainability` |
@@ -84,7 +84,8 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | Dependencies or `src/index.ts` exports | `guardrails` |
 | Harness scripts or config | `harness-tests` |
 
-Explicit-only (never run by `auto` or `full`): `benchmark`, when a change targets performance.
+Explicit-only (never run by `auto` or `full`): `benchmark`, when a change targets performance;
+`conformance`, the W3C XSD tests (the first run downloads them), when a change alters validation or parsing.
 
 `auto` rule table, generated from `RULES` in `scripts/agent-check.config.mjs`. After changing `RULES`,
 replace it with the output of `node scripts/agent-check.mjs --print-rules`; the always-on
@@ -105,13 +106,15 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^(package(-lock)?\.json\|tsconfig(\.build)?\.json\|(vitest\|eslint)\.config\.[jt]s\|\.prettier(rc\|ignore)\|knip\.json\|\.dependency-cruiser\.cjs\|eslint\.maintainability\.config\.mjs)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
-CI runs raw commands, never `agent-check`: today only `npm test`, so `lint` and `build` are proven locally.
+CI runs raw commands, never `agent-check`: today `npm test` and `npm run conformance`, so `lint` is proven
+locally.
 
 ## Maintainability
 The ratchet (`node scripts/maintainability/ratchet.mjs`) fails new complexity, size, dead-code,
 duplication and layering findings. Never add to its baseline to pass; fix or report. When you fix a
 listed finding, run it with `--shrink`; only the owner runs `--init`. While you write code:
-`docs/maintainability.md`.
+`docs/maintainability.md`. The same rules hold for the W3C baseline, `scripts/conformance/baseline.json`:
+shrink it with `npm run conformance -- --shrink`.
 
 ## Definition of Done
 The change is complete, every rule above holds, the targeted check passes, then `auto` passes.

@@ -11,7 +11,7 @@ export const CHECKS = {
   structure: { cmds: () => [[node, ["scripts/validate-structure.mjs"]]] },
   guardrails: { cmds: () => [[node, ["scripts/guardrails/check.mjs"]]] },
   generated: { cmds: () => [[node, ["scripts/check-generated.mjs"]]] },
-  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs"]]] },
+  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/conformance/run.test.mjs"]]] },
   // format:check also covers src/benchmark, which ESLint ignores.
   lint: { needs: npm, cmds: () => [["npm", ["run", "format:check"]], ["npm", ["run", "lint"]]] },
   maintainability: { needs: npm, cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
@@ -23,6 +23,8 @@ export const CHECKS = {
 // Explicit-only: run when named, never by `auto` or `full`.
 export const EXPLICIT = {
   benchmark: { needs: npm, cmds: () => [["npm", ["run", "benchmark"]]] },
+  // W3C XSD test suite; the first run downloads it.
+  conformance: { needs: ["node_modules", "npm", "git"], cmds: () => [["npm", ["run", "conformance"]]] },
 };
 
 // Repo-wide inputs: always run in `auto`, never scoped. Keep these cheap. The engine adds its

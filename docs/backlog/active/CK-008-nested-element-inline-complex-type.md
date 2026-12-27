@@ -8,6 +8,7 @@ depends_on: [CK-007]
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/xsd/pipeline/parser.ts, src/AGENTS.md]
 optional_context: [src/lib/xsd/pipeline/steps/extension.ts, src/lib/xsd/pipeline/steps/restriction.ts]
 estimate: L
+touches_harness: true
 ---
 
 ## Context
@@ -74,10 +75,12 @@ Two parallel paths are worse, because they ignore the inline type completely, ch
 ## Dependencies
 
 CK-007, which adds the shared route for inline simple types in the same three places.
+Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
 
 ## Verification
 
 - `npx vitest run src/lib/xsd src/lib/core`
 - `node scripts/agent-check.mjs lint maintainability build test`
+- `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome

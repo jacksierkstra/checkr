@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "scripts/*.{mjs,workflow.js}",
+    "scripts/conformance/*.mjs",
     "scripts/guardrails/*.mjs",
     "scripts/maintainability/*.mjs",
     "eslint.maintainability.config.mjs"

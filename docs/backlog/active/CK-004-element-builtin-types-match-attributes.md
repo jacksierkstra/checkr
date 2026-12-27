@@ -65,10 +65,12 @@ Two faults are in both paths: `+5` is rejected for integer types, and impossible
 ## Dependencies
 
 None. Fixes findings in the maintainability baseline, so it needs `--shrink` (hence `touches_harness`).
+Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` as well.
 
 ## Verification
 
 - `npx vitest run src/lib/validator`
 - `node scripts/agent-check.mjs lint maintainability build test`
+- `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome

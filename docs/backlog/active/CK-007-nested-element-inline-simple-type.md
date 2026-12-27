@@ -8,6 +8,7 @@ depends_on: []
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/xsd/pipeline/steps/ownNodes.ts, src/AGENTS.md]
 optional_context: [src/lib/xsd/pipeline/steps/extension.ts, src/lib/xsd/pipeline/steps/restriction.ts]
 estimate: M
+touches_harness: true
 ---
 
 ## Context
@@ -70,10 +71,12 @@ enumeration, range, list and union types are ignored too. Found during CK-006.
 ## Dependencies
 
 None. Touches `extension.ts` and `restriction.ts`: do not run it in parallel with another brief that does.
+Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
 
 ## Verification
 
 - `npx vitest run src/lib/xsd src/lib/core`
 - `node scripts/agent-check.mjs lint maintainability build test`
+- `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome

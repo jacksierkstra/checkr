@@ -126,6 +126,20 @@ To run the test suite:
 npm test
 ```
 
+### W3C conformance
+
+Checkr is also run against the [W3C XSD test suite](https://github.com/w3c/xsdtests):
+
+```sh
+npm run conformance               # fails when a test that used to pass breaks
+npm run conformance -- --report   # pass rates and failure kinds
+```
+
+It currently gives the expected verdict on 26,695 of 38,098 tests (70.1%). Tests for XSD 1.1 and for
+schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
+pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
+[docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes.
+
 ## Contributing
 
 Contributions are welcome! Feel free to open issues and pull requests.
