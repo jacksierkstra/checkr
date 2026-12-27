@@ -121,6 +121,8 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
       const useAttr = attr.getAttribute("use");
       const refAttr: XSDAttribute = { name: localName, ref: localName };
       if (useAttr) refAttr.use = useAttr as "required" | "optional" | "prohibited";
+      const fixed = attr.getAttribute("fixed");
+      if (fixed !== null) refAttr.fixed = fixed;
       return refAttr;
     }
 

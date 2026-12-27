@@ -3,7 +3,7 @@ id: CK-034
 title: Look for what a ref names in the target namespace
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-028, CK-033]
 required_context: [src/lib/xsd/resolvers/modules/RefResolver.ts, src/lib/xsd/pipeline/parser.ts, src/lib/xsd/pipeline/steps/attributes.ts]
 optional_context: []
@@ -75,3 +75,20 @@ CK-028 and CK-033, see Risks. May fix tests in the W3C baseline: run `npm run co
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+Built: `RefResolver` gives what a `ref` names the form `qualified`, so the form defaults no longer apply to it. A `fixed`
+next to an attribute `ref` is parsed and wins over that of the global attribute. Tests: `src/lib/core/refNamespace.test.ts`.
+
+Good to know:
+
+- Release it as `fix:` and say that it works both ways: with a target namespace, the qualified name is now accepted and the
+  unqualified one is rejected.
+- An `xsi:type` is resolved during validation, after the namespaces are applied. The parser therefore also puts the global
+  attributes in the target namespace, or a `ref` in such a type would still look for the unqualified name.
+- `ParseNestedElementsStep` marks an element `ref` as qualified too, because the resolver keeps the unresolved `ref` of an
+  element that contains itself in a derived type.
+- 54 W3C tests were fixed and left the baseline; none broke.
+
+Left out: attributes are merged by local name, so a named type with both a `ref` and a local attribute of one name keeps only
+the last. That was already so, but which documents it rejects has changed: `<r g="1"/>` was accepted and is now rejected when
+the `ref` comes last. It is a new entry under "Known Limitations" in `docs/type-system.md`, without a brief.

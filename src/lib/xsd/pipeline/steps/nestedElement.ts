@@ -182,6 +182,8 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     if (ref && !name) {
       // Mark as a ref placeholder; resolver will replace with global definition
       xsdElement.ref = ref.replace(/^.*:/, "");
+      // Kept when the resolver stops at a declaration that contains itself
+      xsdElement.form = "qualified";
       return xsdElement;
     }
 

@@ -95,7 +95,8 @@ export class ElementResolver implements IElementResolver {
       resolvedElement = {
         ...resolvedElement,
         attributes: resolvedElement.attributes.map((attr) => {
-          const declared = attr.ref && this.refResolver?.resolveAttributeRef(attr.ref, attr.use);
+          const declared =
+            attr.ref && this.refResolver?.resolveAttributeRef(attr.ref, attr.use, attr.fixed);
           return this.typeResolver.resolveAttributeType(declared || attr);
         }),
       };

@@ -21,7 +21,8 @@ export class RefResolver implements IRefResolver {
     const globalDef = this.elementsByName.get(ref);
     if (!globalDef) return undefined;
 
-    const resolved: XSDElement = { ...globalDef };
+    // What a ref names is a global declaration: the form defaults do not apply to it
+    const resolved: XSDElement = { ...globalDef, form: "qualified" };
     // Occurrence constraints at the ref site override the global definition's defaults
     if (minOccurs !== undefined) resolved.minOccurs = minOccurs;
     if (maxOccurs !== undefined) resolved.maxOccurs = maxOccurs;
@@ -30,15 +31,20 @@ export class RefResolver implements IRefResolver {
     return resolved;
   }
 
-  resolveAttributeRef(ref: string, useOverride?: string): XSDAttribute | undefined {
+  resolveAttributeRef(
+    ref: string,
+    useOverride?: string,
+    fixedOverride?: string,
+  ): XSDAttribute | undefined {
     const globalDef = this.globalAttributes.get(ref);
     if (!globalDef) return undefined;
 
-    const resolved: XSDAttribute = { ...globalDef };
+    const resolved: XSDAttribute = { ...globalDef, form: "qualified" };
     // The ref site may explicitly override `use`; if not set, inherit from the global declaration
     if (useOverride !== undefined) {
       resolved.use = useOverride as "required" | "optional" | "prohibited";
     }
+    if (fixedOverride !== undefined) resolved.fixed = fixedOverride;
     // Clear the ref marker so the resolved attribute is treated as a normal attribute
     resolved.ref = undefined;
     return resolved;

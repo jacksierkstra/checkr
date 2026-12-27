@@ -157,8 +157,17 @@ export class XSDPipelineParserImpl implements XSDParser {
       schema,
     );
 
+    // An xsi:type is resolved during validation, against these declarations
+    const namespaceAppliedGlobalAttributes = Object.fromEntries(
+      Object.entries(globalAttributesMap).map(([name, attr]) => [
+        name,
+        this.applyNamespaceToAttribute(attr, schema, true),
+      ]),
+    );
+
     return {
       ...schema,
+      globalAttributes: namespaceAppliedGlobalAttributes,
       elements: namespaceAppliedElements,
       types: namespaceAppliedTypes,
       groups: namespaceAppliedGroups,

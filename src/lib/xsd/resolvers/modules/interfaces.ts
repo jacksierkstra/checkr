@@ -151,12 +151,17 @@ export interface IRefResolver {
 
   /**
    * Resolves an xs:attribute ref= placeholder to the global attribute definition.
-   * The calling site may override `use`; all other properties are inherited from the global def.
+   * The ref site may override `use` and `fixed`; `form` becomes `qualified`; the rest comes from the global definition.
    * @param ref The local name of the referenced global attribute
    * @param useOverride Optional `use` value from the reference site
+   * @param fixedOverride Optional `fixed` value from the reference site
    * @returns The resolved attribute, or undefined if the ref target is not found
    */
-  resolveAttributeRef(ref: string, useOverride?: string): XSDAttribute | undefined;
+  resolveAttributeRef(
+    ref: string,
+    useOverride?: string,
+    fixedOverride?: string,
+  ): XSDAttribute | undefined;
 }
 
 /**
