@@ -27,6 +27,32 @@ describe("ParseListStep", () => {
     expect(result.listItemType).toBe("xs:integer");
   });
 
+  it("should parse the list whatever prefix the author binds to the XSD namespace", () => {
+    const xsd = `
+      <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+        <xsd:simpleType name="scores">
+          <xsd:list itemType="xsd:integer"/>
+        </xsd:simpleType>
+      </xsd:schema>
+    `;
+    const doc = new DOMParser().parseFromString(xsd, "text/xml");
+    const result = step.execute(doc.documentElement.firstElementChild!);
+    expect(result.listItemType).toBe("xsd:integer");
+  });
+
+  it("should ignore xs:-prefixed nodes outside the XSD namespace", () => {
+    const xsd = `
+      <xs:schema xmlns:xs="urn:not-xsd">
+        <xs:element name="scores">
+          <xs:simpleType>
+            <xs:list itemType="xs:integer"/>
+          </xs:simpleType>
+        </xs:element>
+      </xs:schema>
+    `;
+    expect(step.execute(parseElement(xsd))).toEqual({});
+  });
+
   it("should return empty when no xs:list is present", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">

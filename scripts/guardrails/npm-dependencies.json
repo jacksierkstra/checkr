@@ -17,7 +17,6 @@
     "dev:knip",
     "dev:prettier",
     "dev:rimraf",
-    "dev:ts-node",
     "dev:ts-patch",
     "dev:tsx",
     "dev:typescript",

@@ -2,7 +2,6 @@
   "$comment": "Maintainability findings that predate the ratchet. This list may only shrink.",
   "generatedBy": "node scripts/maintainability/ratchet.mjs --shrink",
   "entries": {
-    "dead-code | knip/devDependencies | package.json | ts-node": 1,
     "dead-code | knip/exports | src/lib/validator/pipeline/steps/xsiType.ts | getXsiTypeValue": 1,
     "dead-code | knip/files | src/lib/xsd/resolvers/modules/index.ts | unused file": 1,
     "dead-code | knip/types | src/lib/types/xml.ts | XMLElement": 1,

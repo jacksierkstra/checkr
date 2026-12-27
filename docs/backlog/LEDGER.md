@@ -4,7 +4,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 
 | id | title | status | priority |
 |----|-------|--------|----------|
-| CK-001 | Remove remnants of superseded ADRs | todo | P2 |
+| CK-001 | Remove remnants of superseded ADRs | done | P2 |
 | CK-002 | Make the benchmark script run again | done | P3 |
 | CK-003 | Install the maintainability ratchet | done | P2 |
 | CK-004 | Check element values with the shared built-in type rules | todo | P1 |
