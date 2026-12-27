@@ -3,7 +3,7 @@ id: CK-033
 title: Check the value of an empty attribute
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/pipeline/steps/attributes.ts, src/lib/validator/pipeline/steps/attributes.test.ts]
 optional_context: []
@@ -62,3 +62,17 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+Built: the three guards in `src/lib/validator/pipeline/steps/attributes.ts` are gone. A required attribute is missing only
+when it is absent, and an empty value gets the type and facet checks of any other value. Tests: `attributes.test.ts`.
+
+Good to know:
+
+- Release it as `fix:` and say that it works both ways: an empty required `xs:string` is now valid, and an empty value for
+  a type or facet that does not allow it is now an error.
+- A value of only whitespace is handled the same way: it is normalised first, so `" "` for an `xs:int` is an error.
+- A required attribute that is empty now gives the code of its value, such as `ATTRIBUTE_INVALID`, not `ATTRIBUTE_MISSING`.
+- An empty `default` on an absent attribute is checked too, as every other `default` already was.
+- 20 W3C tests were fixed and left the baseline; none broke.
+
+Left out: nothing.

@@ -33,7 +33,7 @@ function validateAttrType(
   type: string | undefined,
   notations?: string[],
 ): ValidationError | null {
-  if (!type || !value.trim()) return null;
+  if (!type) return null;
   if (type === "xs:NOTATION" && notations && notations.length > 0) {
     // Strip namespace prefix for comparison (notation names are local)
     const localValue = value.replace(/^.*:/, "");
@@ -186,8 +186,8 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
         : value;
     const effectiveValue = rawValue === null ? null : normalizeValue(rawValue, attr);
 
-    // Required attribute check (treat empty string as missing)
-    if (attr.use === "required" && (!value || value.trim() === "")) {
+    // An empty value is present: only an absent attribute is missing
+    if (attr.use === "required" && value === null) {
       attrErrors.push({
         code: "ATTRIBUTE_MISSING",
         message: `Missing required attribute '${attr.name}' in element <${schema.name}>.`,
@@ -208,8 +208,7 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
       });
     }
 
-    // Type validation for present, non-empty values
-    if (effectiveValue !== null && effectiveValue.trim() !== "") {
+    if (effectiveValue !== null) {
       const typeError = validateAttrType(
         attr.name,
         schema.name,
