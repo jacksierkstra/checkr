@@ -16,7 +16,14 @@ export const validateRequiredChildren: NodeValidationStep = (xmlNode, schemaElem
 
   const childrenElements = directChildElements(xmlNode);
 
+  const hasOptionalAll = schemaElement.children.some(
+    (childDef) =>
+      childDef.optionalAll &&
+      childrenElements.some((child) => matchesWithSubstitutes(child, childDef)),
+  );
+
   for (const childDef of schemaElement.children) {
+    if (childDef.optionalAll && !hasOptionalAll) continue;
     const minOccurs = childDef.minOccurs ?? 1; // Default to 1 if not specified
     const matchingChildren = childrenElements.filter((child) =>
       matchesWithSubstitutes(child, childDef),

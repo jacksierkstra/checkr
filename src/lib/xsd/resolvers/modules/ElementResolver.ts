@@ -115,7 +115,7 @@ export class ElementResolver implements IElementResolver {
   private resolveOwn(element: XSDElement): XSDElement {
     const { ref, minOccurs, maxOccurs } = element;
     const referenced = ref && this.refResolver?.resolveElementRef(ref, minOccurs, maxOccurs);
-    const own = { ...(referenced || element) };
+    const own = { ...(referenced || element), optionalAll: element.optionalAll };
     // Before a base type is merged in: its attribute groups do not narrow this wildcard
     return this.groupResolver?.resolveAttributeWildcard(own) ?? own;
   }
@@ -126,9 +126,9 @@ export class ElementResolver implements IElementResolver {
    */
   private resolveNested(child: XSDElement): XSDElement {
     if (this.derivations > 0 && this.inProgress.has(child)) {
-      const { name, namespace, form, inAll, minOccurs, maxOccurs } = child;
+      const { name, namespace, form, inAll, optionalAll, minOccurs, maxOccurs } = child;
       return {
-        ...{ name, namespace, form, inAll, minOccurs, maxOccurs },
+        ...{ name, namespace, form, inAll, optionalAll, minOccurs, maxOccurs },
         ...{ mixed: true, allowAnyChild: true, allowAnyAttribute: true },
       };
     }

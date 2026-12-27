@@ -25,6 +25,12 @@ const repeat = <T extends Occurrence>(item: T, by: Occurrence): T => ({
   maxOccurs: multiplyMax(item.maxOccurs, by.maxOccurs),
 });
 
+/** An element of the referenced group. An optional xs:all stays a unit: its elements keep their `minOccurs`. */
+const repeatMember = (member: XSDElement, reference: XSDElement): XSDElement =>
+  reference.minOccurs === 0 && member.inAll && !reference.inAll
+    ? { ...repeat(member, { maxOccurs: reference.maxOccurs }), optionalAll: true }
+    : { ...repeat(member, reference), inAll: reference.inAll || member.inAll };
+
 const wildcardOf = (parts: Wildcard[]): Wildcard => {
   const part = parts.find(({ allowAnyChild }) => allowAnyChild);
   if (!part) return {};
@@ -111,10 +117,7 @@ export class GroupResolver implements IGroupResolver {
         }
       : {
           ...content,
-          children: content.children.map((groupChild) => ({
-            ...repeat(groupChild, child),
-            inAll: child.inAll || groupChild.inAll,
-          })),
+          children: content.children.map((member) => repeatMember(member, child)),
           choices: content.choices.map((choice) => repeat(choice, child)),
         };
     this.expansions.set(child, expanded);

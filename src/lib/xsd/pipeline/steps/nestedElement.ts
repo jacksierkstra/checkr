@@ -52,7 +52,12 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
         if (ns && ns !== "##any") content.anyNamespace = ns;
       } else if (this.isPlain(child)) {
         const nested = this.parseContainer(child, isInAll || child.localName === "all");
-        content.children.push(...nested.children);
+        const isOptionalAll = child.localName === "all" && child.getAttribute("minOccurs") === "0";
+        content.children.push(
+          ...nested.children.map((member) =>
+            isOptionalAll ? { ...member, optionalAll: true } : member,
+          ),
+        );
         content.choices.push(...nested.choices);
         if (nested.allowAnyChild) content.allowAnyChild = true;
       } else if (MODEL_GROUPS.includes(child.localName)) {
@@ -118,7 +123,7 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     };
   }
 
-  /** Whether the group around the content adds nothing: an xs:all, or an xs:sequence that occurs once. */
+  /** Whether the content is flattened into its parent: an xs:all, or an xs:sequence that occurs once. */
   private isPlain(el: Element): boolean {
     if (el.localName !== "sequence") return el.localName === "all";
     return (

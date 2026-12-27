@@ -73,6 +73,8 @@ export interface XSDElement {
   blockedSubstitutes?: string[];
   /** True when this element was declared inside xs:all (order-independent) */
   inAll?: boolean;
+  /** True when that xs:all is optional: it is absent as a whole, or `minOccurs` applies */
+  optionalAll?: boolean;
   /** True when the element's content model includes xs:any (wildcard child elements allowed) */
   allowAnyChild?: boolean;
   /** processContents value from xs:any — "strict" validates against declarations, "lax" validates if found */

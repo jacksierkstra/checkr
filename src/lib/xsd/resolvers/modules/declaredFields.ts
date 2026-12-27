@@ -10,6 +10,7 @@ const DECLARATION_FIELDS = [
   "default",
   "fixed",
   "inAll",
+  "optionalAll",
   "hasInlineSimpleType",
   "hasAnonymousType",
   "identityConstraints",

@@ -3,7 +3,7 @@ id: CK-037
 title: Validate an optional xs:all as a unit
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/xsd/resolvers/modules/GroupResolver.ts, src/lib/validator/pipeline/steps/requiredChildren.ts, src/lib/validator/pipeline/steps/allChildren.ts]
 optional_context: []
@@ -63,3 +63,21 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+The members of an optional `xs:all` now carry `optionalAll: true` next to `inAll`, and keep their own `minOccurs`.
+`ParseNestedElementsStep` sets it for `xs:all minOccurs="0"`, `GroupResolver` for an optional reference to an `xs:all`
+group. `validateRequiredChildren` skips these members while none of them is in the document.
+
+What may surprise:
+
+- It is a separate field because ADR-025 fixes `inAll` as a boolean.
+- `ElementResolver` keeps `optionalAll` for an `xs:element ref`, but not `inAll`. So elements that an `xs:all` declares
+  with `ref` must still stand in the order of the schema, which rejects correct documents. That bug is older, also hits
+  `minOccurs="1"`, and fixing it would break the criterion that those results stay the same. It is now listed under
+  "Known Limitations" in `docs/type-system.md` and has no brief yet.
+
+Left out: an `xs:all` nested in an `xs:choice` or `xs:sequence`, which XSD 1.0 does not allow, behaves as before.
+
+W3C: `addB31.v` and `mgAa003.v` fixed, none added.
+
+Release as `fix:`: an empty optional `xs:all` now passes, and an incomplete one through a group reference now fails.
