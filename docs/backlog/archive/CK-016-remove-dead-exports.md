@@ -3,7 +3,7 @@ id: CK-016
 title: Remove the baselined dead code
 area: maintainability
 priority: P3
-status: todo
+status: done
 depends_on: []
 required_context: [docs/maintainability.md]
 optional_context: []
@@ -59,3 +59,11 @@ None. Shrinks the maintainability baseline (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Deleted the barrel file `src/lib/xsd/resolvers/modules/index.ts`, the duplicate `XSDParser` interface in
+`src/lib/xsd/pipeline/parser.ts` and the `XMLElement` type. `XSDPipelineParserImpl` now implements the
+`XSDParser` from `src/lib/xsd/parser.ts`. `getXsiTypeValue` is private to `xsiType.ts`. `--shrink` dropped
+exactly these four entries from the baseline (63 to 59 keys).
+
+Behaviour and tests are unchanged. The baseline has no `dead-code` entries left, so any new one fails
+`maintainability`. Resolver modules are imported by their own path; there is no barrel.

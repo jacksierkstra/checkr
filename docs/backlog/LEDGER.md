@@ -19,5 +19,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-013 | Decide whether checkr validates schemas | todo | P2 |
 | CK-014 | Check attributes against their named simple type | done | P1 |
 | CK-015 | Validate every alternative of a choice | todo | P1 |
-| CK-016 | Remove the baselined dead code | todo | P3 |
+| CK-016 | Remove the baselined dead code | done | P3 |
 | CK-017 | Check the list items and union members of attributes | todo | P2 |

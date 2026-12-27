@@ -14,7 +14,7 @@ function stripPrefix(qname: string): string {
  * Returns the xsi:type attribute value from a node if present, or null.
  * Recognises the attribute by namespace URI so any prefix is supported.
  */
-export function getXsiTypeValue(node: Element): string | null {
+function getXsiTypeValue(node: Element): string | null {
   return node.getAttributeNS(XSI_NAMESPACE, "type") ?? node.getAttribute("xsi:type");
 }
 

@@ -1,5 +1,6 @@
 import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
+import { XSDParser } from "@lib/xsd/parser.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
@@ -13,9 +14,6 @@ import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeRefe
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
 import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
-export interface XSDParser {
-  parse(xsd: string): XSDSchema;
-}
 
 export class XSDPipelineParserImpl implements XSDParser {
   private pipeline: Pipeline<Element, Partial<XSDElement>>;
