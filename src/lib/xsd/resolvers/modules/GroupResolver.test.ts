@@ -16,7 +16,7 @@ describe("GroupResolver", () => {
         },
       },
       attributeGroups: {
-        metaAttrs: [{ name: "lang", type: "xs:string" }],
+        metaAttrs: { name: "metaAttrs", attributes: [{ name: "lang", type: "xs:string" }] },
       },
     };
 

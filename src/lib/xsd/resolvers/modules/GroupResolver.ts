@@ -1,5 +1,6 @@
 import { XSDElement, XSDAttribute, XSDChoice, XSDModelGroup, XSDPart } from "@lib/types/xsd.js";
 import { nestIn, toChoices } from "@lib/xsd/utils/modelGroup.js";
+import { intersectWildcards } from "@lib/xsd/utils/attributeWildcard.js";
 import { IGroupResolver } from "./interfaces.js";
 
 type Occurrence = Pick<XSDElement, "minOccurs" | "maxOccurs">;
@@ -48,7 +49,7 @@ export class GroupResolver implements IGroupResolver {
   constructor(
     private schema: {
       groups?: Record<string, XSDElement>;
-      attributeGroups?: Record<string, XSDAttribute[]>;
+      attributeGroups?: Record<string, XSDElement>;
     },
   ) {}
 
@@ -62,6 +63,23 @@ export class GroupResolver implements IGroupResolver {
     if (resolved.children) resolved.children = children;
     if (resolved.choices || choices.length > 0) resolved.choices = choices;
     return { ...resolved, ...wildcard };
+  }
+
+  resolveAttributeWildcard(element: XSDElement): XSDElement {
+    return { ...element, ...intersectWildcards(this.attributeWildcards(element, new Set())) };
+  }
+
+  /** The wildcard of the owner itself, then those of its groups in document order. */
+  private attributeWildcards(owner: XSDElement, seen: Set<XSDElement>): XSDElement[] {
+    if (seen.has(owner)) return [];
+    seen.add(owner);
+    const groups = (owner.attributes ?? []).flatMap(
+      ({ attributeGroupRef = "" }) => this.schema.attributeGroups?.[attributeGroupRef] ?? [],
+    );
+    return [
+      ...(owner.allowAnyAttribute === undefined ? [] : [owner]),
+      ...groups.flatMap((group) => this.attributeWildcards(group, seen)),
+    ];
   }
 
   private expandContent(owner: Partial<XSDElement>): Content {
@@ -171,7 +189,7 @@ export class GroupResolver implements IGroupResolver {
 
       stack.add(attr.attributeGroupRef);
       // A prohibited attribute in a group has no effect: it is not part of the group (Structures 1.0, 3.6.2)
-      const expanded = this.resolveAttributes(group, stack).filter(
+      const expanded = this.resolveAttributes(group.attributes ?? [], stack).filter(
         (member) => member.use !== "prohibited",
       );
       stack.delete(attr.attributeGroupRef);

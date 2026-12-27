@@ -3,7 +3,7 @@ id: CK-035
 title: Keep the xs:anyAttribute of an attribute group
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/pipeline/parser.ts, src/lib/xsd/resolvers/modules/GroupResolver.ts, src/lib/xsd/resolvers/modules/TypeRestrictor.ts, src/lib/validator/pipeline/steps/attributes.ts]
 optional_context: []
@@ -67,3 +67,24 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+**Groups.** `XSDSchema.attributeGroups` holds whole definitions, like `groups`, so the wildcard of a group is kept.
+`ElementResolver` combines the wildcard of a type with those of its groups before the base type is merged in
+(`GroupResolver.resolveAttributeWildcard`); after that, a group of the base would count as one of the type.
+
+**Namespaces.** `ParseAttributesStep` replaces `##targetNamespace` and `##other` while parsing, because an intersection
+needs them. The rules are in `src/lib/xsd/utils/attributeWildcard.ts`. An empty intersection gives `allowAnyAttribute: false`.
+
+**Extensions.** An extension allows what its own wildcard or that of its base allows (Structures, 3.4.2). It used to drop
+its own when the base had one, and one with `xs:simpleContent` dropped the namespace of its base. With both, the
+`processContents` is now that of the extension.
+
+**Also changed:** `namespace=""` allows nothing, `##targetNamespace` in a schema without a target namespace means no
+namespace, and an attribute with the name of a group without attributes is no longer accepted.
+
+W3C: 7 tests fixed, none added. The maintainability baseline lost one entry: `attributes.ts` no longer has a copy of the
+namespace check in `unexpectedElements.ts`. That check, for `xs:any`, still takes one URI only (CK-040).
+
+**Left out:** `processContents="strict"` still rejects an attribute that is declared globally.
+
+Release as `fix:`, visible in both directions: documents that were rejected are accepted, and the reverse.

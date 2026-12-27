@@ -8,23 +8,11 @@ import {
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
+import { includesNamespace } from "@lib/xsd/utils/attributeWildcard.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
-
-function matchesNamespaceConstraint(
-  ns: string | null | undefined,
-  constraint: string | undefined,
-): boolean {
-  if (!constraint) return true;
-  if (constraint === "##local") return !ns;
-  if (constraint.startsWith("##other:")) {
-    const targetNs = constraint.slice(8);
-    return !!ns && ns !== targetNs;
-  }
-  return ns === constraint; // specific URI
-}
 
 function validateAttrType(
   attrName: string,
@@ -160,7 +148,8 @@ function validateAttrFacets(
 export const validateAttributes: NodeValidationStep = (node, schema) => {
   const hasAttributes = schema.attributes && schema.attributes.length > 0;
   if (!hasAttributes && schema.allowAnyAttribute === undefined) return [];
-  const declaredAttributes = schema.attributes ?? [];
+  // The reference to a group without attributes is left in the list: it is not an attribute itself
+  const declaredAttributes = (schema.attributes ?? []).filter((attr) => !attr.attributeGroupRef);
 
   const errors: ValidationError[] = declaredAttributes.flatMap((attr: XSDAttribute) => {
     const value = attr.namespace
@@ -255,7 +244,7 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
         matchesSchemaAttribute(attr, declaredAttr),
       );
       if (declared) return;
-      if (!matchesNamespaceConstraint(attr.namespaceURI, schema.anyAttributeNamespace)) {
+      if (!includesNamespace(schema.anyAttributeNamespace, attr.namespaceURI)) {
         errors.push({
           code: "ATTRIBUTE_INVALID",
           message: `Attribute '${attr.localName || attr.name}' with namespace "${attr.namespaceURI ?? ""}" does not match xs:anyAttribute namespace constraint "${schema.anyAttributeNamespace}" in <${schema.name}>.`,

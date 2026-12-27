@@ -1,4 +1,5 @@
 import { XSDElement } from "@lib/types/xsd.js";
+import { extendWildcard } from "@lib/xsd/utils/attributeWildcard.js";
 import { declaredFields } from "./declaredFields.js";
 import {
   ITypeExtender,
@@ -16,11 +17,6 @@ const ownContentFields = (element: XSDElement, base: XSDElement): Partial<XSDEle
     own.allowAnyChild = true;
     own.anyProcessContents = element.anyProcessContents;
     own.anyNamespace = element.anyNamespace;
-  }
-  if (element.allowAnyAttribute && !base.allowAnyAttribute) {
-    own.allowAnyAttribute = true;
-    own.anyAttributeProcessContents = element.anyAttributeProcessContents;
-    own.anyAttributeNamespace = element.anyAttributeNamespace;
   }
   return own;
 };
@@ -82,9 +78,10 @@ export class TypeExtender implements ITypeExtender {
       element.extension.attributes,
     );
 
+    const wildcard = extendWildcard(element, resolvedBaseElement);
+
     if (element.extension.simpleContent) {
-      const allowAnyAttribute = element.allowAnyAttribute || resolvedBaseElement.allowAnyAttribute;
-      return { ...element, attributes, allowAnyAttribute, extension: undefined };
+      return { ...element, ...wildcard, attributes, extension: undefined };
     }
 
     // Merge: Start with base properties, add extension properties
@@ -92,6 +89,7 @@ export class TypeExtender implements ITypeExtender {
       ...resolvedBaseElement,
       ...declaredFields(element),
       ...ownContentFields(element, resolvedBaseElement),
+      ...wildcard,
       name: element.name,
       namespace: element.namespace,
       children: [...(resolvedBaseElement.children || []), ...(element.extension.children || [])],

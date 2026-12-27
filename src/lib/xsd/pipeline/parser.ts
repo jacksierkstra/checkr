@@ -91,11 +91,11 @@ export class XSDPipelineParserImpl implements XSDParser {
 
     const attributeGroupPartials = attributeGroupNodes.map((el) => this.pipeline.execute(el));
     const attributeGroupsMerged = this.assembler.mergePartialElements(attributeGroupPartials);
-    const attributeGroupsMap: { [key: string]: XSDAttribute[] } = {};
+    const attributeGroupsMap: { [key: string]: XSDElement } = {};
     attributeGroupsMerged
       .filter((group): group is XSDElement => group.name !== undefined)
       .forEach((groupDef) => {
-        attributeGroupsMap[groupDef.name] = groupDef.attributes || [];
+        attributeGroupsMap[groupDef.name] = groupDef;
       });
 
     const attrParser = new ParseAttributesStep();
@@ -152,10 +152,7 @@ export class XSDPipelineParserImpl implements XSDParser {
     const namespaceAppliedElements = this.applyNamespaces(enrichedElements, schema);
     const namespaceAppliedTypes = this.applyNamespacesOnMap(typesMap, schema);
     const namespaceAppliedGroups = this.applyNamespacesOnMap(groupsMap, schema);
-    const namespaceAppliedAttributeGroups = this.applyNamespacesOnAttributeGroupMap(
-      attributeGroupsMap,
-      schema,
-    );
+    const namespaceAppliedAttributeGroups = this.applyNamespacesOnMap(attributeGroupsMap, schema);
 
     // An xsi:type is resolved during validation, against these declarations
     const namespaceAppliedGlobalAttributes = Object.fromEntries(
@@ -191,18 +188,6 @@ export class XSDPipelineParserImpl implements XSDParser {
     );
   }
 
-  private applyNamespacesOnAttributeGroupMap(
-    items: { [key: string]: XSDAttribute[] },
-    schema: XSDSchema,
-  ): { [key: string]: XSDAttribute[] } {
-    return Object.fromEntries(
-      Object.entries(items).map(([key, value]) => [
-        key,
-        value.map((attr) => this.applyNamespaceToAttribute(attr, schema, false)),
-      ]),
-    );
-  }
-
   private applyNamespaceToElement(
     element: XSDElement,
     schema: XSDSchema,
@@ -223,12 +208,6 @@ export class XSDPipelineParserImpl implements XSDParser {
     if (resolved.anyNamespace) {
       resolved.anyNamespace = this.resolveNamespaceToken(
         resolved.anyNamespace,
-        schema.targetNamespace,
-      );
-    }
-    if (resolved.anyAttributeNamespace) {
-      resolved.anyAttributeNamespace = this.resolveNamespaceToken(
-        resolved.anyAttributeNamespace,
         schema.targetNamespace,
       );
     }

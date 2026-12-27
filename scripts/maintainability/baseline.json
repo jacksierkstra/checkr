@@ -6,7 +6,6 @@
     "duplication | jscpd/clone | lib/types/xsd.ts | lib/types/xsd.ts": 1,
     "duplication | jscpd/clone | lib/validator/pipeline/pipeline.test.ts | lib/validator/pipeline/pipeline.test.ts": 2,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/attributes.ts | lib/validator/pipeline/steps/attributes.ts": 1,
-    "duplication | jscpd/clone | lib/validator/pipeline/steps/attributes.ts | lib/validator/pipeline/steps/unexpectedElements.ts": 1,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/listFacets.test.ts | lib/validator/pipeline/steps/listFacets.test.ts": 1,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/requiredChildren.test.ts | lib/validator/pipeline/steps/requiredChildren.test.ts": 1,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/rootElements.test.ts | lib/validator/pipeline/steps/rootElements.test.ts": 1,

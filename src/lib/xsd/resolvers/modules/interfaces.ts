@@ -169,6 +169,12 @@ export interface IRefResolver {
  */
 export interface IGroupResolver {
   resolveGroups(element: XSDElement): XSDElement;
+
+  /**
+   * Combines the xs:anyAttribute of an element with those of the attribute groups it references.
+   * Call it before a base type is merged in, whose groups do not count here.
+   */
+  resolveAttributeWildcard(element: XSDElement): XSDElement;
 }
 export interface IElementResolver {
   /**

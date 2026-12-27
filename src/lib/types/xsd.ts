@@ -11,7 +11,8 @@ export interface XSDSchema {
   types: { [typeName: string]: XSDElement }; // Global xs:complexType and xs:simpleType definitions
   /** Global xs:group definitions, each with its content in `children` and `choices`, and as one `content` */
   groups?: { [name: string]: XSDElement };
-  attributeGroups?: { [name: string]: XSDAttribute[] };
+  /** Global xs:attributeGroup definitions, each with its `attributes` and its own xs:anyAttribute */
+  attributeGroups?: { [name: string]: XSDElement };
   /** Top-level xs:attribute declarations, keyed by name */
   globalAttributes?: { [name: string]: XSDAttribute };
   /** xs:notation declarations, stored as a set of declared notation names */
@@ -76,12 +77,13 @@ export interface XSDElement {
   anyNamespace?: string;
   /**
    * True when the element's schema includes xs:anyAttribute (wildcard attributes allowed). False when a
-   * restriction drops the one of its base: undeclared attributes are then rejected, even without any declared.
+   * restriction drops the one of its base, or when the wildcards of the type have no namespace in common:
+   * undeclared attributes are then rejected, even without any declared.
    */
   allowAnyAttribute?: boolean;
   /** processContents value from xs:anyAttribute — "strict" validates against declarations, "lax" validates if found */
   anyAttributeProcessContents?: "strict" | "lax" | "skip";
-  /** namespace constraint from xs:anyAttribute — "##any", "##local", "##other:{targetNS}", or a specific URI */
+  /** namespace constraint from xs:anyAttribute — a list of "##local", "##other:{targetNS}" and URIs; absent for "##any" */
   anyAttributeNamespace?: string;
   whiteSpace?: "preserve" | "replace" | "collapse";
   /** xs:notation names declared in the schema, propagated to each element for NOTATION type validation */

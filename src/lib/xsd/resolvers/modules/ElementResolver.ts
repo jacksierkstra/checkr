@@ -45,20 +45,7 @@ export class ElementResolver implements IElementResolver {
   }
 
   private resolveParts(element: XSDElement): XSDElement {
-    // Create a working copy to avoid mutating the original
-    let resolvedElement = { ...element };
-
-    // Resolve xs:element ref= placeholders before any other resolution
-    if (resolvedElement.ref && this.refResolver) {
-      const refResolved = this.refResolver.resolveElementRef(
-        resolvedElement.ref,
-        resolvedElement.minOccurs,
-        resolvedElement.maxOccurs,
-      );
-      if (refResolved) {
-        resolvedElement = { ...refResolved };
-      }
-    }
+    let resolvedElement = this.resolveOwn(element);
 
     // Store original children (needed for a special edge case)
     const originalChildren = resolvedElement.children ? [...resolvedElement.children] : [];
@@ -122,6 +109,15 @@ export class ElementResolver implements IElementResolver {
     }
 
     return resolvedElement;
+  }
+
+  /** The element that a ref= names, or a copy of the element itself, with its whole attribute wildcard. */
+  private resolveOwn(element: XSDElement): XSDElement {
+    const { ref, minOccurs, maxOccurs } = element;
+    const referenced = ref && this.refResolver?.resolveElementRef(ref, minOccurs, maxOccurs);
+    const own = { ...(referenced || element) };
+    // Before a base type is merged in: its attribute groups do not narrow this wildcard
+    return this.groupResolver?.resolveAttributeWildcard(own) ?? own;
   }
 
   /**

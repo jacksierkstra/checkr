@@ -109,7 +109,7 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 
 ### Wildcards and notation
 - ✅ `xs:any` and `xs:anyAttribute` wildcards, with `processContents` enforcement (strict / lax / skip) for `xs:anyAttribute`
-- ✅ `xs:anyAttribute` `namespace` constraint (`##any`, `##local`, `##other`, specific URI)
+- ✅ `xs:anyAttribute` `namespace` constraint (`##any`, `##local`, `##targetNamespace`, `##other`, a list of URIs), also in an `xs:attributeGroup`
 - ✅ `xs:notation` declaration parsing and `xs:NOTATION` value validation
 
 ### Annotation elements

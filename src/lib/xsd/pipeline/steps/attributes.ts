@@ -1,5 +1,6 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
+import { resolveNamespaceTokens } from "@lib/xsd/utils/attributeWildcard.js";
 import { parseRestrictionFacets } from "./facetParser.js";
 import { directChildElements } from "./ownNodes.js";
 
@@ -14,7 +15,7 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
       result.allowAnyAttribute = true;
       if (anyAttributeProcessContents)
         result.anyAttributeProcessContents = anyAttributeProcessContents;
-      if (anyAttributeNamespace) result.anyAttributeNamespace = anyAttributeNamespace;
+      if (anyAttributeNamespace !== undefined) result.anyAttributeNamespace = anyAttributeNamespace;
     }
     return result;
   }
@@ -58,8 +59,9 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
             anyAttributeProcessContents = pc;
           }
           const ns = child.getAttribute("namespace");
-          if (ns && ns !== "##any") {
-            anyAttributeNamespace = ns;
+          if (ns !== null && ns.trim() !== "##any") {
+            const targetNs = child.ownerDocument.documentElement.getAttribute("targetNamespace");
+            anyAttributeNamespace = resolveNamespaceTokens(ns, targetNs);
           }
           break;
         }
