@@ -6,6 +6,26 @@ import {
   IElementResolver,
 } from "./interfaces.js";
 
+/** What an element declares next to its type. The base type must not replace it. */
+const DECLARATION_FIELDS = [
+  "form",
+  "block",
+  "final",
+  "nillable",
+  "default",
+  "fixed",
+  "inAll",
+  "hasInlineSimpleType",
+] as const satisfies readonly (keyof XSDElement)[];
+
+const declaredFields = (element: XSDElement): Partial<XSDElement> =>
+  Object.fromEntries(
+    DECLARATION_FIELDS.filter((field) => element[field] !== undefined).map((field) => [
+      field,
+      element[field],
+    ]),
+  );
+
 /**
  * Handles resolution of type restrictions
  */
@@ -111,6 +131,7 @@ export class TypeRestrictor implements ITypeRestrictor {
 
     return {
       ...result,
+      ...declaredFields(element),
       name: element.name,
       namespace: element.namespace,
       minOccurs: element.minOccurs,

@@ -1,6 +1,6 @@
 import { XSDElement, XSDRestriction, XSDChoice } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
-import { parseRestrictionFacets } from "./facetParser.js";
+import { parseInlineSimpleType, parseSimpleTypeRestriction } from "./inlineSimpleType.js";
 import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
@@ -8,7 +8,7 @@ const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
     const simpleType = ownSimpleType(el);
-    if (simpleType) return this.parseSimpleTypeRestriction(simpleType);
+    if (simpleType) return parseSimpleTypeRestriction(simpleType);
 
     // A named type is the complexType itself; an element holds one as a direct child
     const complexType =
@@ -26,29 +26,6 @@ export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDE
     const mixedAttr = content.getAttribute("mixed") ?? complexType.getAttribute("mixed");
     if (mixedAttr === "true") parsed.mixed = true;
     return parsed;
-  }
-
-  private parseSimpleTypeRestriction(simpleType: Element): Partial<XSDElement> {
-    const restriction = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
-    if (!restriction) return {};
-
-    const result: Partial<XSDElement> = {};
-    const baseType = restriction.getAttribute("base");
-
-    if (baseType && baseType.startsWith("xs:")) {
-      result.type = baseType;
-    } else if (baseType) {
-      const restrictionDef: XSDRestriction = {
-        base: baseType,
-      };
-
-      Object.assign(restrictionDef, parseRestrictionFacets(restriction));
-
-      result.restriction = restrictionDef;
-      return result;
-    }
-
-    return { ...result, ...parseRestrictionFacets(restriction) };
   }
 
   private parseComplexTypeRestriction(restriction: Element): Partial<XSDElement> {
@@ -123,7 +100,7 @@ export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDE
           maxOccursAttr === "unbounded"
             ? ("unbounded" as const)
             : parseInt(maxOccursAttr && maxOccursAttr.trim() !== "" ? maxOccursAttr : "1", 10);
-        const el: XSDElement = { name, minOccurs, maxOccurs };
+        const el: XSDElement = { name, minOccurs, maxOccurs, ...parseInlineSimpleType(child) };
         const typeAttr = child.getAttribute("type");
         if (typeAttr) el.type = typeAttr;
         const form = child.getAttribute("form");

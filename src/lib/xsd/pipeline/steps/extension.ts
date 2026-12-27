@@ -1,6 +1,7 @@
 import { XSDElement, XSDExtension } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "./attributes.js";
+import { parseInlineSimpleType } from "./inlineSimpleType.js";
 import { directXsdChildren } from "./ownNodes.js";
 
 export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElement>> {
@@ -145,6 +146,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
           minOccurs: inChoice ? 0 : parseInt(el.getAttribute("minOccurs") || "1", 10),
           maxOccurs,
           ...(form === "qualified" || form === "unqualified" ? { form } : {}),
+          ...parseInlineSimpleType(el),
         };
       });
   }

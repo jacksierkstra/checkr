@@ -1,5 +1,6 @@
 import { XSDElement, XSDChoice } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
+import { parseInlineSimpleType } from "./inlineSimpleType.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
@@ -276,7 +277,7 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
         if (res.anyNamespace) xsdElement.anyNamespace = res.anyNamespace;
       }
     }
-    return xsdElement;
+    return { ...xsdElement, ...parseInlineSimpleType(el) };
   }
 
   private isXsdElement(el: Element, name: string): boolean {

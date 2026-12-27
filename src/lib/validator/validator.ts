@@ -30,6 +30,17 @@ import { XSDParser } from "@lib/xsd/parser.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
+/**
+ * The members of a group to check one by one. Of a choice, only those with an inline simple type
+ * (CK-015); validateChoice counts them, so their own occurrence is left open.
+ */
+const choiceMembers = (choice: XSDChoice): XSDElement[] =>
+  choice.isSequence
+    ? choice.elements
+    : choice.elements
+        .filter((el) => el.hasInlineSimpleType)
+        .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
+
 export interface Validator {
   validate(xml: string, xsd: string): ValidationResult;
   validateAsync(xml: string, xsd: string): Promise<ValidationResult>;
@@ -146,8 +157,7 @@ export class ValidatorImpl implements Validator {
     // The requiredChildren validation step already handles missing required children
     const allChildSchemas = [
       ...(effectiveSchema.children ?? []),
-      // Also include elements from sequence groups stored in choices
-      ...(effectiveSchema.choices?.filter((c) => c.isSequence).flatMap((c) => c.elements) ?? []),
+      ...(effectiveSchema.choices?.flatMap(choiceMembers) ?? []),
     ];
     if (allChildSchemas.length > 0) {
       const childrenErrors = allChildSchemas.flatMap((childSchema) => {

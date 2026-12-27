@@ -84,6 +84,8 @@ export interface XSDElement {
   fixed?: string;
   /** Marks a derivation that is blocked by block/final rules */
   derivationBlocked?: "extension" | "restriction" | "substitution";
+  /** True when a nested element declares its type in place, as an xs:simpleType child */
+  hasInlineSimpleType?: boolean;
   // Numeric constraints that can be applied directly to elements
   minInclusive?: NumericValue;
   maxInclusive?: NumericValue;

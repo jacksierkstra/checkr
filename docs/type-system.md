@@ -177,10 +177,10 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 
 ## Known Limitations
 
-- **An inline `xs:simpleType` on a nested element is ignored.** Any value is accepted. A named type, or an inline type on a global element, is checked. Tracked as CK-007.
 - **An inline `xs:complexType` on a nested element is only partly checked.** Its attributes, `xs:simpleContent` and `xs:complexContent` are ignored. A named type, or an inline type on a global element, is checked in full. Tracked as CK-008.
 - **Identity constraints throw in Node.js.** `xs:key`, `xs:unique` and `xs:keyref` need `document.evaluate`, which only browsers and jsdom provide. Tracked as CK-010.
-- **Patterns are run as JavaScript regular expressions.** They are anchored only on elements with an atomic type, and XSD-only syntax (`\i`, `\c`, `\p{L}`, class subtraction) fails or throws. Tracked as CK-011.
+- **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
+- **Patterns are run as JavaScript regular expressions.** They are anchored only on elements with an atomic type, and XSD-only syntax fails or throws: class subtraction and `\p{Is...}` blocks everywhere, `\i`, `\c` and `\p{L}` on attributes and lists. Tracked as CK-011.
 - **A named simple type loses facets on elements.** `length`, `whiteSpace`, `xs:list` and `xs:union` are dropped; the same type written inline is checked. Tracked as CK-012.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **A named simple type on an attribute is not checked.** Any value is accepted; an inline type is checked. Tracked as CK-014.

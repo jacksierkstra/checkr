@@ -72,6 +72,12 @@ describe("validateConstraints step", () => {
     expect(errors[0].message).toMatch(/does not match the pattern/);
   });
 
+  it("should report a pattern that cannot be run instead of throwing", () => {
+    const node = createElementWithText("Test", "abc");
+    const errors = validateConstraints(node!, { name: "Test", type: "xs:string", pattern: "(" });
+    expect(errors.map((error) => error.code)).toEqual(["PATTERN_MISMATCH"]);
+  });
+
   it("should enforce minLength - success case", () => {
     const node = createElementWithText("Code", "abcd");
     const schema: XSDElement = {

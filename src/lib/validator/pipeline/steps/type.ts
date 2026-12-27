@@ -1,6 +1,8 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { NumericValue, XSDElement } from "@lib/types/xsd.js";
 import { isNumericType, isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
+import { valueLength } from "@lib/validator/utils/valueLength.js";
+import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
@@ -33,7 +35,8 @@ export const validateType: NodeValidationStep = (node, schema) => {
   return validateScalar(text, schema);
 };
 
-function isNil(node: Element): boolean {
+/** Whether the element says it is empty on purpose, so that its type does not apply. */
+export function isNil(node: Element): boolean {
   return (
     node.getAttributeNS(XSI_NAMESPACE, "nil") === "true" || node.getAttribute("xsi:nil") === "true"
   );
@@ -181,7 +184,7 @@ function validateEnumeration(text: string, schema: XSDElement, errors: Validatio
 function validatePattern(text: string, schema: XSDElement, errors: ValidationError[]): void {
   if (!schema.pattern) return;
   try {
-    if (new RegExp(`^(?:${schema.pattern})$`).test(text)) return;
+    if (patternToRegExp(`^(?:${schema.pattern})$`).test(text)) return;
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,
@@ -197,26 +200,29 @@ function validatePattern(text: string, schema: XSDElement, errors: ValidationErr
 }
 
 function validateLength(text: string, schema: XSDElement, errors: ValidationError[]): void {
-  if (schema.minLength !== undefined && text.length < schema.minLength) {
+  const length = valueLength(text, schema.type);
+  if (length === undefined) return;
+
+  if (schema.minLength !== undefined && length < schema.minLength) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Element <${schema.name}> must have a minimum length of ${schema.minLength}, but found length ${text.length}.`,
+      message: `Element <${schema.name}> must have a minimum length of ${schema.minLength}, but found length ${length}.`,
       element: schema.name,
     });
   }
 
-  if (schema.maxLength !== undefined && text.length > schema.maxLength) {
+  if (schema.maxLength !== undefined && length > schema.maxLength) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Element <${schema.name}> must have a maximum length of ${schema.maxLength}, but found length ${text.length}.`,
+      message: `Element <${schema.name}> must have a maximum length of ${schema.maxLength}, but found length ${length}.`,
       element: schema.name,
     });
   }
 
-  if (schema.length !== undefined && text.length !== schema.length) {
+  if (schema.length !== undefined && length !== schema.length) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Element <${schema.name}> must have exactly ${schema.length} characters, but found length ${text.length}.`,
+      message: `Element <${schema.name}> must have exactly ${schema.length} characters, but found length ${length}.`,
       element: schema.name,
     });
   }

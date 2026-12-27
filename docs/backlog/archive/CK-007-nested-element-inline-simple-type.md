@@ -3,7 +3,7 @@ id: CK-007
 title: Validate nested elements against their inline simpleType
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/xsd/pipeline/steps/ownNodes.ts, src/AGENTS.md]
 optional_context: [src/lib/xsd/pipeline/steps/extension.ts, src/lib/xsd/pipeline/steps/restriction.ts]
@@ -80,3 +80,34 @@ Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `t
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`parseInlineSimpleType` in `src/lib/xsd/pipeline/steps/inlineSimpleType.ts` reads the type for all three container
+parsers, with the existing enumeration, list and union steps. The simple-type half of the restriction step moved there
+too, because the restriction step calls the function and import cycles are forbidden.
+
+The parser alone was not enough. Also changed:
+
+- **Choice:** `validator.ts` only counted the alternatives of a choice and never checked the chosen element, whatever
+  its type. It now checks those with an inline simple type, marked `hasInlineSimpleType`. Checking all of them broke
+  257 W3C tests, so the rest is CK-015, a new brief.
+- **`TypeRestrictor`** dropped `nillable`, `form`, `fixed`, `default`, `block`, `final` and `inAll` of an element that
+  restricts a named type. It keeps them now, for global elements too.
+- **29 W3C tests** had passed only because the type was ignored, and the baseline may not grow. So `constraints.ts`
+  no longer counts a list in characters or checks a nil element, and both length checks measure binary types in octets
+  and skip `xs:QName` and `xs:NOTATION`. This is a part of CK-012.
+- **Patterns, a part of CK-011:** `xsdPattern.ts` handles `\i`, `\c`, `\w` and `\p{..}`, for elements with an atomic
+  type. A pattern that cannot be run gives `PATTERN_MISMATCH` instead of an exception. Attributes and lists are
+  unchanged. Not covered: class subtraction, `\p{Is...}` blocks, `^` and `$`. `\w` still matches the underscore,
+  which XSD excludes.
+
+**Surprises:**
+
+- A nested element's built-in base type is recognised under any prefix (`xsd:integer`). A global element's
+  only under `xs:`, so there the facets on `xsd:integer` are still mostly ignored. Recognising it everywhere broke 32
+  W3C tests. No brief yet.
+- A wrong length or pattern is reported twice, by `type.ts` and `constraints.ts`, as it is for a global element.
+- The steps read the restriction inside a list or union as the element's own. A global list of an inline `xs:int` thus
+  rejects `1 2`, and a global union applies the pattern of its first member to every value. Nested elements avoid
+  both, but the items of a list with an inline item type are not checked. No brief yet.
+
+For the `fix:` release note: documents that passed may now fail on nested elements with an inline simple type.
