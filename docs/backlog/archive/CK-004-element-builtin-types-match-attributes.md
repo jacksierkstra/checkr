@@ -3,7 +3,7 @@ id: CK-004
 title: Check element values with the shared built-in type rules
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/pipeline/steps/type.ts, src/lib/validator/builtinTypeCheck.ts]
 optional_context: []
@@ -74,3 +74,28 @@ Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` as well.
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`builtinTypeCheck.ts` holds one table of lexical rules; elements and attributes both use it, and `type.ts` has none left.
+
+- **Dates and times:** month, day (leap years included), time and timezone are range-checked. `24:00:00` is valid.
+  Years may be negative or longer than four digits in `xs:date` and `xs:dateTime`, as they already could in `xs:gYear`.
+- **Facets on elements:** they apply to every numeric type. Digit facets now follow the value, so a sign and leading or
+  trailing zeros do not count. `NaN` fails every range facet.
+- **Large numbers:** a range bound beyond 2^53 is a `bigint` in the parsed schema (`NumericValue`), and so is the value
+  compared with it. That is why `TypeRegistry` clones with `structuredClone`: `JSON.stringify` throws on a `bigint`.
+  Reported `expected` and `actual` stay numbers. Decimals with many digits are still compared as floats.
+
+Two faults outside this brief had to be fixed in part, because correct lexical rules exposed them in seven W3C tests
+that had passed for the wrong reason, and the conformance baseline may not grow:
+
+- **CK-011:** a pattern on an element with an atomic type now matches the whole value. This rejects values that passed before.
+  Lists, attributes and `constraints.ts` are unchanged, and so is the syntax translation.
+- **CK-012:** `PropertyMerger` now carries `totalDigits` and `fractionDigits`. The other missing fields are unchanged.
+
+Not done: attributes still ignore digit facets, and accept `NaN` under a range facet.
+
+For the `fix:` release note, the types whose results change:
+
+- Elements: `xs:decimal`, `xs:float`, `xs:double`, `xs:long`, `xs:unsignedLong`, `xs:ID`, `xs:IDREF`, `xs:IDREFS`,
+  `xs:ENTITY`, `xs:ENTITIES`, `xs:QName`, `xs:duration`.
+- Elements and attributes: all integer types (`+5`) and all date and time types.

@@ -2,6 +2,7 @@ import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDAttribute } from "@lib/types/xsd.js";
 import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
+import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
@@ -109,15 +110,15 @@ function validateAttrFacets(
     });
   }
 
-  const numVal = parseFloat(value);
-  if (!isNaN(numVal)) {
+  const numVal = parseNumericValue(value);
+  if (!Number.isNaN(numVal)) {
     if (attr.minInclusive != null && numVal < attr.minInclusive) {
       errors.push({
         code: "RANGE_VIOLATION",
         message: `Attribute '${attrName}' in element <${elementName}> must be >= ${attr.minInclusive}, but found ${numVal}.`,
         element: elementName,
-        expected: attr.minInclusive,
-        actual: numVal,
+        expected: Number(attr.minInclusive),
+        actual: Number(numVal),
       });
     }
     if (attr.maxInclusive != null && numVal > attr.maxInclusive) {
@@ -125,8 +126,8 @@ function validateAttrFacets(
         code: "RANGE_VIOLATION",
         message: `Attribute '${attrName}' in element <${elementName}> must be <= ${attr.maxInclusive}, but found ${numVal}.`,
         element: elementName,
-        expected: attr.maxInclusive,
-        actual: numVal,
+        expected: Number(attr.maxInclusive),
+        actual: Number(numVal),
       });
     }
     if (attr.minExclusive != null && numVal <= attr.minExclusive) {
@@ -134,8 +135,8 @@ function validateAttrFacets(
         code: "RANGE_VIOLATION",
         message: `Attribute '${attrName}' in element <${elementName}> must be > ${attr.minExclusive}, but found ${numVal}.`,
         element: elementName,
-        expected: attr.minExclusive,
-        actual: numVal,
+        expected: Number(attr.minExclusive),
+        actual: Number(numVal),
       });
     }
     if (attr.maxExclusive != null && numVal >= attr.maxExclusive) {
@@ -143,8 +144,8 @@ function validateAttrFacets(
         code: "RANGE_VIOLATION",
         message: `Attribute '${attrName}' in element <${elementName}> must be < ${attr.maxExclusive}, but found ${numVal}.`,
         element: elementName,
-        expected: attr.maxExclusive,
-        actual: numVal,
+        expected: Number(attr.maxExclusive),
+        actual: Number(numVal),
       });
     }
   }

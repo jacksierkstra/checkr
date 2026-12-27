@@ -1,3 +1,4 @@
+import { Checkr } from "@lib/core/main";
 import { XSDElement } from "@lib/types/xsd";
 import { validateType } from "@lib/validator/pipeline/steps/type";
 
@@ -59,7 +60,7 @@ describe("validateType step", () => {
     const schemaElement: XSDElement = { name: "Age", type: "xs:integer" };
     const errors = validateType(node, schemaElement);
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toMatch(/must be an integer/);
+    expect(errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   it("should validate xs:decimal - success", () => {
@@ -74,7 +75,7 @@ describe("validateType step", () => {
     const schemaElement: XSDElement = { name: "Price", type: "xs:decimal" };
     const errors = validateType(node, schemaElement);
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toMatch(/must be a decimal/);
+    expect(errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   it("should validate xs:boolean - success (true)", () => {
@@ -89,7 +90,7 @@ describe("validateType step", () => {
     const schemaElement: XSDElement = { name: "Flag", type: "xs:boolean" };
     const errors = validateType(node, schemaElement);
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toMatch(/must be a boolean/);
+    expect(errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   it("should validate xs:date - success", () => {
@@ -104,7 +105,7 @@ describe("validateType step", () => {
     const schemaElement: XSDElement = { name: "BirthDate", type: "xs:date" };
     const errors = validateType(node, schemaElement);
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toMatch(/must be a valid date/);
+    expect(errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   describe("numeric constraints", () => {
@@ -194,6 +195,66 @@ describe("validateType step", () => {
       expect(errors).toHaveLength(1);
       expect(errors[0].code).toBe("TYPE_MISMATCH");
     });
+  });
+
+  describe("facets on every numeric base type", () => {
+    const big = BigInt("9223372036854775806");
+
+    it.each<[string, string, Partial<XSDElement>, boolean]>([
+      ["xs:int", "4", { minInclusive: 5 }, false],
+      ["xs:int", "+5", { minInclusive: 5 }, true],
+      ["xs:long", "4", { minInclusive: 5 }, false],
+      ["xs:positiveInteger", "11", { maxInclusive: 10 }, false],
+      ["xs:integer", "1234", { totalDigits: 3 }, false],
+      ["xs:integer", "-0123", { totalDigits: 3 }, true],
+      ["xs:decimal", "+1.50", { totalDigits: 2, fractionDigits: 1 }, true],
+      ["xs:double", "1.5E3", { minInclusive: 1000 }, true],
+      ["xs:double", "INF", { maxInclusive: 10 }, false],
+      ["xs:double", "NaN", { maxInclusive: 10 }, false],
+      // Exact above 2^53, where a number would round both sides to the same value
+      ["xs:long", "9223372036854775807", { minExclusive: big }, true],
+      ["xs:long", "9223372036854775807", { maxInclusive: big }, false],
+    ])("%s '%s' with %o → valid: %s", (type, value, facets, valid) => {
+      const errors = validateType(createElementWithText("F", value), {
+        name: "F",
+        type,
+        ...facets,
+      });
+      expect(errors.map((e) => e.code)).toEqual(valid ? [] : ["RANGE_VIOLATION"]);
+    });
+  });
+
+  it("applies the digit facets of a named type", () => {
+    const xsd = `
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:element name="F" type="Price"/>
+        <xs:simpleType name="Price">
+          <xs:restriction base="xs:decimal">
+            <xs:totalDigits value="4"/><xs:fractionDigits value="2"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:schema>`;
+    const codes = (xml: string) => new Checkr().validate(xml, xsd).errors.map((e) => e.code);
+    expect(codes("<F>12.34</F>")).toEqual([]);
+    expect(codes("<F>.345</F>")).toEqual(["RANGE_VIOLATION"]);
+    expect(codes("<F>12345</F>")).toEqual(["RANGE_VIOLATION"]);
+  });
+
+  it("matches a pattern against the whole value", () => {
+    const schema: XSDElement = { name: "F", type: "xs:float", pattern: "\\d{2}E|\\d{2}E-\\d" };
+    const codes = (value: string) =>
+      validateType(createElementWithText("F", value), schema).map((e) => e.code);
+    expect(codes("54E-1")).toEqual([]);
+    expect(codes("9113754E-14")).toEqual(["PATTERN_MISMATCH"]);
+  });
+
+  it("checks xs:NOTATION against the declared notations", () => {
+    const schema: XSDElement = { name: "F", type: "xs:NOTATION", notations: ["jpeg"] };
+    const codes = (value: string) =>
+      validateType(createElementWithText("F", value), schema).map((e) => e.code);
+    expect(codes("jpeg")).toEqual([]);
+    expect(codes("gif")).toEqual(["TYPE_MISMATCH"]);
+    expect(codes("1a")).toEqual(["TYPE_MISMATCH"]);
   });
 
   it("should surface an invalid regex pattern as an error", () => {

@@ -1,3 +1,6 @@
+/** A numeric facet bound: a bigint when it is an integer that a number cannot hold exactly. */
+export type NumericValue = number | bigint;
+
 export interface XSDSchema {
   targetNamespace?: string;
   elementFormDefault?: "qualified" | "unqualified";
@@ -43,10 +46,10 @@ export interface XSDElement {
     type?: string;
     enumeration?: string[];
     pattern?: string;
-    minInclusive?: number;
-    maxInclusive?: number;
-    minExclusive?: number;
-    maxExclusive?: number;
+    minInclusive?: NumericValue;
+    maxInclusive?: NumericValue;
+    minExclusive?: NumericValue;
+    maxExclusive?: NumericValue;
   }>;
   /** When set, this element is a placeholder for a globally declared element with this name */
   ref?: string;
@@ -82,10 +85,10 @@ export interface XSDElement {
   /** Marks a derivation that is blocked by block/final rules */
   derivationBlocked?: "extension" | "restriction" | "substitution";
   // Numeric constraints that can be applied directly to elements
-  minInclusive?: number;
-  maxInclusive?: number;
-  minExclusive?: number;
-  maxExclusive?: number;
+  minInclusive?: NumericValue;
+  maxInclusive?: NumericValue;
+  minExclusive?: NumericValue;
+  maxExclusive?: NumericValue;
   totalDigits?: number;
   fractionDigits?: number;
   identityConstraints?: XSDIdentityConstraint[];
@@ -107,10 +110,10 @@ export interface XSDRestriction {
   minLength?: number;
   maxLength?: number;
   length?: number;
-  minInclusive?: number;
-  maxInclusive?: number;
-  minExclusive?: number;
-  maxExclusive?: number;
+  minInclusive?: NumericValue;
+  maxInclusive?: NumericValue;
+  minExclusive?: NumericValue;
+  maxExclusive?: NumericValue;
   totalDigits?: number;
   fractionDigits?: number;
   whiteSpace?: "preserve" | "replace" | "collapse";
@@ -138,10 +141,10 @@ export interface XSDAttribute {
   minLength?: number;
   maxLength?: number;
   length?: number;
-  minInclusive?: number;
-  maxInclusive?: number;
-  minExclusive?: number;
-  maxExclusive?: number;
+  minInclusive?: NumericValue;
+  maxInclusive?: NumericValue;
+  minExclusive?: NumericValue;
+  maxExclusive?: NumericValue;
   totalDigits?: number;
   fractionDigits?: number;
 }

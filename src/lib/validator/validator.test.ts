@@ -48,7 +48,7 @@ describe("Validator", () => {
     const xmlInvalid = `<Age>thirty</Age>`;
     const resultInvalid = validator.validate(xmlInvalid, xsd);
     expect(resultInvalid.valid).toBe(false);
-    expect(resultInvalid.errors[0].message).toMatch(/must be an integer|not a valid integer/);
+    expect(resultInvalid.errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   it("should validate xs:date type correctly", () => {
@@ -64,7 +64,7 @@ describe("Validator", () => {
     const xmlInvalid = `<BirthDate>May 20, 1990</BirthDate>`;
     const resultInvalid = validator.validate(xmlInvalid, xsd);
     expect(resultInvalid.valid).toBe(false);
-    expect(resultInvalid.errors[0].message).toMatch(/must be a valid date/);
+    expect(resultInvalid.errors[0].code).toBe("TYPE_MISMATCH");
   });
 
   it("should validate enumerated values correctly", () => {

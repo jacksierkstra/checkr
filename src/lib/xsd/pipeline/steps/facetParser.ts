@@ -1,4 +1,5 @@
 import { XSDRestriction } from "@lib/types/xsd.js";
+import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 import { directXsdChildren } from "./ownNodes.js";
 
 export type RestrictionFacetFields = Pick<
@@ -71,26 +72,26 @@ export const parseRestrictionFacets = (restriction: Element): Partial<Restrictio
 
   const minInclusiveEl = facetElements(restriction, "minInclusive")[0];
   if (minInclusiveEl) {
-    const val = parseFloat(minInclusiveEl.getAttribute("value") || "");
-    if (!isNaN(val)) facets.minInclusive = val;
+    const val = parseNumericValue(minInclusiveEl.getAttribute("value") || "");
+    if (!Number.isNaN(val)) facets.minInclusive = val;
   }
 
   const maxInclusiveEl = facetElements(restriction, "maxInclusive")[0];
   if (maxInclusiveEl) {
-    const val = parseFloat(maxInclusiveEl.getAttribute("value") || "");
-    if (!isNaN(val)) facets.maxInclusive = val;
+    const val = parseNumericValue(maxInclusiveEl.getAttribute("value") || "");
+    if (!Number.isNaN(val)) facets.maxInclusive = val;
   }
 
   const minExclusiveEl = facetElements(restriction, "minExclusive")[0];
   if (minExclusiveEl) {
-    const val = parseFloat(minExclusiveEl.getAttribute("value") || "");
-    if (!isNaN(val)) facets.minExclusive = val;
+    const val = parseNumericValue(minExclusiveEl.getAttribute("value") || "");
+    if (!Number.isNaN(val)) facets.minExclusive = val;
   }
 
   const maxExclusiveEl = facetElements(restriction, "maxExclusive")[0];
   if (maxExclusiveEl) {
-    const val = parseFloat(maxExclusiveEl.getAttribute("value") || "");
-    if (!isNaN(val)) facets.maxExclusive = val;
+    const val = parseNumericValue(maxExclusiveEl.getAttribute("value") || "");
+    if (!Number.isNaN(val)) facets.maxExclusive = val;
   }
 
   const totalDigitsEl = facetElements(restriction, "totalDigits")[0];

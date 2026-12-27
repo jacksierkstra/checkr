@@ -1,3 +1,4 @@
+import { Checkr } from "@lib/core/main";
 import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck";
 
 describe("isValidBuiltinType", () => {
@@ -94,5 +95,66 @@ describe("isValidBuiltinType", () => {
     ["xs:unknownCustomType", "any value", true],
   ])("isValidBuiltinType(%s, %s) === %s", (type: string, value: string, expected: boolean) => {
     expect(isValidBuiltinType(value, type)).toBe(expected);
+  });
+});
+
+describe("built-in types through Checkr, on elements and on attributes", () => {
+  const schemaFor = (type: string) => `
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+      <xs:element name="root">
+        <xs:complexType>
+          <xs:sequence><xs:element name="value" type="${type}" minOccurs="0"/></xs:sequence>
+          <xs:attribute name="value" type="${type}"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>`;
+
+  it.each([
+    ["xs:decimal", "+1.5", true],
+    ["xs:decimal", ".5", true],
+    ["xs:decimal", "1.", true],
+    ["xs:double", "INF", true],
+    ["xs:double", "NaN", true],
+    ["xs:double", "1.5E3", true],
+    ["xs:float", "INF", true],
+    ["xs:float", "NaN", true],
+    ["xs:float", "1.5E3", true],
+    ["xs:long", "9223372036854775807", true],
+    ["xs:long", "9223372036854775808", false],
+    ["xs:unsignedLong", "18446744073709551615", true],
+    ["xs:unsignedLong", "18446744073709551616", false],
+    ["xs:ID", "1a", false],
+    ["xs:IDREF", "1a", false],
+    ["xs:ENTITY", "1a", false],
+    ["xs:QName", "a:b:c", false],
+    ["xs:duration", "P1YT", false],
+    ["xs:gYear", "2024+99:00", false],
+    ["xs:integer", "+5", true],
+    ["xs:int", "+5", true],
+    ["xs:unsignedByte", "+5", true],
+    ["xs:positiveInteger", "+5", true],
+    ["xs:negativeInteger", "+5", false],
+    ["xs:date", "2024-01-15Z", true],
+    ["xs:date", "2024-13-45", false],
+    ["xs:date", "2024-02-29", true],
+    ["xs:date", "2023-02-29", false],
+    ["xs:date", "1900-02-29", false],
+    ["xs:date", "2024-04-31", false],
+    ["xs:date", "2024-01-15+99:00", false],
+    ["xs:dateTime", "2023-02-29T10:00:00", false],
+    ["xs:dateTime", "2024-01-15T24:00:00", true],
+    ["xs:dateTime", "2024-01-15T25:00:00", false],
+    ["xs:time", "10:60:00", false],
+    ["xs:gYearMonth", "2024-13", false],
+    ["xs:gMonth", "--13", false],
+    ["xs:gDay", "---32", false],
+    ["xs:gMonthDay", "--13-45", false],
+    ["xs:gMonthDay", "--02-29", true],
+    ["xs:gMonthDay", "--02-30", false],
+  ])("%s '%s' → valid: %s", (type: string, value: string, valid: boolean) => {
+    const codes = (xml: string) =>
+      new Checkr().validate(xml, schemaFor(type)).errors.map((e) => e.code);
+    expect(codes(`<root><value>${value}</value></root>`)).toEqual(valid ? [] : ["TYPE_MISMATCH"]);
+    expect(codes(`<root value="${value}"/>`)).toEqual(valid ? [] : ["ATTRIBUTE_INVALID"]);
   });
 });

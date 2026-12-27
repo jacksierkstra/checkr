@@ -54,6 +54,8 @@ export class PropertyMerger implements IPropertyMerger {
       element.minExclusive !== undefined ? element.minExclusive : typeDef.minExclusive;
     result.maxExclusive =
       element.maxExclusive !== undefined ? element.maxExclusive : typeDef.maxExclusive;
+    result.totalDigits = element.totalDigits ?? typeDef.totalDigits;
+    result.fractionDigits = element.fractionDigits ?? typeDef.fractionDigits;
     result.abstract = element.abstract !== undefined ? element.abstract : typeDef.abstract;
 
     // Clear processing flags to prevent further processing

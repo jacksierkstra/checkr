@@ -38,7 +38,7 @@ export class TypeRegistry implements ITypeRegistry {
     let typeDef = this.schema.types?.[localName];
     if (typeDef) {
       // Deep clone to prevent mutations affecting the original definition
-      return JSON.parse(JSON.stringify(typeDef));
+      return structuredClone(typeDef);
     }
 
     // If not found in types, try to find in global elements
@@ -46,7 +46,7 @@ export class TypeRegistry implements ITypeRegistry {
       const elementDef = this.schema.elements.find((e) => e.name === localName);
       if (elementDef) {
         // Deep clone to prevent mutations
-        return JSON.parse(JSON.stringify(elementDef));
+        return structuredClone(elementDef);
       }
     }
 

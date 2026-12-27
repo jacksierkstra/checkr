@@ -1,144 +1,124 @@
-/**
- * Validates that a timezone suffix embedded in a date/time string has a valid offset (±14:00 max).
- * Returns true if no timezone is present or if the timezone offset is within range.
- */
-function isValidTimezone(value: string): boolean {
-  const match = value.match(/([+-])(\d{2}):(\d{2})$/);
-  if (!match) return true; // Z or no timezone — always valid
-  const hours = parseInt(match[2], 10);
-  const minutes = parseInt(match[3], 10);
-  return hours < 14 || (hours === 14 && minutes === 0);
+type LexicalCheck = (value: string) => boolean;
+
+const matches =
+  (pattern: RegExp): LexicalCheck =>
+  (value) =>
+    pattern.test(value);
+
+const listOf =
+  (isItem: LexicalCheck): LexicalCheck =>
+  (value) =>
+    value.trim().split(/\s+/).every(isItem);
+
+/** An integer within the inclusive bounds. The bounds are strings, so that 64-bit values stay exact. */
+const integer = (min?: string, max?: string): LexicalCheck => {
+  const low = min === undefined ? undefined : BigInt(min);
+  const high = max === undefined ? undefined : BigInt(max);
+  return (value) => {
+    if (!/^[+-]?\d+$/.test(value)) return false;
+    const parsed = BigInt(value);
+    return (low === undefined || parsed >= low) && (high === undefined || parsed <= high);
+  };
+};
+
+const YEAR = String.raw`-?\d{4,}`;
+const MONTH = "(?:0[1-9]|1[0-2])";
+const DAY = String.raw`(?:0[1-9]|[12]\d|3[01])`;
+const TIME = String.raw`(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?|24:00:00(?:\.0+)?)`;
+const TIMEZONE = String.raw`(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)?`;
+
+const temporal = (pattern: string): LexicalCheck => matches(new RegExp(`^${pattern}${TIMEZONE}$`));
+
+/** Whether the day in a value that starts with `YYYY-MM-DD` or `--MM-DD` exists in its month. */
+const dayExists: LexicalCheck = (value) => {
+  const [, year, month, day] = /^-?(\d{4,}|-)-(\d{2})-(\d{2})/.exec(value) ?? [];
+  // Leap years repeat every 400 years, and 10000 is a multiple of 400: four digits are enough.
+  const cycleYear = year === "-" ? 0 : Number(year.slice(-4)) % 400;
+  const daysInMonth = new Date(Date.UTC(2000 + cycleYear, Number(month), 0)).getUTCDate();
+  return Number(day) <= daysInMonth;
+};
+
+const calendarDay = (pattern: string): LexicalCheck => {
+  const isLexical = temporal(pattern);
+  return (value) => isLexical(value) && dayExists(value);
+};
+
+const isNmtoken = matches(/^[\w.:-]+$/);
+const isNcName = matches(/^[a-zA-Z_][\w.-]*$/);
+const isQName = matches(/^([a-zA-Z_][\w.-]*:)?[a-zA-Z_][\w.-]*$/);
+// XSD spec §3.2.4–3.2.5: numeric values plus IEEE 754 specials INF, -INF, NaN
+const isFloat = matches(/^(?:-?INF|NaN|[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)$/);
+
+const NUMERIC_TYPES = new Map<string, LexicalCheck>([
+  ["xs:integer", integer()],
+  ["xs:long", integer("-9223372036854775808", "9223372036854775807")],
+  ["xs:int", integer("-2147483648", "2147483647")],
+  ["xs:short", integer("-32768", "32767")],
+  ["xs:byte", integer("-128", "127")],
+  ["xs:unsignedLong", integer("0", "18446744073709551615")],
+  ["xs:unsignedInt", integer("0", "4294967295")],
+  ["xs:unsignedShort", integer("0", "65535")],
+  ["xs:unsignedByte", integer("0", "255")],
+  ["xs:nonNegativeInteger", integer("0")],
+  ["xs:positiveInteger", integer("1")],
+  ["xs:negativeInteger", integer(undefined, "-1")],
+  ["xs:nonPositiveInteger", integer(undefined, "0")],
+  // XSD spec §3.2.3: optional leading sign, integer and/or fractional part, no scientific notation
+  ["xs:decimal", matches(/^[+-]?(\d+\.?\d*|\.\d+)$/)],
+  ["xs:float", isFloat],
+  ["xs:double", isFloat],
+]);
+
+const BUILTIN_TYPES = new Map<string, LexicalCheck>([
+  ...NUMERIC_TYPES,
+  ["xs:normalizedString", (value) => !/[\r\n\t]/.test(value)],
+  ["xs:token", (value) => !/^\s|\s$|\s{2}|[\r\n\t]/.test(value)],
+  ["xs:NMTOKEN", isNmtoken],
+  ["xs:NMTOKENS", listOf(isNmtoken)],
+  ["xs:NCName", isNcName],
+  ["xs:ID", isNcName],
+  ["xs:IDREF", isNcName],
+  ["xs:ENTITY", isNcName],
+  ["xs:IDREFS", listOf(isNcName)],
+  ["xs:ENTITIES", listOf(isNcName)],
+  ["xs:QName", isQName],
+  ["xs:NOTATION", isQName],
+  ["xs:Name", matches(/^[a-zA-Z_:][\w.:-]*$/)],
+  ["xs:language", matches(/^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$/)],
+  ["xs:boolean", matches(/^(?:true|false|1|0)$/)],
+  ["xs:date", calendarDay(`${YEAR}-${MONTH}-${DAY}`)],
+  ["xs:dateTime", calendarDay(`${YEAR}-${MONTH}-${DAY}T${TIME}`)],
+  ["xs:time", temporal(TIME)],
+  // XSD spec §3.2.6: must have at least one duration field; T must be followed by time fields
+  [
+    "xs:duration",
+    (value) =>
+      /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(value) &&
+      /\d/.test(value) &&
+      !value.endsWith("T"),
+  ],
+  ["xs:gYear", temporal(YEAR)],
+  ["xs:gYearMonth", temporal(`${YEAR}-${MONTH}`)],
+  ["xs:gMonth", temporal(`--${MONTH}`)],
+  ["xs:gDay", temporal(`---${DAY}`)],
+  ["xs:gMonthDay", calendarDay(`--${MONTH}-${DAY}`)],
+  ["xs:hexBinary", matches(/^([0-9A-Fa-f]{2})*$/)],
+  [
+    "xs:base64Binary",
+    (value) => /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0,
+  ],
+  ["xs:anyURI", (value) => value.trim().length > 0],
+]);
+
+/** Whether the range and digit facets apply to the given XSD built-in type. */
+export function isNumericType(type: string): boolean {
+  return NUMERIC_TYPES.has(type);
 }
 
 /**
- * Checks whether a string value is valid for the given XSD built-in type.
- * Returns true if valid, false if invalid. Unknown types return true (skip).
+ * Checks whether a string value is valid for the given XSD built-in type. The only lexical rules for
+ * built-in types: elements and attributes both use them. Any value fits an unknown type or xs:string.
  */
 export function isValidBuiltinType(value: string, type: string): boolean {
-  switch (type) {
-    case "xs:string":
-      return true;
-    case "xs:normalizedString":
-      return !/[\r\n\t]/.test(value);
-    case "xs:token":
-      return !/^\s|\s$/.test(value) && !/\s{2,}/.test(value) && !/[\r\n\t]/.test(value);
-    case "xs:NMTOKEN":
-      return /^[\w.:-]+$/.test(value);
-    case "xs:NMTOKENS": {
-      const tokens = value.trim().split(/\s+/);
-      return tokens.length > 0 && tokens.every((t) => /^[\w.:-]+$/.test(t));
-    }
-    case "xs:NCName":
-      return /^[a-zA-Z_][\w.-]*$/.test(value);
-    case "xs:ID":
-    case "xs:IDREF":
-    case "xs:ENTITY":
-      return /^[a-zA-Z_][\w.-]*$/.test(value);
-    case "xs:IDREFS":
-    case "xs:ENTITIES": {
-      const tokens = value.trim().split(/\s+/);
-      return (
-        tokens.length > 0 && tokens[0] !== "" && tokens.every((t) => /^[a-zA-Z_][\w.-]*$/.test(t))
-      );
-    }
-    case "xs:QName":
-    case "xs:NOTATION":
-      return /^([a-zA-Z_][\w.-]*:)?[a-zA-Z_][\w.-]*$/.test(value);
-    case "xs:Name":
-      return /^[a-zA-Z_:][\w.:-]*$/.test(value);
-    case "xs:language":
-      return /^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$/.test(value);
-    case "xs:boolean":
-      return ["true", "false", "1", "0"].includes(value);
-    case "xs:integer":
-      return /^-?\d+$/.test(value);
-    case "xs:long": {
-      if (!/^-?\d+$/.test(value)) return false;
-      const n = BigInt(value);
-      return n >= BigInt("-9223372036854775808") && n <= BigInt("9223372036854775807");
-    }
-    case "xs:int": {
-      const v = parseInt(value, 10);
-      return /^-?\d+$/.test(value) && v >= -2147483648 && v <= 2147483647;
-    }
-    case "xs:short": {
-      const v = parseInt(value, 10);
-      return /^-?\d+$/.test(value) && v >= -32768 && v <= 32767;
-    }
-    case "xs:byte": {
-      const v = parseInt(value, 10);
-      return /^-?\d+$/.test(value) && v >= -128 && v <= 127;
-    }
-    case "xs:unsignedLong": {
-      if (!/^\d+$/.test(value)) return false;
-      return BigInt(value) <= BigInt("18446744073709551615");
-    }
-    case "xs:unsignedInt": {
-      const v = parseInt(value, 10);
-      return /^\d+$/.test(value) && v <= 4294967295;
-    }
-    case "xs:unsignedShort": {
-      const v = parseInt(value, 10);
-      return /^\d+$/.test(value) && v <= 65535;
-    }
-    case "xs:unsignedByte": {
-      const v = parseInt(value, 10);
-      return /^\d+$/.test(value) && v <= 255;
-    }
-    case "xs:nonNegativeInteger":
-      return /^\d+$/.test(value);
-    case "xs:positiveInteger":
-      return /^\d+$/.test(value) && parseInt(value, 10) > 0;
-    case "xs:negativeInteger":
-      return /^-\d+$/.test(value) && parseInt(value, 10) < 0;
-    case "xs:nonPositiveInteger": {
-      const v = parseInt(value, 10);
-      return /^-?\d+$/.test(value) && v <= 0;
-    }
-    case "xs:decimal":
-      // XSD spec §3.2.3: optional leading sign, integer and/or fractional part, no scientific notation
-      return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(value);
-    case "xs:float":
-    case "xs:double":
-      // XSD spec §3.2.4–3.2.5: numeric values plus IEEE 754 specials INF, -INF, NaN
-      return (
-        value === "INF" ||
-        value === "-INF" ||
-        value === "NaN" ||
-        /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(value)
-      );
-    case "xs:date":
-      // XSD spec §3.2.9: YYYY-MM-DD with optional timezone (Z or ±hh:mm)
-      return /^\d{4}-\d{2}-\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(value);
-    case "xs:dateTime":
-      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/.test(value);
-    case "xs:time":
-      return /^\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/.test(value);
-    case "xs:duration":
-      // XSD spec §3.2.6: must have at least one duration field; T must be followed by time fields
-      return (
-        /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(value) &&
-        value !== "P" &&
-        value !== "-P" &&
-        !value.endsWith("T")
-      );
-    case "xs:gYear":
-      return /^-?\d{4,}(Z|[+-]\d{2}:\d{2})?$/.test(value) && isValidTimezone(value);
-    case "xs:gYearMonth":
-      return /^-?\d{4,}-\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(value) && isValidTimezone(value);
-    case "xs:gMonth":
-      return /^--\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(value) && isValidTimezone(value);
-    case "xs:gDay":
-      return /^---\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(value) && isValidTimezone(value);
-    case "xs:gMonthDay":
-      return /^--\d{2}-\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(value) && isValidTimezone(value);
-    case "xs:hexBinary":
-      return /^([0-9A-Fa-f]{2})*$/.test(value);
-    case "xs:base64Binary":
-      return /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0;
-    case "xs:anyURI":
-      return value.trim().length > 0;
-    default:
-      return true; // Unknown type — skip validation
-  }
+  return BUILTIN_TYPES.get(type)?.(value) ?? true;
 }
