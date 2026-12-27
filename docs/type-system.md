@@ -199,12 +199,19 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **Identity constraints follow declared children only.** Those on or below a substitution group member, an element matched by `xs:any`, or a child that `xsi:type` adds are not checked, and an `xs:keyref` higher up does not find their keys.
 - **An `xs:field` that selects an element without a simple type is not always an error.** Under an `xs:key` an empty one with an `xs:complexType` is; an empty one without a type, or with type `xs:anyType`, counts as an empty value (CK-031). Otherwise its text is compared, or the node is skipped.
 - **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
-- **The value of an empty attribute is not checked.** `""` is accepted for an `xs:int`, and a required attribute that is empty counts as missing.
+- **The value of an empty attribute is not checked.** `""` is accepted for an `xs:int`, and a required attribute that is empty counts as missing. Tracked as CK-033.
+- **A `ref` follows the form defaults.** In a schema with a target namespace, an element or attribute that is used through a `ref` must be unqualified unless `elementFormDefault` or `attributeFormDefault` is `qualified`; it should always be qualified. A `fixed` next to an attribute `ref` is ignored. Tracked as CK-034.
+- **The `xs:anyAttribute` of an `xs:attributeGroup` is ignored**, and one with a list of namespaces matches none of them. Tracked as CK-035.
+- **The `namespace` and `processContents` of an `xs:any` are ignored.** Every element is accepted there. Tracked as CK-040.
+- **An element of type `xs:anyType`, stated or not, cannot have text next to elements.** Tracked as CK-036.
+- **An element name can be declared once in a type.** With two declarations of one name, correct documents are rejected. Tracked as CK-038.
+- **Members of a substitution group are matched by local name only**, whatever their namespace. Tracked as CK-039.
+- **`xsi:type` drops the `default`, `fixed` and `nillable` of the element.** Tracked as CK-032.
 - **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
-- **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
+- **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`**, or stand in a nested sequence with its own `minOccurs` or `maxOccurs`. The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **An `xs:any` as an alternative of an `xs:choice` is not counted.** An element that only the wildcard accepts is rejected as the choice. In a choice with a nested group, or one that is nested itself, the wildcard makes the choice optional instead.
-- **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked.
-- **An optional reference to an `xs:all` group accepts an incomplete group.** Each of its elements becomes optional.
+- **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group, unless it is nested in such a sequence. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked.
+- **An optional reference to an `xs:all` group accepts an incomplete group.** Each of its elements becomes optional. An optional `xs:all` in a type is always required (CK-037).
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A type that is not under the `xs:` prefix is checked in part.** Facets of a restriction of `xsd:int` or an unprefixed `int` apply, except the range and digit facets, but the value itself is not checked. Only a nested inline type is checked in full. `xsd:ID` and `xsd:IDREF` are not checked across the document. Tracked as CK-028.
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.

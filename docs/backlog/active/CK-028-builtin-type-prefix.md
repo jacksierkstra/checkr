@@ -4,7 +4,7 @@ title: Recognise built-in types under any prefix
 area: xsd
 priority: P1
 status: todo
-depends_on: [CK-026, CK-027]
+depends_on: [CK-026, CK-027, CK-032]
 required_context: [src/lib/xsd/pipeline/parser.ts, src/lib/xsd/utils/builtinBase.ts, src/lib/validator/pipeline/steps/idSemantics.ts]
 optional_context: [docs/type-system.md, docs/adr/ADR-007-dual-namespace-lookup.md]
 estimate: L
@@ -26,10 +26,13 @@ Invalid documents are accepted. The validator knows built-in types only by the l
 Tried on 2026-12-27 on top of CK-020, by rewriting `type`, `base`, `itemType` and `memberTypes` to `xs:` when their prefix
 is bound to the XSD namespace. It fixed 155 more W3C tests, including the 6 `idConstrDefs` tests that CK-020 added to the
 baseline. It broke 24, all through faults that `xs:` schemas already have: 15 are CK-026 and 9 are CK-027.
+Tried again after those two, together with CK-032: it fixed 217 tests and broke only the two named below.
 
 ## Must Follow
 
 - A type name is built-in when its prefix is bound to the XSD namespace where the name is written, whatever the prefix.
+- `gMonth002_2061.v` and `gMonth004_2063.v` will fail: they expect `--03--` to be a valid `xs:gMonth`, against the later W3C
+  decision that CK-026 follows. The owner approved adding these two, and no others, to the W3C baseline on 2026-12-27.
 - The names are resolved in one place, while parsing. The rest of the code keeps seeing `xs:`.
 
 ## Do Not
@@ -49,7 +52,7 @@ baseline. It broke 24, all through faults that `xs:` schemas already have: 15 ar
 - Every row above gives the `xs:` result under every prefix.
 - `UNRESOLVED_IDREF` is reported for `xsd:IDREF` and `xsd:IDREFS`.
 - A type of the schema itself that is named `string` or `ID` is not taken for the built-in one.
-- No W3C test that passes today fails.
+- No W3C test that passes today fails, except the two under "Must Follow".
 
 ## Out of Scope
 
@@ -60,13 +63,10 @@ baseline. It broke 24, all through faults that `xs:` schemas already have: 15 ar
 - Highly visible to users: every schema that writes `xsd:` or no prefix gets value checks it never had. Release as
   `fix:` and say so clearly.
 - Two tests in `src/lib/xsd/parser.test.ts` expect the literal `xsd:string` in the parsed schema and need `xs:string`.
-- `gMonth002_2061.v` and `gMonth004_2063.v` expect `--03--` to be a valid `xs:gMonth`, against the later W3C decision that
-  CK-026 follows. They will fail once the prefix is recognised. Adding them to the W3C baseline needs the owner's approval,
-  which is not given yet.
 
 ## Dependencies
 
-CK-026 and CK-027: without them valid documents are rejected and the conformance check fails. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
+CK-026, CK-027 and CK-032: without them valid documents are rejected and the conformance check fails. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
 
 ## Verification
 

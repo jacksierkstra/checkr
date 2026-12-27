@@ -194,7 +194,7 @@ export interface XSDModelGroup {
   parts: XSDPart[];
 }
 
-/** An xs:choice, or an xs:sequence that has its own occurrence */
+/** An xs:choice, or an xs:sequence or reference to a sequence group that has its own occurrence */
 export interface XSDChoice extends Omit<XSDModelGroup, "parts"> {
   /** Every element in it, also those in nested groups */
   elements: XSDElement[];

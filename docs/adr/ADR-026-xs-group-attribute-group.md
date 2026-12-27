@@ -35,7 +35,7 @@ Add support for `xs:group` and `xs:attributeGroup` by introducing a two-phase pa
 
 ### Phase 1 — Group collection
 - `XSDPipelineParserImpl` scans the schema document for top-level `xs:group` and `xs:attributeGroup` declarations *before* resolving element types.
-- Parsed groups are stored in `XSDSchema` under new maps: `groups: { [name: string]: XSDElement }` (the content of the group in `children` and `choices`) and `attributeGroups: { [name: string]: XSDAttribute[] }`.
+- Parsed groups are stored in `XSDSchema` under new maps: `groups: { [name: string]: XSDElement }` (the content of the group in `children` and `choices`, and in document order in `content`) and `attributeGroups: { [name: string]: XSDAttribute[] }`.
 
 ### Phase 2 — Group expansion (resolution)
 - A new `GroupExpanderModule` in `src/lib/xsd/resolvers/modules/` replaces `xs:group ref=` and `xs:attributeGroup ref=` placeholders with the corresponding expanded children/attributes.
