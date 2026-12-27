@@ -23,189 +23,180 @@ function normalizeWhiteSpace(raw: string, mode: "preserve" | "replace" | "collap
  * Type validation step to enforce XSD-defined types and constraints.
  */
 export const validateType: NodeValidationStep = (node, schema) => {
-  const errors: ValidationError[] = [];
   const rawText = node.textContent ?? "";
   const whiteSpaceMode = schema.whiteSpace ?? schema.restriction?.whiteSpace;
   const text = whiteSpaceMode ? normalizeWhiteSpace(rawText, whiteSpaceMode) : rawText.trim();
 
-  // Handle xsi:nil — nil elements skip type/content validation
-  const isNil =
-    node.getAttributeNS(XSI_NAMESPACE, "nil") === "true" || node.getAttribute("xsi:nil") === "true";
-  if (isNil) {
-    if (!schema.nillable) {
-      return [
-        {
-          code: "NIL_NOT_ALLOWED",
-          message: `Element <${schema.name}> has xsi:nil="true" but is not declared nillable in the schema.`,
-          element: schema.name,
-        },
-      ];
-    }
-    if (text) {
-      return [
-        {
-          code: "TYPE_MISMATCH",
-          message: `Element <${schema.name}> has xsi:nil="true" but contains text content.`,
-          element: schema.name,
-        },
-      ];
-    }
+  if (isNil(node)) return validateNil(text, schema);
+  if (schema.listItemType) return validateList(text.trim(), schema, schema.listItemType);
+  if (isUnion(schema)) return validateUnion(text, schema);
+  return validateScalar(text, schema);
+};
+
+function isNil(node: Element): boolean {
+  return (
+    node.getAttributeNS(XSI_NAMESPACE, "nil") === "true" || node.getAttribute("xsi:nil") === "true"
+  );
+}
+
+/** A nil element must be declared nillable and have no text; its type does not apply. */
+function validateNil(text: string, schema: XSDElement): ValidationError[] {
+  if (!schema.nillable) {
+    return [
+      {
+        code: "NIL_NOT_ALLOWED",
+        message: `Element <${schema.name}> has xsi:nil="true" but is not declared nillable in the schema.`,
+        element: schema.name,
+      },
+    ];
+  }
+  if (!text) return [];
+  return [
+    {
+      code: "TYPE_MISMATCH",
+      message: `Element <${schema.name}> has xsi:nil="true" but contains text content.`,
+      element: schema.name,
+    },
+  ];
+}
+
+/** Each item must fit the item type; the facets apply to the item count and to the whole value. */
+function validateList(text: string, schema: XSDElement, itemType: string): ValidationError[] {
+  const items = text ? text.split(/\s+/) : [];
+  const errors: ValidationError[] = items
+    .filter((item) => validateScalar(item, { name: schema.name, type: itemType }).length > 0)
+    .map((item) => ({
+      code: "TYPE_MISMATCH",
+      message: `Element <${schema.name}> list item '${item}' is invalid for type ${itemType}.`,
+      element: schema.name,
+    }));
+  validateListLength(items.length, schema, errors);
+  validateListValue(text, schema, errors);
+  return errors;
+}
+
+function validateListLength(count: number, schema: XSDElement, errors: ValidationError[]): void {
+  const check = (
+    limit: number | undefined,
+    holds: (limit: number) => boolean,
+    relation: string,
+  ): void => {
+    if (limit === undefined || holds(limit)) return;
+    errors.push({
+      code: "RANGE_VIOLATION",
+      message: `Element <${schema.name}> list must contain ${relation} ${limit} items, but found ${count}.`,
+      element: schema.name,
+      expected: limit,
+      actual: count,
+    });
+  };
+  check(schema.length, (limit) => count === limit, "exactly");
+  check(schema.minLength, (limit) => count >= limit, "at least");
+  check(schema.maxLength, (limit) => count <= limit, "at most");
+}
+
+/** Enumeration and pattern of a list. Unlike in `validatePattern`, a partial match is enough. */
+function validateListValue(text: string, schema: XSDElement, errors: ValidationError[]): void {
+  const { enumeration, pattern } = schema;
+  if (enumeration?.length && !enumeration.includes(text)) {
+    errors.push({
+      code: "TYPE_MISMATCH",
+      message: `Element <${schema.name}> list value "${text}" must be one of [${enumeration.join(", ")}].`,
+      element: schema.name,
+      expected: enumeration,
+      actual: text,
+    });
+  }
+  if (pattern && !new RegExp(pattern).test(text)) {
+    errors.push({
+      code: "PATTERN_MISMATCH",
+      message: `Element <${schema.name}> list value "${text}" does not match the pattern /${pattern}/.`,
+      element: schema.name,
+    });
+  }
+}
+
+/** Inline members count only next to a type or named members. Without either, nothing is checked. */
+function isUnion(schema: XSDElement): boolean {
+  if (schema.unionMemberTypes?.length) return true;
+  return Boolean(schema.unionInlineMembers?.length && (schema.unionMemberTypes || schema.type));
+}
+
+/** The value must fit at least one member type, named or inline. */
+function validateUnion(text: string, schema: XSDElement): ValidationError[] {
+  const members = [
+    ...(schema.unionMemberTypes ?? []).map((type) => ({ type })),
+    ...(schema.unionInlineMembers ?? []),
+  ];
+  const value = text.trim();
+  if (members.some((member) => !validateScalar(value, { name: schema.name, ...member }).length)) {
     return [];
   }
+  const memberDesc = members.map((member) => member.type ?? "anonymous").join(", ");
+  return [
+    {
+      code: "TYPE_MISMATCH",
+      message: `Element <${schema.name}> value "${text}" does not match any of the union member types [${memberDesc}].`,
+      element: schema.name,
+    },
+  ];
+}
 
-  // Skip validation if no type is specified
-  if (!schema.type && !schema.listItemType && !schema.unionMemberTypes) return errors;
+/** A single value: its facets, then its built-in type. Without a type nothing is checked. */
+function validateScalar(text: string, schema: XSDElement): ValidationError[] {
+  if (!schema.type) return [];
 
-  // Handle xs:list validation — split text into tokens and validate each
-  if (schema.listItemType) {
-    const tokens = text.trim() ? text.trim().split(/\s+/) : [];
-    const fakeSchema: XSDElement = { name: schema.name, type: schema.listItemType };
-    for (const token of tokens) {
-      const fakeNode = node.ownerDocument!.createElement("__token__");
-      fakeNode.textContent = token;
-      const tokenErrors = validateType(fakeNode as unknown as Element, fakeSchema);
-      if (tokenErrors.length > 0) {
-        errors.push({
-          code: "TYPE_MISMATCH",
-          message: `Element <${schema.name}> list item '${token}' is invalid for type ${schema.listItemType}.`,
-          element: schema.name,
-        });
-      }
-    }
-    // List-level facet checks (applied to token count / full value, not individual items)
-    const tokenCount = tokens.length;
-    if (schema.length !== undefined && tokenCount !== schema.length) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Element <${schema.name}> list must contain exactly ${schema.length} items, but found ${tokenCount}.`,
-        element: schema.name,
-        expected: schema.length,
-        actual: tokenCount,
-      });
-    }
-    if (schema.minLength !== undefined && tokenCount < schema.minLength) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Element <${schema.name}> list must contain at least ${schema.minLength} items, but found ${tokenCount}.`,
-        element: schema.name,
-        expected: schema.minLength,
-        actual: tokenCount,
-      });
-    }
-    if (schema.maxLength !== undefined && tokenCount > schema.maxLength) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Element <${schema.name}> list must contain at most ${schema.maxLength} items, but found ${tokenCount}.`,
-        element: schema.name,
-        expected: schema.maxLength,
-        actual: tokenCount,
-      });
-    }
-    if (schema.enumeration && schema.enumeration.length > 0) {
-      if (!schema.enumeration.includes(text.trim())) {
-        errors.push({
-          code: "TYPE_MISMATCH",
-          message: `Element <${schema.name}> list value "${text.trim()}" must be one of [${schema.enumeration.join(", ")}].`,
-          element: schema.name,
-          expected: schema.enumeration,
-          actual: text.trim(),
-        });
-      }
-    }
-    if (schema.pattern) {
-      const regex = new RegExp(schema.pattern);
-      if (!regex.test(text.trim())) {
-        errors.push({
-          code: "PATTERN_MISMATCH",
-          message: `Element <${schema.name}> list value "${text.trim()}" does not match the pattern /${schema.pattern}/.`,
-          element: schema.name,
-        });
-      }
-    }
-    return errors;
+  const errors: ValidationError[] = [];
+  validateEnumeration(text, schema, errors);
+  validatePattern(text, schema, errors);
+  validateLength(text, schema, errors);
+
+  if (!isValidBuiltinType(text, schema.type)) {
+    errors.push({
+      code: "TYPE_MISMATCH",
+      message: `Element <${schema.name}> must be a valid ${schema.type}, but found "${text}".`,
+      element: schema.name,
+    });
+  } else if (isNumericType(schema.type)) {
+    validateRangeFacets(text, schema, errors);
+    validateDigitFacets(text, schema, errors);
+  } else if (schema.type === "xs:NOTATION") {
+    validateNotationDeclared(text, schema, errors);
   }
 
-  // Handle xs:union validation — value is valid if it matches any member type (named or inline)
-  const hasNamedMembers = schema.unionMemberTypes && schema.unionMemberTypes.length > 0;
-  const hasInlineMembers = schema.unionInlineMembers && schema.unionInlineMembers.length > 0;
-  if (hasNamedMembers || hasInlineMembers) {
-    const validNamed = hasNamedMembers
-      ? schema.unionMemberTypes!.some((memberType) => {
-          const fakeSchema: XSDElement = { name: schema.name, type: memberType };
-          const fakeNode = node.ownerDocument!.createElement("__union__");
-          fakeNode.textContent = text;
-          return validateType(fakeNode as unknown as Element, fakeSchema).length === 0;
-        })
-      : false;
+  return errors;
+}
 
-    const validInline = hasInlineMembers
-      ? schema.unionInlineMembers!.some((member) => {
-          const fakeSchema: XSDElement = {
-            name: schema.name,
-            type: member.type,
-            enumeration: member.enumeration,
-            pattern: member.pattern,
-            minInclusive: member.minInclusive,
-            maxInclusive: member.maxInclusive,
-            minExclusive: member.minExclusive,
-            maxExclusive: member.maxExclusive,
-          };
-          const fakeNode = node.ownerDocument!.createElement("__union__");
-          fakeNode.textContent = text;
-          return validateType(fakeNode as unknown as Element, fakeSchema).length === 0;
-        })
-      : false;
+function validateEnumeration(text: string, schema: XSDElement, errors: ValidationError[]): void {
+  const { enumeration } = schema;
+  if (!enumeration?.length || enumeration.includes(text)) return;
+  errors.push({
+    code: "TYPE_MISMATCH",
+    message: `Element <${schema.name}> must be one of [${enumeration.join(", ")}], but found "${text}".`,
+    element: schema.name,
+  });
+}
 
-    if (!validNamed && !validInline) {
-      const memberDesc = [
-        ...(schema.unionMemberTypes ?? []),
-        ...(schema.unionInlineMembers ?? []).map((m) => m.type ?? "anonymous"),
-      ].join(", ");
-      errors.push({
-        code: "TYPE_MISMATCH",
-        message: `Element <${schema.name}> value "${text}" does not match any of the union member types [${memberDesc}].`,
-        element: schema.name,
-      });
-    }
-    return errors;
+/** An XSD pattern matches the whole value. */
+function validatePattern(text: string, schema: XSDElement, errors: ValidationError[]): void {
+  if (!schema.pattern) return;
+  try {
+    if (new RegExp(`^(?:${schema.pattern})$`).test(text)) return;
+    errors.push({
+      code: "PATTERN_MISMATCH",
+      message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,
+      element: schema.name,
+    });
+  } catch {
+    errors.push({
+      code: "PATTERN_MISMATCH",
+      message: `Element <${schema.name}> has an invalid pattern "${schema.pattern}" in the schema definition.`,
+      element: schema.name,
+    });
   }
+}
 
-  // Skip remaining validation if no type is specified (listItemType and unionMemberTypes handled above)
-  if (!schema.type) return errors;
-
-  // Handle enumeration validation
-  if (schema.enumeration && schema.enumeration.length > 0) {
-    if (!schema.enumeration.includes(text)) {
-      errors.push({
-        code: "TYPE_MISMATCH",
-        message: `Element <${schema.name}> must be one of [${schema.enumeration.join(", ")}], but found "${text}".`,
-        element: schema.name,
-      });
-    }
-  }
-
-  // Handle pattern validation
-  if (schema.pattern) {
-    try {
-      // An XSD pattern matches the whole value
-      const regex = new RegExp(`^(?:${schema.pattern})$`);
-      if (!regex.test(text)) {
-        errors.push({
-          code: "PATTERN_MISMATCH",
-          message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,
-          element: schema.name,
-        });
-      }
-    } catch {
-      errors.push({
-        code: "PATTERN_MISMATCH",
-        message: `Element <${schema.name}> has an invalid pattern "${schema.pattern}" in the schema definition.`,
-        element: schema.name,
-      });
-    }
-  }
-
-  // Handle length constraints
+function validateLength(text: string, schema: XSDElement, errors: ValidationError[]): void {
   if (schema.minLength !== undefined && text.length < schema.minLength) {
     errors.push({
       code: "RANGE_VIOLATION",
@@ -229,22 +220,7 @@ export const validateType: NodeValidationStep = (node, schema) => {
       element: schema.name,
     });
   }
-
-  if (!isValidBuiltinType(text, schema.type)) {
-    errors.push({
-      code: "TYPE_MISMATCH",
-      message: `Element <${schema.name}> must be a valid ${schema.type}, but found "${text}".`,
-      element: schema.name,
-    });
-  } else if (isNumericType(schema.type)) {
-    validateRangeFacets(text, schema, errors);
-    validateDigitFacets(text, schema, errors);
-  } else if (schema.type === "xs:NOTATION") {
-    validateNotationDeclared(text, schema, errors);
-  }
-
-  return errors;
-};
+}
 
 /** The value must name a notation that the schema declares, when it declares any. */
 function validateNotationDeclared(

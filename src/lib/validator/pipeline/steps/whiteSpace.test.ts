@@ -90,4 +90,10 @@ describe("xs:whiteSpace facet normalization", () => {
     };
     expect(validateType(el, schema)).toEqual([]);
   });
+
+  it("preserve does not reach union members: they are checked against the trimmed value", () => {
+    const schema: XSDElement = { name: "r", whiteSpace: "preserve", unionMemberTypes: ["xs:int"] };
+    expect(validateType(makeElement(" 1 "), schema)).toEqual([]);
+    expect(validateType(makeElement(" x "), schema).map((e) => e.code)).toEqual(["TYPE_MISMATCH"]);
+  });
 });
