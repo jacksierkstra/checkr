@@ -24,7 +24,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-018 | Keep the occurrence of elements inside a group | done | P1 |
 | CK-019 | Keep an xs:choice inside a group a choice | done | P1 |
 | CK-020 | Validate a repeated or optional xs:sequence as a unit | done | P1 |
-| CK-021 | Validate a repeated or optional group reference as a unit | todo | P1 |
+| CK-021 | Validate a repeated or optional group reference as a unit | done | P1 |
 | CK-022 | Apply the field rules of identity constraints | done | P1 |
 | CK-023 | Apply identity constraints on local elements and from descendants | done | P1 |
 | CK-024 | Compare identity constraint values by type | todo | P2 |

@@ -3,7 +3,7 @@ id: CK-021
 title: Validate a repeated or optional group reference as a unit
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-018, CK-019, CK-020]
 required_context: [src/lib/xsd/resolvers/modules/GroupResolver.ts, src/lib/xsd/pipeline/steps/nestedElement.ts, src/AGENTS.md]
 optional_context: [docs/adr/ADR-026-xs-group-attribute-group.md]
@@ -65,3 +65,29 @@ May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence 
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`GroupResolver` turns a reference with an occurrence other than one into an `XSDChoice` with `isSequence`, the form an
+inline `xs:sequence` with that occurrence has. `validateSequenceRepetition` from CK-020 checks it unchanged. Tests:
+`src/lib/core/groupReferenceUnit.test.ts`, each row inline, through a group, a group in a group and a restriction.
+W3C: 5 tests fixed, none newly failing; the baseline is shrunk.
+
+More than the brief lists, because it was needed: `TypeRestrictor` now replaces `children` and `choices` of the base
+together. A restriction without choices kept those of the base, so an optional group it leaves out would stay allowed.
+This changes inline sequences and choices in a restriction too.
+
+Documents now accepted that were rejected: the position check is lost, as the brief's risk foresaw, because the inline
+sequence does not have it either. With `a`, a reference to `c` and `d` with an occurrence of its own, then `b`, these
+now pass: `<c/><d/><a/><b/>`, `<a/><b/><c/><d/>` and `<a/><c/><b/><d/>`. In a repeated outer sequence the unit is also
+no longer tied to the repetition it stands in. Listed in `docs/type-system.md`.
+
+What would surprise you:
+
+- Next to other alternatives in an `xs:choice`, a reference still expands to loose elements (`Form` in
+  `GroupResolver`). A unit would be required next to the alternatives, as inline is today. CK-029 can remove `Form`.
+- A reference to an `xs:all` group stays loose too, because a unit has an order. So `minOccurs="0"` still accepts an
+  incomplete `xs:all` group.
+- A choice inside the group is counted separately from the unit, so which repetition it belongs to is not checked.
+  Inline is worse: `parseContainer` drops a choice inside a sequence that has its own occurrence and direct elements,
+  so its elements are rejected as unexpected. That predates this brief and has no brief yet.
+
+Release as `fix:`, visible in both directions.
