@@ -169,10 +169,67 @@ describe("validateIdentityConstraints", () => {
       ["unique text", "<k><text/></k><k><text/></k>", "UNIQUENESS_VIOLATION"],
       ["key @a @b", '<k a="1" b="2"/><f a="2" b="1"/>', "REFERENCE_VIOLATION"],
       ["key @a", '<f a="1"/>', "REFERENCE_VIOLATION"],
-      ["key inline", '<k><inline a="1"/></k>', "MISSING_REQUIRED_ELEMENT"],
-      ["key named", '<k><named a="1"/></k>', "MISSING_REQUIRED_ELEMENT"],
+      ["key inline", '<k><inline a="1"/></k>', "TYPE_MISMATCH"],
+      ["key named", '<k><named a="1"/></k>', "TYPE_MISMATCH"],
     ])("%s rejects %s", (constraint, content, code) => {
       expect(validate(constraint, content)).toEqual([code]);
+    });
+  });
+
+  describe("a field without a simple type", () => {
+    const validate = (kind: string, k: string, content: string) => {
+      const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:element name="global"/>
+        <xs:element name="head" type="xs:string"/>
+        <xs:element name="member" substitutionGroup="head"/>
+        <xs:element name="simple"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:element>
+        <xs:element name="r">
+          <xs:complexType><xs:sequence>
+            <xs:element name="i" maxOccurs="unbounded">
+              <xs:complexType><xs:sequence>${k}</xs:sequence></xs:complexType>
+            </xs:element>
+          </xs:sequence></xs:complexType>
+          <xs:${kind} name="id"><xs:selector xpath="i"/><xs:field xpath="*"/></xs:${kind.split(" ")[0]}>
+        </xs:element>
+      </xs:schema>`;
+      return new Checkr().validate(`<r>${content}</r>`, xsd).errors.map((e) => e.code);
+    };
+    const twice = (name: string) => `<i><${name}/></i>`.repeat(2);
+
+    it.each([
+      ["k", '<xs:element name="k"/>'],
+      ["k", '<xs:element name="k" type="xs:anyType"/>'],
+      ["global", '<xs:element ref="global"/>'],
+      ["k", '<xs:element name="k"><xs:complexType mixed="true"/></xs:element>'],
+    ])("is an error on <%s> declared as %s", (name, k) => {
+      for (const content of [`<i><${name}/></i>`, `<i><${name}>1</${name}></i>`]) {
+        expect(validate("key", k, content)).toEqual(["TYPE_MISMATCH"]);
+        expect(validate("unique", k, content)).toEqual(["TYPE_MISMATCH"]);
+        expect(validate('keyref refer="none"', k, content)).toEqual(["TYPE_MISMATCH"]);
+      }
+      expect(validate("unique", k, twice(name))).toEqual(["TYPE_MISMATCH", "TYPE_MISMATCH"]);
+    });
+
+    it("leaves an element with an xsi:type to its text", () => {
+      const k = (text: string) =>
+        `<i><k xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" xsi:type="xs:string">${text}</k></i>`;
+      expect(validate("key", '<xs:element name="k"/>', k("1") + k("2"))).toEqual([]);
+      expect(validate("key", '<xs:element name="k"/>', k("1") + k("1"))).toEqual([
+        "UNIQUENESS_VIOLATION",
+      ]);
+    });
+
+    it.each([
+      ["k", '<xs:element name="k" type="xs:string"/>'],
+      [
+        "k",
+        '<xs:element name="k"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:element>',
+      ],
+      ["simple", '<xs:element ref="simple"/>'],
+      ["member", '<xs:element ref="member"/>'],
+    ])("is not what an empty <%s> is, declared as %s", (name, k) => {
+      expect(validate("key", k, `<i><${name}/></i>`)).toEqual([]);
+      expect(validate("unique", k, twice(name))).toEqual(["UNIQUENESS_VIOLATION"]);
     });
   });
 

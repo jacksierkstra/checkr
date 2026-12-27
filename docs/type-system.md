@@ -201,7 +201,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
 - **Identity constraints reject some correct documents.** An absent attribute with a `default` counts as missing, so an `xs:key` on it is an error. Values are compared as text, not by type (CK-024).
 - **Identity constraints follow declared children only.** Those on or below a substitution group member, an element matched by `xs:any`, or a child that `xsi:type` adds are not checked, and an `xs:keyref` higher up does not find their keys.
-- **An `xs:field` that selects an element without a simple type is not always an error.** Under an `xs:key` an empty one with an `xs:complexType` is; an empty one without a type, or with type `xs:anyType`, counts as an empty value (CK-031). Otherwise its text is compared, or the node is skipped.
+- **An `xs:field` does not know the `xsi:type` of the element it selects.** When the declared type is not a simple type, the text is compared whatever `xsi:type` says, and an empty element has no value. Without an `xsi:type` such an element is an error. Tracked as CK-030.
 - **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
 - **The `namespace` and `processContents` of an `xs:any` are ignored.** Every element is accepted there. Tracked as CK-040.
 - **An element of type `xs:anyType`, stated or not, cannot have text next to elements.** Tracked as CK-036.

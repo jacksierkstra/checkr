@@ -10,18 +10,21 @@ import { ParseSimpleContentStep } from "./simpleContent.js";
 
 // Gets parseInlineType passed in, because importing it there would be a cycle
 const nestedElements = new ParseNestedElementsStep(parseInlineType);
+const extension = new ParseExtensionStep(nestedElements);
 
 /** The steps that read a complexType, for global and nested nodes alike. */
 export const complexTypeSteps: PipelineStep<Element, Partial<XSDElement>>[] = [
   new ParseAttributesStep(),
   nestedElements,
   new ParseRestrictionsStep(nestedElements),
-  new ParseExtensionStep(nestedElements),
+  extension,
   new ParseSimpleContentStep(),
 ];
 
 /** The type fields a nested element gets from the type it declares in place, simple or complex. */
 export function parseInlineType(element: Element): Partial<XSDElement> {
-  if (!directXsdChildren(element, "complexType")[0]) return parseInlineSimpleType(element);
+  if (!directXsdChildren(element, "complexType")[0]) {
+    return { ...parseInlineSimpleType(element), ...extension.execute(element) };
+  }
   return Object.assign({}, ...complexTypeSteps.map((step) => step.execute(element)));
 }

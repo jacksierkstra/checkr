@@ -20,7 +20,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
       el.localName === "complexType" && el.namespaceURI === this.XSD_NAMESPACE
         ? el
         : directXsdChildren(el, "complexType")[0];
-    if (!complexType) return {};
+    if (!complexType) return this.hasAnyType(el) ? { complexContent: true } : {};
 
     const mixed = complexType.getAttribute("mixed");
     const result: Partial<XSDElement> = {};
@@ -84,5 +84,14 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
     }
 
     return { ...result, extension: extensionDef };
+  }
+
+  /** Whether an xs:element without an xs:complexType has type xs:anyType, stated or for lack of a type. */
+  private hasAnyType(el: Element): boolean {
+    if (el.localName !== "element") return false;
+    const type = el.getAttribute("type");
+    if (type) return type === "xs:anyType";
+    // A member of a substitution group without a type has the type of its head
+    return !el.getAttribute("substitutionGroup") && !directXsdChildren(el, "simpleType")[0];
   }
 }

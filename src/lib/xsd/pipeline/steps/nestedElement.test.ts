@@ -25,8 +25,8 @@ describe("ParseNestedElementsStep", () => {
     const result = step.execute(element.documentElement!);
 
     expect(result.children).toEqual([
-      { name: "child1", minOccurs: 0, maxOccurs: 1 },
-      { name: "child2", minOccurs: 1, maxOccurs: "unbounded" },
+      { name: "child1", minOccurs: 0, maxOccurs: 1, complexContent: true },
+      { name: "child2", minOccurs: 1, maxOccurs: "unbounded", complexContent: true },
     ]);
 
     expect(result.choices).toEqual([]);
@@ -52,8 +52,8 @@ describe("ParseNestedElementsStep", () => {
     expect(result.choices).toEqual([
       {
         elements: [
-          { name: "choice1", minOccurs: 1, maxOccurs: 1 },
-          { name: "choice2", minOccurs: 1, maxOccurs: 1 },
+          { name: "choice1", minOccurs: 1, maxOccurs: 1, complexContent: true },
+          { name: "choice2", minOccurs: 1, maxOccurs: 1, complexContent: true },
         ],
       },
     ]);
@@ -74,7 +74,9 @@ describe("ParseNestedElementsStep", () => {
         `;
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
-    expect(result.children).toEqual([{ name: "nestedChild", minOccurs: 1, maxOccurs: 1 }]);
+    expect(result.children).toEqual([
+      { name: "nestedChild", minOccurs: 1, maxOccurs: 1, complexContent: true },
+    ]);
   });
 
   it("should parse nested choices", () => {
@@ -92,7 +94,7 @@ describe("ParseNestedElementsStep", () => {
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
     expect(result.choices).toEqual([
-      { elements: [{ name: "nestedChoice", minOccurs: 1, maxOccurs: 1 }] },
+      { elements: [{ name: "nestedChoice", minOccurs: 1, maxOccurs: 1, complexContent: true }] },
     ]);
   });
 
@@ -111,9 +113,11 @@ describe("ParseNestedElementsStep", () => {
         `;
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
-    expect(result.children).toEqual([{ name: "seqChild", minOccurs: 1, maxOccurs: 1 }]);
+    expect(result.children).toEqual([
+      { name: "seqChild", minOccurs: 1, maxOccurs: 1, complexContent: true },
+    ]);
     expect(result.choices).toEqual([
-      { elements: [{ name: "choiceChild", minOccurs: 1, maxOccurs: 1 }] },
+      { elements: [{ name: "choiceChild", minOccurs: 1, maxOccurs: 1, complexContent: true }] },
     ]);
   });
 
@@ -139,7 +143,9 @@ describe("ParseNestedElementsStep", () => {
         `;
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
-    expect(result.children).toEqual([{ name: "child", minOccurs: 1, maxOccurs: 1 }]);
+    expect(result.children).toEqual([
+      { name: "child", minOccurs: 1, maxOccurs: 1, complexContent: true },
+    ]);
   });
 
   it("should ignore text nodes other than whitespace", () => {
@@ -153,7 +159,7 @@ describe("ParseNestedElementsStep", () => {
         `;
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
-    expect(result.children).toEqual([{ name: "child", minOccurs: 1, maxOccurs: 1 }]);
+    expect(result.children?.map((child) => child.name)).toEqual(["child"]);
   });
 
   it("should handle minOccurs and maxOccurs variations", () => {
@@ -168,8 +174,8 @@ describe("ParseNestedElementsStep", () => {
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
     expect(result.children).toEqual([
-      { name: "child1", minOccurs: 1, maxOccurs: 5 },
-      { name: "child2", minOccurs: 0, maxOccurs: "unbounded" },
+      { name: "child1", minOccurs: 1, maxOccurs: 5, complexContent: true },
+      { name: "child2", minOccurs: 0, maxOccurs: "unbounded", complexContent: true },
     ]);
   });
 
@@ -192,7 +198,7 @@ describe("ParseNestedElementsStep", () => {
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
     expect(result.children).toEqual([
-      { name: "name", minOccurs: 1, maxOccurs: 1, inAll: true },
+      { name: "name", minOccurs: 1, maxOccurs: 1, complexContent: true, inAll: true },
       { name: "addressGroup", groupRef: "addressGroup", minOccurs: 1, maxOccurs: 1, inAll: true },
     ]);
   });
@@ -214,8 +220,8 @@ describe("ParseNestedElementsStep", () => {
     expect(result.choices).toEqual([
       {
         elements: [
-          { name: "a", minOccurs: 1, maxOccurs: 1 },
-          { name: "b", minOccurs: 1, maxOccurs: 1 },
+          { name: "a", minOccurs: 1, maxOccurs: 1, complexContent: true },
+          { name: "b", minOccurs: 1, maxOccurs: 1, complexContent: true },
         ],
         minOccurs: 0,
         maxOccurs: 3,
@@ -240,8 +246,8 @@ describe("ParseNestedElementsStep", () => {
     expect(result.choices).toEqual([
       {
         elements: [
-          { name: "a", minOccurs: 1, maxOccurs: 1 },
-          { name: "b", minOccurs: 1, maxOccurs: 1 },
+          { name: "a", minOccurs: 1, maxOccurs: 1, complexContent: true },
+          { name: "b", minOccurs: 1, maxOccurs: 1, complexContent: true },
         ],
         minOccurs: 2,
         maxOccurs: "unbounded",

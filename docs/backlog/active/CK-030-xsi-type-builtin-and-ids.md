@@ -41,6 +41,8 @@ only at the declared type. Measured through `Checkr.validate` on 2026-12-27:
 ## Acceptance Criteria
 
 - Every row above gives the right result.
+- A field that selects an element whose `xsi:type` has no simple type gives the `TYPE_MISMATCH` of CK-031, and one whose
+  `xsi:type` has a simple type is compared, also when it is empty.
 - `abc` with `xsi:type="xs:string"` on an `xs:anySimpleType` stays valid.
 - The W3C test `fields00203m2/Negative`, which CK-020 added to the baseline, passes.
 

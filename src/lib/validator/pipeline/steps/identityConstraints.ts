@@ -3,6 +3,7 @@ import { XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib/types/xsd.js"
 import { XMLDocument } from "@lib/types/xml.js";
 import { selectNodes } from "@lib/validator/utils/identityPath.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
+import { getXsiTypeValue } from "@lib/validator/pipeline/steps/xsiType.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 function nodeValue(node: Node): string {
@@ -33,7 +34,7 @@ function findDeclaration(node: Node, scope: Scope): XSDElement | undefined {
   return parent ? childDeclaration(node as Element, parent) : undefined;
 }
 
-/** An empty value is a value, but an empty element with `complexContent` has none. */
+/** An empty value is a value, but not on an element without a simple type; only one with an xsi:type gets here. */
 const hasValue = (node: Node, scope: Scope): boolean =>
   node.nodeType === 2 || nodeValue(node) !== "" || !findDeclaration(node, scope)?.complexContent;
 
@@ -41,6 +42,34 @@ const hasValue = (node: Node, scope: Scope): boolean =>
 const fieldValue = (node: Node, scope: Scope): string =>
   nodeValue(node) ||
   (node.nodeType === 1 ? elementValue(node as Element, findDeclaration(node, scope)).trim() : "");
+
+/**
+ * The error when a field selects an element without a simple type (XSD 1.0 Structures, 3.11.4).
+ * An xsi:type can give it one, and is not looked up here (CK-030).
+ */
+function fieldTypeErrors(
+  context: Node,
+  constraint: XSDIdentityConstraint,
+  scope: Scope,
+): ValidationError[] {
+  if (context.nodeType !== 1) return [];
+  const isInvalid = constraint.fields
+    .flatMap((field) => selectNodes(context as Element, field, constraint.namespaces))
+    .some(
+      (node) =>
+        node.nodeType === 1 &&
+        findDeclaration(node, scope)?.complexContent &&
+        !getXsiTypeValue(node as Element),
+    );
+  if (!isInvalid) return [];
+  return [
+    {
+      code: "TYPE_MISMATCH",
+      message: `A field of identity constraint '${constraint.name}' selects an element without a simple type inside <${scope.schema.name}>.`,
+      element: scope.schema.name,
+    },
+  ];
+}
 
 /** The values of all fields of a node, in order, or `undefined` when a field has no value. */
 function evaluateFieldValues(
@@ -72,6 +101,12 @@ function checkKey(
   const values = new Set<string>();
 
   for (const node of selectNodes(scope.node, constraint.selector, constraint.namespaces)) {
+    const typeErrors = fieldTypeErrors(node, constraint, scope);
+    if (typeErrors.length > 0) {
+      errors.push(...typeErrors);
+      continue;
+    }
+
     const fieldValues = evaluateFieldValues(node, constraint, scope);
     if (!fieldValues) {
       if (constraint.kind === "key") {
@@ -108,6 +143,9 @@ function checkKeyref(
   if (!refer) return [];
 
   return selectNodes(scope.node, selector, namespaces).flatMap((node) => {
+    const typeErrors = fieldTypeErrors(node, constraint, scope);
+    if (typeErrors.length > 0) return typeErrors;
+
     const fieldValues = evaluateFieldValues(node, constraint, scope);
     // An incomplete keyref refers to nothing, so there is nothing to check.
     if (!fieldValues || keys.get(refer)?.has(fieldValues.join(SEPARATOR))) return [];
