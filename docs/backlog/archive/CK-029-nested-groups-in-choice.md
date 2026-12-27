@@ -3,7 +3,7 @@ id: CK-029
 title: Treat what is nested in a choice as an alternative of it
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-020, CK-021]
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/validator/validator.ts, src/lib/xsd/resolvers/modules/GroupResolver.ts]
 optional_context: [docs/backlog/archive/CK-019-choice-in-group.md, src/lib/validator/pipeline/steps/sequenceRepetition.ts]
@@ -77,3 +77,26 @@ CK-020 and CK-021, which change how sequences and group references are stored. M
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`XSDChoice.elements` still lists every element, now also those of nested groups. `parts` says where they stand, as a
+tree of indexes into `elements`; it is only set when a group is nested. `canDivide` in `sequenceRepetition.ts`, the
+check from CK-020, now follows that tree, so there is one check for repeated sequences and choices with something
+nested. A choice without anything nested is still counted in `validator.ts`. An `xs:group` definition keeps its
+content in order in `content`, and `Form` in `GroupResolver` is gone. Tests: `src/lib/core/choiceNesting.test.ts`.
+
+W3C: 8 tests fixed, `particlesZ036_a.i` included, none newly failing. Both the W3C and the maintainability baseline
+are shrunk.
+
+More than the brief lists, because it is the same tree: a choice inside a repeated or optional sequence is no longer
+dropped, and is checked per repetition, inline and through a group reference.
+
+What would surprise you:
+
+- The schema does not say which children an `xs:any` takes. As an alternative next to or inside a nested group it
+  makes the choice optional, so an empty element is then accepted. Listed in `docs/type-system.md`.
+- Only a repeated or optional nested sequence has its values checked, as before. The rest waits for CK-015, which can
+  delete `repeatedMembers` in `validator.ts`.
+- A sequence with a group nested in it always gives `SEQUENCE_VIOLATION`, also when an element is missing.
+- An element in a choice now keeps the `minOccurs` it declares; the parser used to store 0 for the default.
+
+Release as `fix:`, visible in both directions.

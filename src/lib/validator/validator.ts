@@ -1,6 +1,6 @@
 import { ValidationError, ValidationResult } from "@lib/types/validation.js";
 import { XMLDocument } from "@lib/types/xml.js";
-import { XSDChoice, XSDElement, XSDSchema } from "@lib/types/xsd.js";
+import { XSDChoice, XSDElement, XSDPart, XSDSchema } from "@lib/types/xsd.js";
 import {
   GlobalValidationPipeline,
   GlobalValidationPipelineImpl,
@@ -30,27 +30,26 @@ import { XSDParser } from "@lib/xsd/parser.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
+/** The members of nested sequences that have their own occurrence. */
+const repeatedMembers = (parts: XSDPart[], isRepeated = false): number[] =>
+  parts.flatMap((part) => {
+    if (part === "any") return [];
+    if (typeof part === "number") return isRepeated ? [part] : [];
+    const { isSequence, minOccurs = 1, maxOccurs = 1 } = part;
+    const repeats = isSequence === true && (minOccurs !== 1 || maxOccurs !== 1);
+    return repeatedMembers(part.parts, isRepeated || repeats);
+  });
+
 /**
  * The members of a group to check one by one. Of a choice, only those with an inline simple type
- * (CK-015). validateChoice and validateSequenceRepetition count them, so their own occurrence is left open.
+ * or in a repeated sequence (CK-015). validateChoice and validateSequenceRepetition count them, so
+ * their own occurrence is left open.
  */
-const choiceMembers = (choice: XSDChoice): XSDElement[] =>
-  choice.elements
-    .filter((el) => choice.isSequence || el.hasInlineSimpleType)
+const choiceMembers = (choice: XSDChoice): XSDElement[] => {
+  const repeated = new Set(repeatedMembers(choice.parts ?? []));
+  return choice.elements
+    .filter((el, i) => choice.isSequence || el.hasInlineSimpleType || repeated.has(i))
     .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
-
-/** How often the choice is made; the members of a sequence inside it are one selection, in their order. */
-const countSelections = (node: Element, { elements, sequences = [] }: XSDChoice): number => {
-  let previous: string | undefined;
-  return directChildElements(node).filter((child) => {
-    const name = elements.find((el) => matchesSchemaElement(child, el))?.name;
-    const continues = sequences.some((members) => {
-      const before = members.findIndex((member) => member.name === previous);
-      return before >= 0 && members.findIndex((member) => member.name === name) > before;
-    });
-    previous = name;
-    return name !== undefined && !continues;
-  }).length;
 };
 
 export interface Validator {
@@ -160,7 +159,10 @@ export class ValidatorImpl implements Validator {
 
     // If choices exist, validate them
     if (effectiveSchema.choices && effectiveSchema.choices.length > 0) {
-      for (const choiceDef of effectiveSchema.choices.filter((choice) => !choice.isSequence)) {
+      for (const choiceDef of effectiveSchema.choices.filter(
+        // validateSequenceRepetition checks the others
+        (choice) => !choice.isSequence && !choice.parts,
+      )) {
         errors.push(...this.validateChoice(node, choiceDef));
       }
     }
@@ -231,7 +233,9 @@ export class ValidatorImpl implements Validator {
     const minOccurs = choice.minOccurs ?? 1;
     const maxOccurs = choice.maxOccurs ?? 1;
 
-    const matches = countSelections(node, choice);
+    const matches = directChildElements(node).filter((child) =>
+      choice.elements.some((el) => matchesSchemaElement(child, el)),
+    ).length;
 
     const maxOk = maxOccurs === "unbounded" || matches <= maxOccurs;
     if (matches >= minOccurs && maxOk) return [];

@@ -1,84 +1,90 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { XSDChoice, XSDElement } from "@lib/types/xsd.js";
+import { XSDChoice, XSDElement, XSDPart } from "@lib/types/xsd.js";
 import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
 
 type Occurrence = Pick<XSDElement, "minOccurs" | "maxOccurs">;
-
-/** Where a division of the children into repetitions stands: `count` children for the element at `index` */
-interface Position {
-  repetition: number;
-  index: number;
-  count: number;
-}
+/** Positions between the children: a part that starts at one of these can end at one of those */
+type Positions = Set<number>;
 
 const minOf = ({ minOccurs }: Occurrence): number => minOccurs ?? 1;
 const maxOf = ({ maxOccurs }: Occurrence): number =>
   maxOccurs === "unbounded" ? Infinity : (maxOccurs ?? 1);
-const allOptional = (elements: XSDElement[]): boolean => elements.every((el) => minOf(el) === 0);
 const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);
 
-/** Without a maximum, counting past the minimum changes nothing; stopping there keeps the positions few. */
-const increment = (count: number, item: Occurrence): number =>
-  maxOf(item) === Infinity ? Math.min(count + 1, Math.max(minOf(item), 1)) : count + 1;
-
-const isComplete = ({ index, count }: Position, elements: XSDElement[]): boolean =>
-  count >= minOf(elements[index]) && allOptional(elements.slice(index + 1));
-
-/** Every position after `child`; more than one when the child fits in several places. */
-const advance = (child: Element, position: Position, sequence: XSDChoice): Position[] => {
-  const { elements } = sequence;
-  const { repetition, index, count } = position;
-  const current = elements[index];
-
-  const enter = (from: number, inRepetition: number): Position[] =>
-    elements.flatMap((el, i) =>
-      i >= from &&
-      maxOf(el) > 0 &&
-      matchesWithSubstitutes(child, el) &&
-      allOptional(elements.slice(from, i))
-        ? [{ repetition: inRepetition, index: i, count: 1 }]
-        : [],
-    );
-
-  const repeats = count < maxOf(current) && matchesWithSubstitutes(child, current);
-  const restarts = repetition < maxOf(sequence) && isComplete(position, elements);
-  return [
-    ...(repeats ? [{ ...position, count: increment(count, current) }] : []),
-    ...(count >= minOf(current) ? enter(index + 1, repetition) : []),
-    ...(restarts ? enter(0, increment(repetition, sequence)) : []),
-  ];
-};
-
-/** Whether some division gives complete repetitions, as many as allowed. A shared child may be left out. */
+/** Whether the children fit the group, nested groups included. A shared child may be left out. */
 const canDivide = (
   children: Element[],
-  sequence: XSDChoice,
+  group: XSDChoice,
   isShared: (child: Element) => boolean,
 ): boolean => {
-  // A maximum that these children cannot exceed only adds positions to follow
-  const loosen = <T extends Occurrence>(item: T): T =>
-    maxOf(item) < children.length ? item : { ...item, maxOccurs: "unbounded" };
-  const elements = sequence.elements.map(loosen);
-  const loose = loosen({ ...sequence, elements });
-  // Starts as if a repetition has just ended
-  let positions: Position[] = [{ repetition: 0, index: elements.length - 1, count: Infinity }];
-  for (const child of children) {
-    const next = positions.flatMap((position) => advance(child, position, loose));
-    if (isShared(child)) next.push(...positions);
-    positions = [
-      ...new Map(next.map((p) => [`${p.repetition} ${p.index} ${p.count}`, p])).values(),
-    ];
-  }
-  return positions.some(
-    (position) =>
-      isComplete(position, elements) &&
-      (position.repetition >= minOf(sequence) || allOptional(elements)),
-  );
+  const { elements } = group;
+  const shared = children.map(isShared);
+
+  const skipShared = (ends: number[]): Positions => {
+    const reached: Positions = new Set();
+    for (let end of ends) {
+      while (!reached.has(end)) {
+        reached.add(end);
+        if (shared[end]) end++;
+      }
+    }
+    return reached;
+  };
+
+  const once = (part: XSDPart, starts: Positions): Positions => {
+    // The schema does not keep which children an xs:any takes; they are shared
+    if (part === "any") return starts;
+    if (typeof part === "number") {
+      const fits = (at: number): boolean =>
+        at < children.length && matchesWithSubstitutes(children[at], elements[part]);
+      return skipShared([...starts].filter(fits).map((at) => at + 1));
+    }
+    if (part.isSequence) return part.parts.reduce((from, inner) => repeat(inner, from), starts);
+    return new Set(part.parts.flatMap((inner) => [...repeat(inner, starts)]));
+  };
+
+  const repeat = (part: XSDPart, starts: Positions): Positions => {
+    const occurrence = typeof part === "number" ? elements[part] : part === "any" ? {} : part;
+    const max = maxOf(occurrence);
+    const min = Math.min(minOf(occurrence), max);
+    let ends = starts;
+    for (let i = 0; i < min; i++) {
+      const next = once(part, ends);
+      // From here on another repetition changes nothing
+      if (next.size === ends.size && [...next].every((end) => ends.has(end))) break;
+      ends = next;
+    }
+    // An end reached before is of no use again: getting there took fewer repetitions
+    const reached = new Set(ends);
+    for (let i = min; i < max && ends.size > 0; i++) {
+      ends = new Set([...once(part, ends)].filter((end) => !reached.has(end)));
+      ends.forEach((end) => reached.add(end));
+    }
+    return reached;
+  };
+
+  const whole = { ...group, parts: group.parts ?? elements.map((_, index) => index) };
+  return repeat(whole, skipShared([0])).has(children.length);
 };
 
 /** Why the children cannot be divided, judged by how many there are of each name. */
 const explain = (children: Element[], sequence: XSDChoice): ValidationError[] => {
   const { elements } = sequence;
+  const names = elements.map((el) => el.name).join(", ");
+  if (!sequence.isSequence) {
+    return [
+      {
+        code: "CHOICE_VIOLATION",
+        message: `Choice error: The children fit no selection from [${names}].`,
+      },
+    ];
+  }
+  const misfit: ValidationError = {
+    code: "SEQUENCE_VIOLATION",
+    message: `The children do not fit the sequence [${names}], or appear out of order`,
+  };
+  // With a group nested in it, the number of each name does not tell what is wrong
+  if (sequence.parts) return [misfit];
   const totals = [...new Set(elements.map((el) => el.name))].map((name) => {
     const same = elements.filter((el) => el.name === name);
     const count = children.filter((c) => same.some((el) => matchesWithSubstitutes(c, el))).length;
@@ -107,20 +113,14 @@ const explain = (children: Element[], sequence: XSDChoice): ValidationError[] =>
       element: name,
     }));
   }
-  const names = elements.map((el) => el.name).join(", ");
-  return [
-    {
-      code: "SEQUENCE_VIOLATION",
-      message: `Elements of the sequence [${names}] appear out of sequence order`,
-    },
-  ];
+  return [misfit];
 };
 
-/** Checks each xs:sequence that has its own minOccurs or maxOccurs, one repetition at a time. */
+/** Checks each xs:sequence with its own minOccurs or maxOccurs, and each xs:choice with a group nested in it. */
 export const validateSequenceRepetition: NodeValidationStep = (node, schema) => {
   const choices = schema.choices ?? [];
   return choices
-    .filter((choice) => choice.isSequence && choice.elements.length > 0)
+    .filter((choice) => (choice.isSequence || choice.parts) && choice.elements.length > 0)
     .flatMap((sequence) => {
       const neighbours = [
         ...(schema.children ?? []),

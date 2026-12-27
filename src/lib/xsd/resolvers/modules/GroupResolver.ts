@@ -1,16 +1,16 @@
-import { XSDElement, XSDAttribute, XSDChoice } from "@lib/types/xsd.js";
+import { XSDElement, XSDAttribute, XSDChoice, XSDModelGroup, XSDPart } from "@lib/types/xsd.js";
+import { nestIn, toChoices } from "@lib/xsd/utils/modelGroup.js";
 import { IGroupResolver } from "./interfaces.js";
 
 type Occurrence = Pick<XSDElement, "minOccurs" | "maxOccurs">;
 type MaxOccurs = Occurrence["maxOccurs"];
 type Wildcard = Pick<XSDElement, "allowAnyChild" | "anyProcessContents" | "anyNamespace">;
 type Content = Wildcard & { children: XSDElement[]; choices: XSDChoice[] };
-/**
- * What a sequence group becomes when its reference has an occurrence of its own: a sequence with that
- * occurrence, or loose elements. Loose next to the alternatives of a choice, where a sequence of its own
- * would be required too (CK-029).
- */
-type Form = "unit" | "loose";
+/** What the expansion of a model group finds in it */
+interface Found {
+  elements: XSDElement[];
+  wildcards: Wildcard[];
+}
 
 /** Zero wins over unbounded: an element that may not occur cannot be repeated either. */
 const multiplyMax = (a: MaxOccurs = 1, b: MaxOccurs = 1): MaxOccurs => {
@@ -40,11 +40,8 @@ const isUnit = (reference: XSDElement, elements: XSDElement[]): boolean =>
 
 /** Expands the group references of one element. ElementResolver visits its descendants. */
 export class GroupResolver implements IGroupResolver {
-  /** One expansion per form of a reference or choice, so that ElementResolver recognises a group that contains itself */
-  private expansions = {
-    unit: new WeakMap<XSDElement | XSDChoice, Content>(),
-    loose: new WeakMap<XSDElement | XSDChoice, Content>(),
-  };
+  /** One expansion per reference, so that ElementResolver recognises a group that contains itself */
+  private expansions = new WeakMap<XSDElement, Content>();
   /** The groups being expanded, each referenced by the one before it */
   private expanding = new Set<string>();
 
@@ -61,16 +58,16 @@ export class GroupResolver implements IGroupResolver {
     if (resolved.attributes) {
       resolved.attributes = this.resolveAttributes(resolved.attributes, new Set());
     }
-    const { children, choices, ...wildcard } = this.expandContent(element, "unit");
+    const { children, choices, ...wildcard } = this.expandContent(element);
     if (resolved.children) resolved.children = children;
     if (resolved.choices || choices.length > 0) resolved.choices = choices;
     return { ...resolved, ...wildcard };
   }
 
-  private expandContent(owner: Partial<XSDElement>, form: Form): Content {
+  private expandContent(owner: Partial<XSDElement>): Content {
     const parts = [
-      ...(owner.children ?? []).map((child) => this.expandChild(child, form)),
-      ...(owner.choices ?? []).map((choice) => this.expandChoice(choice, form)),
+      ...(owner.children ?? []).map((child) => this.expandChild(child)),
+      ...(owner.choices ?? []).map((choice) => this.expandChoice(choice)),
     ];
     return {
       children: parts.flatMap((part) => part.children),
@@ -79,77 +76,85 @@ export class GroupResolver implements IGroupResolver {
     };
   }
 
-  private expandChild(child: XSDElement, form: Form): Content {
-    const name = child.groupRef;
-    const group = name && this.schema.groups?.[name];
+  private expandChild(child: XSDElement): Content {
+    const group = this.groupOf(child);
     if (!group) return { children: [child], choices: [] };
 
-    const known = this.expansions[form].get(child);
+    const known = this.expansions.get(child);
     if (known) return known;
 
-    // ADR-026: a group that references itself with no element in between rejects the schema
+    const content = this.inside(group, () => this.expandContent(group));
+    const found: Found = { elements: [], wildcards: [] };
+    const expanded: Content = isUnit(child, content.children)
+      ? {
+          ...content,
+          children: [],
+          choices: toChoices(this.expandReference(child, group, found), found.elements),
+        }
+      : {
+          ...content,
+          children: content.children.map((groupChild) => ({
+            ...repeat(groupChild, child),
+            inAll: child.inAll || groupChild.inAll,
+          })),
+          choices: content.choices.map((choice) => repeat(choice, child)),
+        };
+    this.expansions.set(child, expanded);
+    return expanded;
+  }
+
+  private expandChoice({ elements, ...choice }: XSDChoice): Content {
+    const found: Found = { elements: [], wildcards: [] };
+    const parts = choice.parts ?? elements.map((_, index) => index);
+    const group = this.expandGroup({ ...choice, parts }, elements, found);
+    return {
+      children: [],
+      choices: toChoices(group, found.elements),
+      ...wildcardOf(found.wildcards),
+    };
+  }
+
+  /** The same group with each reference in it replaced by a nested group. */
+  private expandGroup(group: XSDModelGroup, elements: XSDElement[], found: Found): XSDModelGroup {
+    const expandPart = (part: XSDPart): XSDPart[] => {
+      if (part === "any") return [part];
+      if (typeof part === "object") return nestIn(group, this.expandGroup(part, elements, found));
+      const element = elements[part];
+      const target = this.groupOf(element);
+      return target
+        ? nestIn(group, this.expandReference(element, target, found))
+        : [found.elements.push(element) - 1];
+    };
+    return { ...group, parts: group.parts.flatMap(expandPart) };
+  }
+
+  /** The content of the referenced group as one sequence, with the occurrence of the reference. */
+  private expandReference(
+    { minOccurs, maxOccurs }: XSDElement,
+    target: XSDElement,
+    found: Found,
+  ): XSDModelGroup {
+    found.wildcards.push(target);
+    const { elements, parts } = target.content ?? { elements: target.children ?? [] };
+    const group: XSDModelGroup = {
+      ...{ minOccurs, maxOccurs, isSequence: true },
+      parts: parts ?? elements.map((_, index) => index),
+    };
+    return this.inside(target, () => this.expandGroup(group, elements, found));
+  }
+
+  private groupOf({ groupRef }: XSDElement): XSDElement | undefined {
+    return groupRef ? this.schema.groups?.[groupRef] : undefined;
+  }
+
+  /** ADR-026: a group that references itself with no element in between rejects the schema */
+  private inside<T>({ name }: XSDElement, expand: () => T): T {
     if (this.expanding.has(name)) {
       throw new Error(`Circular group reference: "${name}" contains itself.`);
     }
     this.expanding.add(name);
-    const content = this.expandContent(group, form);
+    const expanded = expand();
     this.expanding.delete(name);
-
-    const { children: elements } = content;
-    const choices = content.choices.map((choice) => repeat(choice, child));
-    const { minOccurs, maxOccurs } = child;
-    const expanded: Content =
-      form === "unit" && isUnit(child, elements)
-        ? {
-            ...content,
-            children: [],
-            choices: [{ elements, minOccurs, maxOccurs, isSequence: true }, ...choices],
-          }
-        : {
-            ...content,
-            children: elements.map((groupChild) => ({
-              ...repeat(groupChild, child),
-              inAll: child.inAll || groupChild.inAll,
-            })),
-            choices,
-          };
-    this.expansions[form].set(child, expanded);
-    return expanded;
-  }
-
-  /**
-   * A choice inside this one becomes an entry of its own, which has to be satisfied too. Next to other
-   * alternatives that would reject valid documents, so there its elements become alternatives of this one.
-   */
-  private expandChoice(choice: XSDChoice, outer: Form): Content {
-    const known = this.expansions[outer].get(choice);
-    if (known) return known;
-
-    const separate = choice.isSequence || choice.elements.length === 1;
-    const form = separate ? outer : "loose";
-    const content = this.expandContent({ children: choice.elements }, form);
-    const nested = content.choices.flatMap((inner) => inner.elements);
-    const elements = separate ? content.children : [...content.children, ...nested];
-    const sequences = [
-      ...(choice.sequences ?? []).map(
-        (children) => this.expandContent({ children }, form).children,
-      ),
-      ...choice.elements
-        .filter((el) => el.groupRef)
-        .map((el) => this.expandChild(el, form).children),
-      ...(separate ? [] : content.choices.flatMap((inner) => inner.sequences ?? [])),
-    ];
-    const expanded: Content = {
-      ...content,
-      children: [],
-      choices: [
-        ...(elements.length > 0
-          ? [{ ...choice, elements, ...(sequences.length > 0 ? { sequences } : {}) }]
-          : []),
-        ...(separate ? content.choices.map((inner) => repeat(inner, choice)) : []),
-      ],
-    };
-    this.expansions[outer].set(choice, expanded);
     return expanded;
   }
 

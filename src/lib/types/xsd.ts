@@ -9,7 +9,7 @@ export interface XSDSchema {
   finalDefault?: string;
   elements: XSDElement[];
   types: { [typeName: string]: XSDElement }; // Global xs:complexType and xs:simpleType definitions
-  /** Global xs:group definitions, each with its content in `children` and `choices` */
+  /** Global xs:group definitions, each with its content in `children` and `choices`, and as one `content` */
   groups?: { [name: string]: XSDElement };
   attributeGroups?: { [name: string]: XSDAttribute[] };
   /** Top-level xs:attribute declarations, keyed by name */
@@ -35,6 +35,8 @@ export interface XSDElement {
   final?: string;
   enumeration?: string[];
   choices?: XSDChoice[];
+  /** Only set on an xs:group definition: `children` and `choices` in their order, as a sequence */
+  content?: XSDChoice;
   pattern?: string;
   minLength?: number;
   maxLength?: number;
@@ -181,12 +183,21 @@ export interface XSDIdentityConstraint {
   namespaces?: Record<string, string>;
 }
 
-export interface XSDChoice {
-  elements: XSDElement[];
+/** An index into the `elements` of the surrounding XSDChoice, a group nested in it, or an xs:any */
+export type XSDPart = number | XSDModelGroup | "any";
+
+export interface XSDModelGroup {
   minOccurs?: number;
   maxOccurs?: number | "unbounded";
-  /** true when this group was a xs:sequence with non-default group-level occurrence */
+  /** True for an xs:sequence, absent for an xs:choice */
   isSequence?: boolean;
-  /** Members of `elements` that are one alternative together: those of an xs:sequence inside the choice */
-  sequences?: XSDElement[][];
+  parts: XSDPart[];
+}
+
+/** An xs:choice, or an xs:sequence that has its own occurrence */
+export interface XSDChoice extends Omit<XSDModelGroup, "parts"> {
+  /** Every element in it, also those in nested groups */
+  elements: XSDElement[];
+  /** Where the elements stand; only set when a group is nested in this one, and on `XSDElement.content` */
+  parts?: XSDPart[];
 }

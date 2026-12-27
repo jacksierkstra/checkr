@@ -52,8 +52,8 @@ describe("ParseNestedElementsStep", () => {
     expect(result.choices).toEqual([
       {
         elements: [
-          { name: "choice1", minOccurs: 0, maxOccurs: 1 },
-          { name: "choice2", minOccurs: 0, maxOccurs: 1 },
+          { name: "choice1", minOccurs: 1, maxOccurs: 1 },
+          { name: "choice2", minOccurs: 1, maxOccurs: 1 },
         ],
       },
     ]);
@@ -92,7 +92,7 @@ describe("ParseNestedElementsStep", () => {
     const element = new DOMParser().parseFromString(xsdElement, "text/xml").documentElement;
     const result = step.execute(element!);
     expect(result.choices).toEqual([
-      { elements: [{ name: "nestedChoice", minOccurs: 0, maxOccurs: 1 }] },
+      { elements: [{ name: "nestedChoice", minOccurs: 1, maxOccurs: 1 }] },
     ]);
   });
 
@@ -113,7 +113,7 @@ describe("ParseNestedElementsStep", () => {
     const result = step.execute(element!);
     expect(result.children).toEqual([{ name: "seqChild", minOccurs: 1, maxOccurs: 1 }]);
     expect(result.choices).toEqual([
-      { elements: [{ name: "choiceChild", minOccurs: 0, maxOccurs: 1 }] },
+      { elements: [{ name: "choiceChild", minOccurs: 1, maxOccurs: 1 }] },
     ]);
   });
 
@@ -240,8 +240,8 @@ describe("ParseNestedElementsStep", () => {
     expect(result.choices).toEqual([
       {
         elements: [
-          { name: "a", minOccurs: 0, maxOccurs: 1 },
-          { name: "b", minOccurs: 0, maxOccurs: 1 },
+          { name: "a", minOccurs: 1, maxOccurs: 1 },
+          { name: "b", minOccurs: 1, maxOccurs: 1 },
         ],
         minOccurs: 2,
         maxOccurs: "unbounded",
