@@ -3,7 +3,7 @@ id: CK-030
 title: Use xsi:type for values, IDs and identity constraints
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-024, CK-027, CK-028]
 required_context: [src/lib/validator/pipeline/steps/xsiType.ts, src/lib/validator/pipeline/steps/idSemantics.ts, src/lib/validator/pipeline/steps/identityConstraints.ts]
 optional_context: [src/lib/validator/validator.ts]
@@ -66,3 +66,26 @@ May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence 
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`resolveXsiType` in `src/lib/validator/pipeline/steps/xsiType.ts` is the only place that reads `xsi:type`. It gives the
+declaration that applies to a node, fully resolved, with the errors. The node checks, `idSemantics.ts` and
+`identityConstraints.ts` all call it. When the `xsi:type` is not allowed, the ID and identity constraint checks use the
+declared type, so a key field of a complex type can then give a second `TYPE_MISMATCH`.
+
+What may surprise:
+
+- The prefix is resolved in the document. `xsi:type="xs:int"` without an `xmlns:xs` is now a `TYPE_MISMATCH`. An existing
+  test had such a document as valid; it now declares the prefix.
+- Any `xsi:type` on an element with an inline type is rejected, not only a built-in one, because nothing derives from an
+  anonymous type. Otherwise `xsi:type="xs:string"` would switch off the checks of the inline type. The new field
+  `hasAnonymousType` marks these elements.
+- A member type of a union is accepted, as XSD 1.0 says, but not when the union has facets. The W3C test `stZ073b.i` asks
+  for that, and its status is `disputed-spec`.
+- Identity constraints now also cover the children that an `xsi:type` adds.
+
+Left out, and listed under "Known Limitations" in `docs/type-system.md`: the namespace of a schema type in `xsi:type` is
+ignored, and a member of a union inside a declared union is rejected.
+
+W3C: 10 tests fixed, `fields00203m2/Negative` among them, none added. The maintainability baseline lost one entry.
+
+Release as `fix:`: documents that passed may now fail.

@@ -103,7 +103,10 @@ An empty element with a `default` or `fixed` has that value. A `fixed` value is 
 
 The type that a document names in `xsi:type` must be the declared type or derive from it, in any number of steps;
 every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`. Otherwise the element gets
-`TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when a step is blocked. `derivation` on a named type holds its base.
+`TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when a step is blocked. A member type of a union without facets derives from
+the union; nothing derives from a type that an element declares in place. The prefix is resolved in the document, so
+`xs:int` there needs an `xmlns:xs`. `resolveXsiType` is the only place that reads `xsi:type`: the checks of a node,
+of IDs and of identity constraints all use the declaration it gives. `derivation` on a named type holds its base.
 `declaredType` on an element holds the named simple type, because resolution replaces `type` by its built-in base.
 The declaration keeps deciding `default`, `fixed` and `nillable`; the named type decides the rest.
 
@@ -201,8 +204,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
 - **Identity constraints reject some correct documents.** An absent attribute with a `default` counts as missing, so an `xs:key` on it is an error.
 - **Identity constraints compare some values as text.** `2026-01-01T00:00:00Z` and `2026-01-01T01:00:00+01:00` count as different, as do two spellings of any other date, time or duration, of a list, or of an `xs:QName`. A list, a union, and a value whose type is not known, such as one that a wildcard accepts, count as an `xs:string`: they never equal a value of another type.
-- **Identity constraints follow declared children only.** Those on or below a substitution group member, an element matched by `xs:any`, or a child that `xsi:type` adds are not checked, and an `xs:keyref` higher up does not find their keys.
-- **An `xs:field` does not know the `xsi:type` of the element it selects.** When the declared type is not a simple type, the text is compared whatever `xsi:type` says, and an empty element has no value. Without an `xsi:type` such an element is an error. Tracked as CK-030.
+- **Identity constraints follow declared children only.** Those on or below a substitution group member or an element matched by `xs:any` are not checked, and an `xs:keyref` higher up does not find their keys.
 - **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
 - **The `namespace` and `processContents` of an `xs:any` are ignored.** Every element is accepted there. Tracked as CK-040.
 - **An element of type `xs:anyType`, stated or not, cannot have text next to elements.** Tracked as CK-036.
@@ -216,7 +218,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An optional reference to an `xs:all` group accepts an incomplete group.** Each of its elements becomes optional. An optional `xs:all` in a type is always required (CK-037).
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
-- **`xsi:type` is not checked in full.** A built-in type there is ignored (CK-030). A member type is rejected for a declared union. For an element with an inline type, a type that derives from the built-in base of the inline type is accepted, and any type when there is no such base. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
+- **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **List items and union members of an attribute are not checked**, named or inline. The facets on the list or union do apply. Tracked as CK-017.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

@@ -166,15 +166,14 @@ describe("xsi:type — derivation blocked by block attribute", () => {
   });
 });
 
-// ─── 5. Built-in xs: type on an anyType element ─────────────────────────────
+// ─── 5. The declared built-in type itself ───────────────────────────────────
 
 describe("xsi:type — xs: built-in types are accepted", () => {
   it("accepts xsi:type='xs:string' without error for a simple string element", () => {
     const xsd = makeSchema(`
       <xs:element name="value" type="xs:string"/>
     `);
-    const xml = `<value xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="xs:string">hello</value>`;
-    // Built-in types are accepted as-is; normal validation continues unchanged.
+    const xml = `<value xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" xsi:type="xs:string">hello</value>`;
     const result = checkr.validate(xml, xsd);
     expect(result.valid).toBe(true);
   });

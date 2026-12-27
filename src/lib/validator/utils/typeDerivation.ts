@@ -41,7 +41,7 @@ const derivationOf = (name: string, types: Types): XSDDerivation | undefined => 
   return types[name]?.derivation ?? { base: builtinBase, method: "restriction" };
 };
 
-interface TypeStep {
+export interface TypeStep {
   name: string;
   derivation?: XSDDerivation;
 }

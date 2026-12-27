@@ -27,7 +27,6 @@ import { validateIdSemantics } from "@lib/validator/pipeline/steps/idSemantics.j
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { XSDParser } from "@lib/xsd/parser.js";
-import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 /** The members of nested sequences that have their own occurrence. */
@@ -139,20 +138,13 @@ export class ValidatorImpl implements Validator {
   ): ValidationError[] {
     const errors: ValidationError[] = [];
 
-    // Resolve xsi:type substitution if present on this node.
-    // When valid, the declared schema is replaced with the fully-resolved substituted type
-    // for all node-level checks. The global pipeline (occurrence counts) always uses the
-    // declared schema so occurrence counts are unaffected.
-    let effectiveSchema = schemaElement;
-    const xsiResult = resolveXsiType(node, schemaElement, schema);
-    if (xsiResult !== null) {
-      if ("errors" in xsiResult) {
-        return xsiResult.errors;
-      }
-      // Fully resolve the substituted type (walk extension/restriction chains).
-      const resolver = new ModularTypeReferenceResolver(schema);
-      effectiveSchema = resolver.execute(xsiResult.resolved);
-    }
+    // Occurrence counts (the global pipeline) always use the declared schema, whatever xsi:type says.
+    const { declaration: effectiveSchema, errors: xsiTypeErrors } = resolveXsiType(
+      node,
+      schemaElement,
+      schema,
+    );
+    if (xsiTypeErrors.length > 0) return xsiTypeErrors;
 
     // Node-level validation pipeline
     errors.push(...this.nodePipeline.execute(node, effectiveSchema));

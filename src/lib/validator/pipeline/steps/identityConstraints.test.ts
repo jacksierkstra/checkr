@@ -332,7 +332,7 @@ describe("validateIdentityConstraints", () => {
       expect(validate("unique", k, twice(name))).toEqual(["TYPE_MISMATCH", "TYPE_MISMATCH"]);
     });
 
-    it("leaves an element with an xsi:type to its text", () => {
+    it("is not what an element with a simple xsi:type is", () => {
       const k = (text: string) =>
         `<i><k xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" xsi:type="xs:string">${text}</k></i>`;
       expect(validate("key", '<xs:element name="k"/>', k("1") + k("2"))).toEqual([]);

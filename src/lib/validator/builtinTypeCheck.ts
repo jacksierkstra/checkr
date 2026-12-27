@@ -131,6 +131,11 @@ export function isValidBuiltinType(value: string, type: string): boolean {
   return BUILTIN_TYPES.get(type)?.(value) ?? true;
 }
 
+/** Whether XSD defines a built-in type with this name, which starts with `xs:`. */
+export function isBuiltinType(name: string): boolean {
+  return BUILTIN_TYPES.has(name) || name in WHITE_SPACE;
+}
+
 type WhiteSpace = NonNullable<XSDFacets["whiteSpace"]>;
 
 /** The built-in types that do not collapse whitespace. */

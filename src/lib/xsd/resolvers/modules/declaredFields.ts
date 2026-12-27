@@ -11,6 +11,7 @@ const DECLARATION_FIELDS = [
   "fixed",
   "inAll",
   "hasInlineSimpleType",
+  "hasAnonymousType",
   "identityConstraints",
 ] as const satisfies readonly (keyof XSDElement)[];
 

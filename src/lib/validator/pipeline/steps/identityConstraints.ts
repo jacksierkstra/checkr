@@ -3,7 +3,7 @@ import { XSDAttribute, XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib
 import { XMLDocument } from "@lib/types/xml.js";
 import { selectNodes } from "@lib/validator/utils/identityPath.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
-import { getXsiTypeValue } from "@lib/validator/pipeline/steps/xsiType.js";
+import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import {
   directChildElements,
   matchesSchemaAttribute,
@@ -23,31 +23,20 @@ const childSchemas = (schema: XSDElement): XSDElement[] => [
 interface Scope {
   node: Element;
   schema: XSDElement;
-  types: XSDSchema["types"];
+  xsd: XSDSchema;
+  /** The declaration of every node that has one, with the type in its xsi:type */
+  declarations: Map<Node, XSDElement>;
 }
 
 const childDeclaration = (child: Element, parent: XSDElement): XSDElement | undefined =>
   childSchemas(parent).find((schema) => matchesSchemaElement(child, schema));
 
-/** The declaration of `node`, followed down from the scope. */
-function findDeclaration(node: Node, scope: Scope): XSDElement | undefined {
-  if (node === scope.node) return scope.schema;
-  const parent = node.parentNode && findDeclaration(node.parentNode, scope);
-  return parent ? childDeclaration(node as Element, parent) : undefined;
-}
-
 const findAttribute = (attr: Attr, scope: Scope): XSDAttribute | undefined =>
   attr.ownerElement
-    ? findDeclaration(attr.ownerElement, scope)?.attributes?.find((declared) =>
-        matchesSchemaAttribute(attr, declared),
-      )
+    ? scope.declarations
+        .get(attr.ownerElement)
+        ?.attributes?.find((declared) => matchesSchemaAttribute(attr, declared))
     : undefined;
-
-/** An empty value is a value, but not on an element without a simple type; only one with an xsi:type gets here. */
-const hasValue = (node: Node, scope: Scope): boolean =>
-  node.nodeType === 2 ||
-  (node.textContent ?? "").trim() !== "" ||
-  !findDeclaration(node, scope)?.complexContent;
 
 /** The value of a field: as the document has it, for messages, and the key to compare it by. */
 interface FieldValue {
@@ -60,17 +49,14 @@ function fieldValue(node: Element | Attr, scope: Scope): FieldValue {
   const isAttribute = node.nodeType === 2;
   const declaration = isAttribute
     ? findAttribute(node as Attr, scope)
-    : findDeclaration(node, scope);
+    : scope.declarations.get(node);
   const raw = isAttribute
     ? (node.nodeValue ?? "")
     : elementValue(node as Element, declaration as XSDElement | undefined);
-  return { text: raw.trim(), key: valueKey(raw, declaration, scope.types) };
+  return { text: raw.trim(), key: valueKey(raw, declaration, scope.xsd.types) };
 }
 
-/**
- * The error when a field selects an element without a simple type (XSD 1.0 Structures, 3.11.4).
- * An xsi:type can give it one, and is not looked up here (CK-030).
- */
+/** The error when a field selects an element without a simple type (XSD 1.0 Structures, 3.11.4). */
 function fieldTypeErrors(
   context: Node,
   constraint: XSDIdentityConstraint,
@@ -79,12 +65,7 @@ function fieldTypeErrors(
   if (context.nodeType !== 1) return [];
   const isInvalid = constraint.fields
     .flatMap((field) => selectNodes(context as Element, field, constraint.namespaces))
-    .some(
-      (node) =>
-        node.nodeType === 1 &&
-        findDeclaration(node, scope)?.complexContent &&
-        !getXsiTypeValue(node as Element),
-    );
+    .some((node) => scope.declarations.get(node)?.complexContent);
   if (!isInvalid) return [];
   return [
     {
@@ -104,9 +85,7 @@ function evaluateFieldValues(
   // A selector that ends in an attribute is a schema error; an attribute has no fields.
   if (context.nodeType !== 1) return undefined;
   const nodesByField = constraint.fields.map((field) =>
-    selectNodes(context as Element, field, constraint.namespaces).filter((node) =>
-      hasValue(node, scope),
-    ),
+    selectNodes(context as Element, field, constraint.namespaces),
   );
   if (nodesByField.some((nodes) => nodes.length === 0)) return undefined;
   return nodesByField.flat().map((node) => fieldValue(node, scope));
@@ -208,15 +187,23 @@ function passedUp(children: KeyValues[]): KeyValues {
 }
 
 /** Checks an element after its descendants, whose keys its own keyrefs can see. */
-function checkElement(scope: Scope, errors: ValidationError[]): KeyValues {
+function checkElement(
+  node: Element,
+  declared: XSDElement,
+  document: Pick<Scope, "xsd" | "declarations">,
+  errors: ValidationError[],
+): KeyValues {
+  const schema = resolveXsiType(node, declared, document.xsd).declaration;
+  const scope = { ...document, node, schema };
+  scope.declarations.set(node, schema);
   const keys = passedUp(
-    directChildElements(scope.node).flatMap((node) => {
-      const schema = childDeclaration(node, scope.schema);
-      return schema ? [checkElement({ ...scope, node, schema }, errors)] : [];
+    directChildElements(node).flatMap((child) => {
+      const childDeclared = childDeclaration(child, schema);
+      return childDeclared ? [checkElement(child, childDeclared, document, errors)] : [];
     }),
   );
 
-  const constraints = scope.schema.identityConstraints ?? [];
+  const constraints = schema.identityConstraints ?? [];
   for (const constraint of constraints.filter(({ kind }) => kind !== "keyref")) {
     // The element's own values win over ambiguous ones from below
     const own = checkKey(constraint, scope, errors);
@@ -240,7 +227,7 @@ export const validateIdentityConstraints = (
         child.nodeType === 1 && matchesSchemaElement(child as Element, rootSchema),
     );
     rootNodes.forEach((node) =>
-      checkElement({ node, schema: rootSchema, types: schema.types }, errors),
+      checkElement(node, rootSchema, { xsd: schema, declarations: new Map() }, errors),
     );
   }
 

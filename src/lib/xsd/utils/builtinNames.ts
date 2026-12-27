@@ -1,6 +1,6 @@
 import { XMLDocument } from "@lib/types/xml.js";
 
-const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+export const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
 /** The attributes of a schema that name a type. */
 const TYPE_ATTRIBUTES = ["type", "base", "itemType", "memberTypes"];

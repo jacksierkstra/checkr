@@ -3,11 +3,17 @@ import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
 import { isValidBuiltinType, normalizeValue } from "@lib/validator/builtinTypeCheck.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
+import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 type RefValue = {
   value: string;
 };
+
+interface FoundValues {
+  ids: Map<string, number>;
+  refs: RefValue[];
+}
 
 const isIdType = (type?: string): boolean => type === "xs:ID";
 const isIdRefType = (type?: string): boolean => type === "xs:IDREF" || type === "xs:IDREFS";
@@ -53,11 +59,12 @@ function collectSemanticValues(
 
 function walkSchema(
   xmlNode: Element,
-  schema: XSDElement,
-  ids: Map<string, number>,
-  refs: RefValue[],
+  declared: XSDElement,
+  xsdSchema: XSDSchema,
+  found: FoundValues,
 ): void {
-  collectSemanticValues(xmlNode, schema, ids, refs);
+  const schema = resolveXsiType(xmlNode, declared, xsdSchema).declaration;
+  collectSemanticValues(xmlNode, schema, found.ids, found.refs);
 
   const childSchemas = [
     ...(schema.children || []),
@@ -67,7 +74,7 @@ function walkSchema(
   for (const childSchema of childSchemas) {
     directChildElements(xmlNode)
       .filter((child) => matchesSchemaElement(child, childSchema))
-      .forEach((childNode) => walkSchema(childNode, childSchema, ids, refs));
+      .forEach((childNode) => walkSchema(childNode, childSchema, xsdSchema, found));
   }
 }
 
@@ -82,7 +89,7 @@ export const validateIdSemantics = (xmlDoc: XMLDocument, schema: XSDSchema): Val
         (child): child is Element =>
           child.nodeType === 1 && matchesSchemaElement(child as Element, rootSchema),
       )
-      .forEach((node) => walkSchema(node, rootSchema, ids, refs));
+      .forEach((node) => walkSchema(node, rootSchema, schema, { ids, refs }));
   }
 
   for (const [value, count] of ids.entries()) {
