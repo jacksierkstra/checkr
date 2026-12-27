@@ -4,7 +4,7 @@ title: Compare identity constraint values by type
 area: validator
 priority: P2
 status: todo
-depends_on: [CK-022, CK-023]
+depends_on: [CK-022, CK-023, CK-028]
 required_context: [src/lib/validator/pipeline/steps/identityConstraints.ts, src/lib/validator/builtinTypeCheck.ts, src/lib/xsd/utils/numericValue.ts]
 optional_context: [docs/backlog/archive/CK-010-identity-constraints-in-node.md]
 estimate: L
@@ -40,9 +40,11 @@ values. Measured through `Checkr.validate` on 2026-12-27, with an `xs:decimal` f
 
 - Every row above gives the right result, also when the field has a named type derived from `xs:decimal`.
 - An `xs:string` field still treats `1` and `1.0` as different.
+- The W3C test `fields00201m2/Negative`, which CK-020 added to the baseline, passes.
 
 ## Out of Scope
 
+- The type in `xsi:type` (CK-030).
 - `xs:QName` values, which need the prefixes of the document.
 
 ## Risks
@@ -52,7 +54,7 @@ values. Measured through `Checkr.validate` on 2026-12-27, with an `xs:decimal` f
 
 ## Dependencies
 
-CK-022 and CK-023, which change the same code. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
+CK-022 and CK-023, which change the same code, and CK-028, which recognises types written as `xsd:decimal`. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `touches_harness`).
 
 ## Verification
 
