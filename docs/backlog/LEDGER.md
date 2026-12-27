@@ -34,3 +34,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-028 | Recognise built-in types under any prefix | todo | P1 |
 | CK-029 | Treat what is nested in a choice as an alternative of it | todo | P1 |
 | CK-030 | Use xsi:type for values, IDs and identity constraints | todo | P2 |
+| CK-031 | Reject an xs:key field that selects an element of any type | todo | P2 |
