@@ -40,6 +40,8 @@ export interface XSDElement {
   abstract?: boolean;
   mixed?: boolean;
   nillable?: boolean;
+  /** True when the type is an xs:complexType without xs:simpleContent: the element has no simple value */
+  complexContent?: boolean;
   listItemType?: string;
   /** The facets of an inline xs:simpleType inside xs:list; `listItemType` is its base */
   listItemFacets?: XSDFacets;

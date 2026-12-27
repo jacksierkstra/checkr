@@ -121,6 +121,8 @@ export class TypeRestrictor implements ITypeRestrictor {
       minOccurs: element.minOccurs,
       maxOccurs: element.maxOccurs,
       type: resolvedBaseElement.type,
+      // xs:simpleContent may restrict a mixed complex type
+      complexContent: element.complexContent,
       extension: undefined, // Clear processing flags
       restriction: undefined,
       abstract: element.abstract !== undefined ? element.abstract : resolvedBaseElement.abstract,

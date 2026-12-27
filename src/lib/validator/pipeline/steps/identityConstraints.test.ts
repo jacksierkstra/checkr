@@ -88,4 +88,70 @@ describe("validateIdentityConstraints", () => {
       expect(codes('<item id="a"/><order item="x"/>')).toEqual(["REFERENCE_VIOLATION"]);
     });
   });
+
+  describe("field rules", () => {
+    const validate = (constraint: string, content: string) => {
+      const [kind, ...fields] = constraint.split(" ");
+      const attributes = '<xs:attribute name="a"/><xs:attribute name="b"/>';
+      const fieldXml = fields.map((field) => `<xs:field xpath="${field}"/>`).join("");
+      const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:complexType name="Complex">${attributes}</xs:complexType>
+        <xs:complexType name="Mixed" mixed="true">
+          <xs:sequence><xs:element name="x" minOccurs="0"/></xs:sequence>
+        </xs:complexType>
+        <xs:complexType name="Node">
+          <xs:sequence>
+            <xs:element name="text" type="xs:string" minOccurs="0"/>
+            <xs:element name="simple" minOccurs="0"><xs:complexType><xs:simpleContent>
+              <xs:extension base="xs:string">${attributes}</xs:extension>
+            </xs:simpleContent></xs:complexType></xs:element>
+            <xs:element name="restricted" minOccurs="0"><xs:complexType><xs:simpleContent>
+              <xs:restriction base="Mixed">
+                <xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>
+              </xs:restriction>
+            </xs:simpleContent></xs:complexType></xs:element>
+            <xs:element name="inline" minOccurs="0">
+              <xs:complexType>${attributes}</xs:complexType>
+            </xs:element>
+            <xs:element name="named" type="Complex" minOccurs="0"/>
+          </xs:sequence>
+          ${attributes}
+        </xs:complexType>
+        <xs:element name="r">
+          <xs:complexType><xs:sequence>
+            <xs:element name="k" type="Node" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="f" type="Node" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence></xs:complexType>
+          <xs:${kind} name="id"><xs:selector xpath="k"/>${fieldXml}</xs:${kind}>
+          <xs:keyref name="ref" refer="id"><xs:selector xpath="f"/>${fieldXml}</xs:keyref>
+        </xs:element>
+      </xs:schema>`;
+      return new Checkr().validate(`<r>${content}</r>`, xsd).errors.map((e) => e.code);
+    };
+
+    it.each([
+      ["key @a @b", '<k a="1" b="2"/><f a="1" b="2"/>'],
+      ["key @a @b", '<k a="1" b="2"/><f a="1"/>'],
+      ["key @a", ""],
+      ["unique @a @b", '<k a="1"/><k a="1"/>'],
+      ["key @a", '<k a=""/>'],
+      ["key text", "<k><text/></k>"],
+      ["key simple", "<k><simple/></k>"],
+      ["key restricted", "<k><restricted/></k>"],
+    ])("%s accepts %s", (constraint, content) => {
+      expect(validate(constraint, content)).toEqual([]);
+    });
+
+    it.each([
+      ["key @a @b", '<k a="1"/>', "MISSING_REQUIRED_ELEMENT"],
+      ["unique @a", '<k a=""/><k a=""/>', "UNIQUENESS_VIOLATION"],
+      ["unique text", "<k><text/></k><k><text/></k>", "UNIQUENESS_VIOLATION"],
+      ["key @a @b", '<k a="1" b="2"/><f a="2" b="1"/>', "REFERENCE_VIOLATION"],
+      ["key @a", '<f a="1"/>', "REFERENCE_VIOLATION"],
+      ["key inline", '<k><inline a="1"/></k>', "MISSING_REQUIRED_ELEMENT"],
+      ["key named", '<k><named a="1"/></k>', "MISSING_REQUIRED_ELEMENT"],
+    ])("%s rejects %s", (constraint, content, code) => {
+      expect(validate(constraint, content)).toEqual([code]);
+    });
+  });
 });

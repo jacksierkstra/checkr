@@ -28,6 +28,8 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
       result.mixed = true;
     }
 
+    if (!directXsdChildren(complexType, "simpleContent")[0]) result.complexContent = true;
+
     const abstract = el.getAttribute("abstract");
     if (abstract === "true") {
       result.abstract = true;

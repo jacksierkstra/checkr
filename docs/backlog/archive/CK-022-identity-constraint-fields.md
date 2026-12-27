@@ -3,7 +3,7 @@ id: CK-022
 title: Apply the field rules of identity constraints
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/pipeline/steps/identityConstraints.ts, docs/backlog/archive/CK-010-identity-constraints-in-node.md]
 optional_context: [src/lib/validator/utils/identityPath.ts]
@@ -69,3 +69,23 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`evaluateFieldValues` in `steps/identityConstraints.ts` gives the values of all fields of a node, or `undefined` when a
+field has none. Key, unique and keyref all use it. `actual` in the errors now joins several values with `, `.
+
+W3C: 9 tests fixed, none added. The maintainability baseline lost one entry.
+
+**Added beyond the table: `XSDElement.complexContent`.** Once an empty value counts, `idG006` was accepted: its field
+selects an empty element with a complex type, which was rejected only because the text was empty. The schema did not
+keep whether a type has simple content, so `ParseExtensionStep` now records it, and the merger and restrictor keep it.
+An empty element without a simple type has no value. `findDeclaration` finds the declaration; CK-024 can use it.
+
+What would surprise you:
+
+- An element without a simple type that does have text is still compared by that text; XSD calls it an error. Under a
+  keyref or unique, an empty one is skipped (`idH006` stays in the baseline).
+- An absent attribute with a `default` counts as missing. That was already wrong for a key on that attribute alone; now
+  a key on several fields is rejected for it too. No brief yet; it is under "Known Limitations".
+- A field that selects several nodes still adds all their values to the list, as before.
+
+Release as `fix:`, visible in both directions.
