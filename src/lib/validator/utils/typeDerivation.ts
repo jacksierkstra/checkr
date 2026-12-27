@@ -32,7 +32,7 @@ type Types = XSDSchema["types"];
 /** A type of the schema by its local name, any other type as a built-in one under the xs: prefix. */
 const canonicalName = (qname: string, types: Types): string => {
   const localName = qname.replace(/^.*:/, "");
-  return /^xsd?:/.test(qname) || !types[localName] ? `xs:${localName}` : localName;
+  return qname.startsWith("xs:") || !types[localName] ? `xs:${localName}` : localName;
 };
 
 const derivationOf = (name: string, types: Types): XSDDerivation | undefined => {

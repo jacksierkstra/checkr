@@ -444,12 +444,12 @@ describe("XSDParser", () => {
       // should be replaced by those defined in BookForm.
       expect(bookElement!.children).toBeDefined();
       expect(bookElement!.children).toEqual([
-        { name: "author", type: "xsd:string", minOccurs: 1, maxOccurs: 1 },
-        { name: "title", type: "xsd:string", minOccurs: 1, maxOccurs: 1 },
-        { name: "genre", type: "xsd:string", minOccurs: 1, maxOccurs: 1 },
-        { name: "price", type: "xsd:float", minOccurs: 1, maxOccurs: 1 },
-        { name: "pub_date", type: "xsd:date", minOccurs: 1, maxOccurs: 1 },
-        { name: "review", type: "xsd:string", minOccurs: 1, maxOccurs: 1 },
+        { name: "author", type: "xs:string", minOccurs: 1, maxOccurs: 1 },
+        { name: "title", type: "xs:string", minOccurs: 1, maxOccurs: 1 },
+        { name: "genre", type: "xs:string", minOccurs: 1, maxOccurs: 1 },
+        { name: "price", type: "xs:float", minOccurs: 1, maxOccurs: 1 },
+        { name: "pub_date", type: "xs:date", minOccurs: 1, maxOccurs: 1 },
+        { name: "review", type: "xs:string", minOccurs: 1, maxOccurs: 1 },
       ]);
     });
   });

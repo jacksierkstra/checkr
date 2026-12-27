@@ -1,6 +1,5 @@
 import { XSDFacets } from "@lib/types/xsd.js";
 import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
-import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 
 type LexicalCheck = (value: string) => boolean;
 
@@ -152,7 +151,7 @@ interface ValueType extends XSDFacets {
 function whiteSpaceOf(schema: ValueType): WhiteSpace | undefined {
   if (schema.listItemType) return "collapse";
   if (schema.whiteSpace) return schema.whiteSpace;
-  const type = builtinBase(schema.measuredAs ?? schema.type ?? "xs:anyType", {});
+  const type = schema.measuredAs ?? schema.type ?? "xs:anyType";
   return WHITE_SPACE[type] ?? (BUILTIN_TYPES.has(type) ? "collapse" : undefined);
 }
 

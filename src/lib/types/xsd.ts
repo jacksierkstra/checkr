@@ -54,7 +54,7 @@ export interface XSDElement {
   unionMemberTypes?: string[];
   /** Inline xs:simpleType members inside xs:union (anonymous types) */
   unionInlineMembers?: Array<XSDFacets & { type?: string }>;
-  /** The built-in type behind a restriction, under the xs: prefix, when the schema uses another prefix */
+  /** The base of a restriction, when the schema does not define it */
   measuredAs?: string;
   /** When set, this element is a placeholder for a globally declared element with this name */
   ref?: string;
@@ -157,7 +157,7 @@ export interface XSDAttribute {
   ref?: string;
   /** When set, this attribute is a placeholder for a globally declared attributeGroup with this name */
   attributeGroupRef?: string;
-  /** The built-in type behind `type`, under the xs: prefix, when a length facet has to measure a value */
+  /** What `builtinBase` gives for `type`; decides the whitespace rule and what a length facet counts */
   measuredAs?: string;
   enumeration?: string[];
   pattern?: string;

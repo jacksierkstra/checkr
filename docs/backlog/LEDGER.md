@@ -31,7 +31,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-025 | Read the attributes of an xs:complexContent restriction in full | done | P1 |
 | CK-026 | Accept every valid value of a built-in type | done | P1 |
 | CK-027 | Check xsi:type against a declared simple type | done | P1 |
-| CK-028 | Recognise built-in types under any prefix | todo | P1 |
+| CK-028 | Recognise built-in types under any prefix | done | P1 |
 | CK-029 | Treat what is nested in a choice as an alternative of it | done | P1 |
 | CK-030 | Use xsi:type for values, IDs and identity constraints | todo | P2 |
 | CK-031 | Reject an xs:key field that selects an element of any type | todo | P2 |

@@ -3,7 +3,7 @@ id: CK-028
 title: Recognise built-in types under any prefix
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-026, CK-027, CK-032]
 required_context: [src/lib/xsd/pipeline/parser.ts, src/lib/xsd/utils/builtinBase.ts, src/lib/validator/pipeline/steps/idSemantics.ts]
 optional_context: [docs/type-system.md, docs/adr/ADR-007-dual-namespace-lookup.md]
@@ -75,3 +75,23 @@ CK-026, CK-027 and CK-032: without them valid documents are rejected and the con
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+Built: `normalizeBuiltinNames` (`src/lib/xsd/utils/builtinNames.ts`) runs once, right after the schema text is parsed. It
+rewrites `type`, `base`, `itemType` and `memberTypes` to `xs:` when the prefix is bound to the XSD namespace on that node.
+The `xsd:` special cases are gone from `builtinBase.ts`, `typeDerivation.ts`, `TypeResolver` and `TypeRegistry`, and the
+separate prefix lookup from `inlineSimpleType.ts`. Tests: `src/lib/core/builtinTypePrefix.test.ts`.
+
+Good to know:
+
+- Release it as `fix:` and say so clearly: a schema that writes `xsd:`, another prefix or none now gets the checks on
+  values, ranges, IDs and references that `xs:` already had, so documents that passed may fail.
+- When `xs` itself is bound to another namespace, the prefix is dropped, so that the name is not taken for a built-in one.
+- An `xs:` name never finds a type of the schema any more. Before, `xs:string` picked up a schema type called `string`,
+  and `xs:date` a global element called `date`.
+- In an invalid schema that has the XSD namespace as its default and refers to its own type `Foo` without a prefix, the
+  name means `xs:Foo`. It used to find `Foo`; now nothing is checked there, and no error is given (CK-013).
+- 218 W3C tests were fixed and left the baseline. `gMonth002_2061.v` and `gMonth004_2063.v` were added to it by hand, as
+  the owner approved above; no other test broke.
+
+Left out: a prefix in `xsi:type` is still compared with `xs` and `xsd` (CK-030). `TypeRegistry.resolveNamespacePrefix` still
+knows `xsd`; only its own unit test calls it, and it was unused before this change.

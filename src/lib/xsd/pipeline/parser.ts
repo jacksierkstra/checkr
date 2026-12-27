@@ -14,6 +14,7 @@ import { ParseUnionStep } from "@lib/xsd/pipeline/steps/union.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
 import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
+import { normalizeBuiltinNames } from "@lib/xsd/utils/builtinNames.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
 
 export class XSDPipelineParserImpl implements XSDParser {
@@ -42,6 +43,7 @@ export class XSDPipelineParserImpl implements XSDParser {
       throw new Error("Invalid XML: No document element found.");
     }
 
+    normalizeBuiltinNames(doc);
     const schemaNodes = extractor.extractTopLevelSchemaNodes(doc.documentElement);
 
     // Separate global elements and global complexTypes.

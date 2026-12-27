@@ -1,6 +1,5 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
 import { declaredFields, facetFields } from "./declaredFields.js";
-import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import {
   ITypeRestrictor,
   ITypeRegistry,
@@ -75,7 +74,7 @@ export class TypeRestrictor implements ITypeRestrictor {
       // Base type not found, apply restriction facets directly
       const resultOnError = { ...element };
       Object.assign(resultOnError, facetFields(element.restriction));
-      resultOnError.measuredAs = builtinBase(baseTypeName, {});
+      resultOnError.measuredAs = baseTypeName;
       resultOnError.restriction = undefined;
       return resultOnError;
     }

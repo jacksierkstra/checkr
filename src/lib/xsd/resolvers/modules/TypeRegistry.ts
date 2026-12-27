@@ -29,8 +29,8 @@ export class TypeRegistry implements ITypeRegistry {
     // Parse QName to handle prefixed types
     const { prefix, localName } = this.parseQName(typeName);
 
-    // Skip built-in types (like xsd:string, xsd:integer, etc.)
-    if (prefix === "xsd") {
+    // Skip built-in types (like xs:string, xs:integer, etc.)
+    if (prefix === "xs") {
       return undefined;
     }
 
@@ -55,11 +55,11 @@ export class TypeRegistry implements ITypeRegistry {
 
   /**
    * Whether the schema itself declares a type with this name. Unlike getTypeDefinition, it does not
-   * fall back to an element, so an attribute of type xs:date never picks up an element called "date".
+   * fall back to an element, so an attribute never picks up an element with the name of its type.
    */
   hasType(typeName: string): boolean {
     const { prefix, localName } = this.parseQName(typeName);
-    return prefix !== "xs" && prefix !== "xsd" && Boolean(this.schema.types?.[localName]);
+    return prefix !== "xs" && Boolean(this.schema.types?.[localName]);
   }
 
   /**

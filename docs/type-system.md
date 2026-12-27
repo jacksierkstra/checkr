@@ -14,6 +14,9 @@ Type references allow elements to utilize type definitions from elsewhere in the
 - Complex type references (`type="CustomType"`)
 - Namespaced type references (`type="ns1:CustomType"`)
 
+A name is a built-in type when its prefix is bound to the XSD namespace where the name is written, whatever the prefix.
+`normalizeBuiltinNames` rewrites those names to `xs:` right after parsing, so the rest of the code only sees `xs:`.
+
 ### How Type Resolution Works
 
 1. When an element has a `type` attribute, the resolver looks up the referenced type in:
@@ -213,7 +216,6 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group, unless it is nested in such a sequence. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked.
 - **An optional reference to an `xs:all` group accepts an incomplete group.** Each of its elements becomes optional. An optional `xs:all` in a type is always required (CK-037).
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
-- **A type that is not under the `xs:` prefix is checked in part.** Facets of a restriction of `xsd:int` or an unprefixed `int` apply, except the range and digit facets, but the value itself is not checked. Only a nested inline type is checked in full. `xsd:ID` and `xsd:IDREF` are not checked across the document. Tracked as CK-028.
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** A built-in type there is ignored (CK-030). A member type is rejected for a declared union. For an element with an inline type, a type that derives from the built-in base of the inline type is accepted, and any type when there is no such base. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.

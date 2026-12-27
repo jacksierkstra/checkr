@@ -38,8 +38,8 @@ export class TypeResolver implements ITypeResolver {
 
     const typeQName = element.type;
 
-    // Skip resolution for built-in types (like xsd:string)
-    if (this.registry.parseQName(typeQName).prefix === "xsd") {
+    // Skip resolution for built-in types (like xs:string)
+    if (this.registry.parseQName(typeQName).prefix === "xs") {
       return element;
     }
 
