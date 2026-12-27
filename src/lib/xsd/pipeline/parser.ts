@@ -1,4 +1,4 @@
-import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
+import { XSDElement, XSDAttribute, XSDChoice, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { XSDParser } from "@lib/xsd/parser.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
@@ -14,6 +14,15 @@ import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeRefe
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
 import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
+
+/**
+ * The elements of a choice in a group, stored as one flat list. Alternatives parse as optional; without
+ * the choice around them that would let a document omit them all, so each occurs as often as the reference (CK-019).
+ */
+const groupElements = (choice: XSDChoice): XSDElement[] =>
+  choice.isSequence
+    ? choice.elements
+    : choice.elements.map((element) => ({ ...element, minOccurs: 1, maxOccurs: 1 }));
 
 export class XSDPipelineParserImpl implements XSDParser {
   private pipeline: Pipeline<Element, Partial<XSDElement>>;
@@ -84,7 +93,7 @@ export class XSDPipelineParserImpl implements XSDParser {
       .forEach((groupDef) => {
         groupsMap[groupDef.name] = [
           ...(groupDef.children || []),
-          ...(groupDef.choices?.flatMap((choice) => choice.elements) || []),
+          ...(groupDef.choices?.flatMap(groupElements) || []),
         ];
       });
 

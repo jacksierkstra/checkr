@@ -1,6 +1,14 @@
 import { XSDElement, XSDAttribute } from "@lib/types/xsd.js";
 import { IGroupResolver } from "./interfaces.js";
 
+type MaxOccurs = XSDElement["maxOccurs"];
+
+/** Zero wins over unbounded: an element that may not occur cannot be repeated either. */
+const multiplyMax = (a: MaxOccurs = 1, b: MaxOccurs = 1): MaxOccurs => {
+  if (a === 0 || b === 0) return 0;
+  return a === "unbounded" || b === "unbounded" ? "unbounded" : a * b;
+};
+
 /** Expands the group references of one element. ElementResolver visits its descendants. */
 export class GroupResolver implements IGroupResolver {
   /** One expansion per reference, so that ElementResolver recognises a group that contains itself */
@@ -45,8 +53,8 @@ export class GroupResolver implements IGroupResolver {
     this.rejectCircularGroup(child.groupRef!);
     const expanded = group.map((groupChild) => ({
       ...groupChild,
-      minOccurs: child.minOccurs ?? groupChild.minOccurs,
-      maxOccurs: child.maxOccurs ?? groupChild.maxOccurs,
+      minOccurs: (child.minOccurs ?? 1) * (groupChild.minOccurs ?? 1),
+      maxOccurs: multiplyMax(child.maxOccurs, groupChild.maxOccurs),
       inAll: child.inAll || groupChild.inAll,
     }));
     this.expansions.set(child, expanded);

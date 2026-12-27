@@ -3,7 +3,7 @@ id: CK-018
 title: Keep the occurrence of elements inside a group
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/resolvers/modules/GroupResolver.ts, src/lib/xsd/pipeline/steps/nestedElement.ts, src/AGENTS.md]
 optional_context: [docs/adr/ADR-026-xs-group-attribute-group.md]
@@ -66,3 +66,25 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`GroupResolver.expandGroup` now multiplies the occurrence of the reference with that of the element. `unbounded` times
+anything is `unbounded`, except that zero stays zero. The elements in `schema.groups` are still copied, never changed.
+Tests: `src/lib/core/groupOccurrence.test.ts`. W3C: 7 tests fixed, none newly failing; the baseline is shrunk.
+
+What would surprise you:
+
+- The alternatives of an `xs:choice` parse with `minOccurs` 0. A group is stored as a flat list without the choice, so
+  multiplying alone made every alternative optional: `<r/>` passed, and 14 invalid W3C documents with it. `groupElements`
+  in `parser.ts` therefore stores alternatives with an occurrence of 1, which keeps their old results. CK-019 must
+  remove it when it stores the choice itself.
+- An `xs:sequence` in a group with an occurrence of its own is still flattened: its elements keep their own occurrence,
+  but that of the sequence is lost, as before.
+
+Release as `fix:`; documents that were rejected may now pass. Documents with too few or too many of an element whose own
+occurrence is higher than 1 may now fail.
+
+Left out:
+
+- A group reference directly inside another group is not expanded: valid documents get `MISSING_REQUIRED_ELEMENT` with
+  the name of the inner group. That predates this brief; CK-019 delivers it.
+- Choice groups (CK-019), and repeated or optional references as a unit (CK-021).
