@@ -1,14 +1,15 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
 import { selectNodes } from "@lib/validator/utils/identityPath.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { getXsiTypeValue } from "@lib/validator/pipeline/steps/xsiType.js";
-import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
-
-function nodeValue(node: Node): string {
-  return (node.nodeType === 2 ? (node.nodeValue ?? "") : (node.textContent ?? "")).trim();
-}
+import {
+  directChildElements,
+  matchesSchemaAttribute,
+  matchesSchemaElement,
+} from "@lib/validator/utils/schemaMatch.js";
+import { valueKey } from "@lib/validator/utils/valueKey.js";
 
 // Never part of a value: XML does not allow this character.
 const SEPARATOR = "\u0000";
@@ -22,6 +23,7 @@ const childSchemas = (schema: XSDElement): XSDElement[] => [
 interface Scope {
   node: Element;
   schema: XSDElement;
+  types: XSDSchema["types"];
 }
 
 const childDeclaration = (child: Element, parent: XSDElement): XSDElement | undefined =>
@@ -34,14 +36,36 @@ function findDeclaration(node: Node, scope: Scope): XSDElement | undefined {
   return parent ? childDeclaration(node as Element, parent) : undefined;
 }
 
+const findAttribute = (attr: Attr, scope: Scope): XSDAttribute | undefined =>
+  attr.ownerElement
+    ? findDeclaration(attr.ownerElement, scope)?.attributes?.find((declared) =>
+        matchesSchemaAttribute(attr, declared),
+      )
+    : undefined;
+
 /** An empty value is a value, but not on an element without a simple type; only one with an xsi:type gets here. */
 const hasValue = (node: Node, scope: Scope): boolean =>
-  node.nodeType === 2 || nodeValue(node) !== "" || !findDeclaration(node, scope)?.complexContent;
+  node.nodeType === 2 ||
+  (node.textContent ?? "").trim() !== "" ||
+  !findDeclaration(node, scope)?.complexContent;
 
-/** The value to compare. That of an empty element is its default, which only its declaration knows. */
-const fieldValue = (node: Node, scope: Scope): string =>
-  nodeValue(node) ||
-  (node.nodeType === 1 ? elementValue(node as Element, findDeclaration(node, scope)).trim() : "");
+/** The value of a field: as the document has it, for messages, and the key to compare it by. */
+interface FieldValue {
+  text: string;
+  key: string;
+}
+
+/** The value of an empty element is its default, which only its declaration knows. */
+function fieldValue(node: Element | Attr, scope: Scope): FieldValue {
+  const isAttribute = node.nodeType === 2;
+  const declaration = isAttribute
+    ? findAttribute(node as Attr, scope)
+    : findDeclaration(node, scope);
+  const raw = isAttribute
+    ? (node.nodeValue ?? "")
+    : elementValue(node as Element, declaration as XSDElement | undefined);
+  return { text: raw.trim(), key: valueKey(raw, declaration, scope.types) };
+}
 
 /**
  * The error when a field selects an element without a simple type (XSD 1.0 Structures, 3.11.4).
@@ -76,7 +100,7 @@ function evaluateFieldValues(
   context: Node,
   constraint: XSDIdentityConstraint,
   scope: Scope,
-): string[] | undefined {
+): FieldValue[] | undefined {
   // A selector that ends in an attribute is a schema error; an attribute has no fields.
   if (context.nodeType !== 1) return undefined;
   const nodesByField = constraint.fields.map((field) =>
@@ -87,6 +111,10 @@ function evaluateFieldValues(
   if (nodesByField.some((nodes) => nodes.length === 0)) return undefined;
   return nodesByField.flat().map((node) => fieldValue(node, scope));
 }
+
+const rowKey = (values: FieldValue[]): string => values.map(({ key }) => key).join(SEPARATOR);
+
+const rowText = (values: FieldValue[]): string => values.map(({ text }) => text).join(", ");
 
 /** The values of each xs:key and xs:unique that an element can see, by constraint name. */
 type KeyValues = Map<string, Set<string>>;
@@ -119,14 +147,14 @@ function checkKey(
       continue;
     }
 
-    const value = fieldValues.join(SEPARATOR);
+    const value = rowKey(fieldValues);
     if (values.has(value)) {
       errors.push({
         code: "UNIQUENESS_VIOLATION",
         message: `Identity constraint '${constraint.name}' has duplicate values inside <${element}>.`,
         element,
         expected: "unique field values",
-        actual: fieldValues.join(", "),
+        actual: rowText(fieldValues),
       });
     }
     values.add(value);
@@ -148,8 +176,8 @@ function checkKeyref(
 
     const fieldValues = evaluateFieldValues(node, constraint, scope);
     // An incomplete keyref refers to nothing, so there is nothing to check.
-    if (!fieldValues || keys.get(refer)?.has(fieldValues.join(SEPARATOR))) return [];
-    const actual = fieldValues.join(", ");
+    if (!fieldValues || keys.get(refer)?.has(rowKey(fieldValues))) return [];
+    const actual = rowText(fieldValues);
     return {
       code: "REFERENCE_VIOLATION",
       message: `Identity constraint '${name}' references missing value '${actual}'.`,
@@ -184,7 +212,7 @@ function checkElement(scope: Scope, errors: ValidationError[]): KeyValues {
   const keys = passedUp(
     directChildElements(scope.node).flatMap((node) => {
       const schema = childDeclaration(node, scope.schema);
-      return schema ? [checkElement({ node, schema }, errors)] : [];
+      return schema ? [checkElement({ ...scope, node, schema }, errors)] : [];
     }),
   );
 
@@ -211,7 +239,9 @@ export const validateIdentityConstraints = (
       (child): child is Element =>
         child.nodeType === 1 && matchesSchemaElement(child as Element, rootSchema),
     );
-    rootNodes.forEach((node) => checkElement({ node, schema: rootSchema }, errors));
+    rootNodes.forEach((node) =>
+      checkElement({ node, schema: rootSchema, types: schema.types }, errors),
+    );
   }
 
   return errors;

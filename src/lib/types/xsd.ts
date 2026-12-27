@@ -25,7 +25,10 @@ export interface XSDElement {
   type?: string;
   /** The named type in the declaration, when `type` was replaced by the built-in type behind it */
   declaredType?: string;
-  /** What a named type derives from; only set on the definition of the type */
+  /**
+   * What a named type derives from. An element whose inline type derives from a named one has it too:
+   * its own for an xs:simpleContent extension, otherwise that of the base type.
+   */
   derivation?: XSDDerivation;
   minOccurs?: number;
   maxOccurs?: number | "unbounded";

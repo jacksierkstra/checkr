@@ -3,7 +3,7 @@ id: CK-024
 title: Compare identity constraint values by type
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-022, CK-023, CK-028]
 required_context: [src/lib/validator/pipeline/steps/identityConstraints.ts, src/lib/validator/builtinTypeCheck.ts, src/lib/xsd/utils/numericValue.ts]
 optional_context: [docs/backlog/archive/CK-010-identity-constraints-in-node.md]
@@ -63,3 +63,23 @@ CK-022 and CK-023, which change the same code, and CK-028, which recognises type
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`valueKey` in `src/lib/validator/utils/valueKey.ts` makes one text of the primitive type and the value of a field, and
+key, unique and keyref compare that. `typeAncestry` finds the primitive type, so named types and `xs:simpleContent` work
+too. Decimals and integers are compared as text without extra zeros, never as numbers. Error messages still show the
+value as the document has it.
+
+`TypeExtender` now sets `derivation` on an element with inline `xs:simpleContent` that extends a named type. Without it
+the type of the value was lost.
+
+Left out, and listed under "Known Limitations": dates, times and durations are compared as text. Lists, unions and values
+without a known type count as `xs:string`, so they never equal a value of another type.
+
+Two more things follow from comparing values:
+
+- Whitespace follows the type. `" a"` and `"a"` differ as `xs:string` and are equal as `xs:token`; the text used to be trimmed.
+- `xs:string` and `xs:anyURI`, or `xs:float` and `xs:double`, are different primitive types, so a keyref between them never matches.
+
+W3C: 8 tests fixed, `fields00201m2/Negative` among them, none added.
+
+Release as `fix:`: documents that passed may now fail, and the other way round.

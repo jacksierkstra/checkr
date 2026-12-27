@@ -176,6 +176,128 @@ describe("validateIdentityConstraints", () => {
     });
   });
 
+  describe("values by type", () => {
+    const simple = (name: string, base: string) =>
+      `<xs:simpleType name="${name}"><xs:restriction base="${base}"/></xs:simpleType>`;
+    const content = (kind: string, base: string) =>
+      `<xs:complexType><xs:simpleContent><xs:${kind} base="${base}"/></xs:simpleContent></xs:complexType>`;
+    const typed = (tag: string, name: string, type: string) =>
+      type.startsWith("<")
+        ? `<xs:${tag} name="${name}">${type}</xs:${tag}>`
+        : `<xs:${tag} name="${name}" type="${type}"/>`;
+
+    /** Both constraints on a key `k` and a reference `f`, each with its own type. */
+    const validate = (tag: string, keyType: string, refType: string, xml: string) => {
+      const declare = (name: string, type: string) => {
+        const field = typed(tag, "v", type);
+        const body = tag === "element" ? `<xs:sequence>${field}</xs:sequence>` : field;
+        return `<xs:element name="${name}" minOccurs="0" maxOccurs="unbounded"><xs:complexType>${body}</xs:complexType></xs:element>`;
+      };
+      const field = `<xs:field xpath="${tag === "element" ? "v" : "@v"}"/>`;
+      const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        ${simple("Dec", "xs:decimal")}${simple("Dec2", "Dec")}
+        ${content("extension", "Dec2").replace("<xs:complexType", '$& name="Content"')}
+        <xs:simpleType name="List"><xs:list itemType="xs:decimal"/></xs:simpleType>
+        <xs:element name="r">
+          <xs:complexType><xs:sequence>${declare("k", keyType)}${declare("f", refType)}</xs:sequence></xs:complexType>
+          <xs:key name="id"><xs:selector xpath="k"/>${field}</xs:key>
+          <xs:keyref name="ref" refer="id"><xs:selector xpath="f"/>${field}</xs:keyref>
+        </xs:element>
+      </xs:schema>`;
+      return new Checkr().validate(`<r>${xml}</r>`, xsd).errors.map((e) => e.code);
+    };
+    const row = (tag: string, name: string, value: string) =>
+      tag === "element" ? `<${name}><v>${value}</v></${name}>` : `<${name} v="${value}"/>`;
+
+    const big = "12345678901234567890";
+    const inline = '<xs:simpleType><xs:restriction base="Dec2"/></xs:simpleType>';
+    describe.each(["element", "attribute"])("on an %s", (tag) => {
+      it.each([
+        ["xs:decimal", "1", "1.0"],
+        ["xs:decimal", "-0", "+0.0"],
+        ["xs:decimal", ".50", "00.5"],
+        ["Dec", "1", "1.0"],
+        ["Dec2", "1", "1.0"],
+        [inline, "1", "1.0"],
+        ["xs:integer", big, `+0${big}`],
+        ["xs:double", "100", "1E2"],
+        ["xs:double", "INF", "INF"],
+        ["xs:float", "0.1", "0.10000000001"],
+        ["xs:boolean", "true", "1"],
+        ["xs:hexBinary", "ab", "AB"],
+        ["xs:token", "a  b", " a b "],
+        ["List", "1 2", " 1 2"],
+      ])("%s has %s and %s as one value", (type, a, b) => {
+        expect(validate(tag, type, type, row(tag, "k", a) + row(tag, "k", b))).toEqual([
+          "UNIQUENESS_VIOLATION",
+        ]);
+        expect(validate(tag, type, type, row(tag, "k", a) + row(tag, "f", b))).toEqual([]);
+      });
+
+      it.each([
+        ["xs:string", "1", "1.0"],
+        ["xs:string", "a", " a"],
+        ["xs:decimal", "1", "-1"],
+        ["xs:decimal", "10", "1"],
+        ["xs:decimal", "0.1", "0.10000000000000000001"],
+        ["xs:integer", big, "12345678901234567891"],
+        ["xs:double", "INF", "-INF"],
+        ["xs:boolean", "true", "0"],
+      ])("%s has %s and %s as two values", (type, a, b) => {
+        expect(validate(tag, type, type, row(tag, "k", a) + row(tag, "k", b))).toEqual([]);
+        expect(validate(tag, type, type, row(tag, "k", a) + row(tag, "f", b))).toEqual([
+          "REFERENCE_VIOLATION",
+        ]);
+      });
+
+      it("compares types with one primitive type by value, others never", () => {
+        const refer = (keyType: string, refType: string) =>
+          validate(tag, keyType, refType, row(tag, "k", "1") + row(tag, "f", "1"));
+        expect(refer("xs:int", "Dec2")).toEqual([]);
+        expect(refer("xs:token", "xs:string")).toEqual([]);
+        expect(refer("xs:decimal", "xs:string")).toEqual(["REFERENCE_VIOLATION"]);
+        expect(refer("xs:float", "xs:double")).toEqual(["REFERENCE_VIOLATION"]);
+      });
+    });
+
+    it.each([
+      ["a named type", "Content"],
+      ["an extension of xs:decimal", content("extension", "xs:decimal")],
+      ["an extension of a simple type", content("extension", "Dec2")],
+      ["an extension of a complex type", content("extension", "Content")],
+      ["a restriction of a complex type", content("restriction", "Content")],
+    ])("finds the type of xs:simpleContent in %s", (_, type) => {
+      const xml = row("element", "k", "1") + row("element", "f", "1.0");
+      expect(validate("element", "xs:decimal", type, xml)).toEqual([]);
+      expect(validate("element", type, "xs:decimal", xml)).toEqual([]);
+    });
+
+    it("compares the default of an empty element by value", () => {
+      const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r">
+        <xs:complexType><xs:sequence>
+          <xs:element name="k" type="xs:decimal" default="1.0" maxOccurs="unbounded"/>
+        </xs:sequence></xs:complexType>
+        <xs:unique name="id"><xs:selector xpath="k"/><xs:field xpath="."/></xs:unique>
+      </xs:element></xs:schema>`;
+      const { errors } = new Checkr().validate("<r><k/><k>1</k></r>", xsd);
+      expect(errors.map((e) => e.code)).toEqual(["UNIQUENESS_VIOLATION"]);
+    });
+
+    it("compares the text of a value that only a wildcard accepts", () => {
+      const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r">
+        <xs:complexType><xs:sequence>
+          <xs:element name="k" maxOccurs="unbounded"><xs:complexType>
+            <xs:anyAttribute processContents="skip"/>
+          </xs:complexType></xs:element>
+        </xs:sequence></xs:complexType>
+        <xs:unique name="id"><xs:selector xpath="k"/><xs:field xpath="@v"/></xs:unique>
+      </xs:element></xs:schema>`;
+      const codes = (xml: string) => new Checkr().validate(xml, xsd).errors.map((e) => e.code);
+      expect(codes('<r><k v="1"/><k v="1.0"/></r>')).toEqual([]);
+      expect(codes('<r><k v="1"/><k v="1"/></r>')).toEqual(["UNIQUENESS_VIOLATION"]);
+    });
+  });
+
   describe("a field without a simple type", () => {
     const validate = (kind: string, k: string, content: string) => {
       const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">

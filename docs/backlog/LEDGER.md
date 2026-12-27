@@ -27,7 +27,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-021 | Validate a repeated or optional group reference as a unit | done | P1 |
 | CK-022 | Apply the field rules of identity constraints | done | P1 |
 | CK-023 | Apply identity constraints on local elements and from descendants | done | P1 |
-| CK-024 | Compare identity constraint values by type | todo | P2 |
+| CK-024 | Compare identity constraint values by type | done | P2 |
 | CK-025 | Read the attributes of an xs:complexContent restriction in full | done | P1 |
 | CK-026 | Accept every valid value of a built-in type | done | P1 |
 | CK-027 | Check xsi:type against a declared simple type | done | P1 |

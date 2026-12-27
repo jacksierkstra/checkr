@@ -81,7 +81,9 @@ export class TypeExtender implements ITypeExtender {
     const wildcard = extendWildcard(element, resolvedBaseElement);
 
     if (element.extension.simpleContent) {
-      return { ...element, ...wildcard, attributes, extension: undefined };
+      // An inline type has no definition to look up what its value derives from
+      const derivation = { base: baseTypeName, method: "extension", simpleContent: true } as const;
+      return { ...element, ...wildcard, attributes, derivation, extension: undefined };
     }
 
     // Merge: Start with base properties, add extension properties
