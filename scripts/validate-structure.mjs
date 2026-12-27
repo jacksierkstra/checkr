@@ -28,7 +28,7 @@ const AGENT_DOC_ROOTS = ["src"];
 const SKIP = [
   /^docs\/backlog\/archive\//,
   /^docs\/backlog\/legacy\//,
-  // ADRs are immutable, and proposed ones name files that do not exist yet.
+  // Accepted ADRs record a past decision, and proposed ones name files that do not exist yet.
   /^docs\/adr\/ADR-\d+/,
   /^docs\/backlog\/(active\/)?[A-Z]+-\d+/,
   /^docs\/backlog\/TEMPLATE\.md$/,

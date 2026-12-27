@@ -2,7 +2,7 @@
 
 This directory contains the Architecture Decision Records (ADRs) for **Checkr** — a TypeScript library that validates XML documents against XSD schemas.
 
-Each ADR documents a significant architectural or design decision: the context that drove it, the decision itself, and its consequences. ADRs are immutable once accepted; superseded decisions get a new ADR rather than an edit.
+Each ADR documents a significant architectural or design decision: the context that drove it, the decision itself, and its consequences. The decision in an accepted ADR never changes: a different decision gets a new ADR that supersedes it. Facts may be corrected in place when the code has moved on, such as a file, type or module name.
 
 ## Format
 
