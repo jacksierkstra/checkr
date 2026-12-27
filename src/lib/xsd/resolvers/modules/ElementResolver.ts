@@ -90,16 +90,13 @@ export class ElementResolver implements IElementResolver {
       resolvedElement = this.groupResolver.resolveGroups(resolvedElement);
     }
 
-    // Resolve xs:attribute ref= placeholders on this element's attributes
-    if (resolvedElement.attributes && this.refResolver) {
+    // Resolve xs:attribute ref= placeholders and the named types of this element's attributes
+    if (resolvedElement.attributes) {
       resolvedElement = {
         ...resolvedElement,
         attributes: resolvedElement.attributes.map((attr) => {
-          if (attr.ref && this.refResolver) {
-            const resolved = this.refResolver.resolveAttributeRef(attr.ref, attr.use);
-            if (resolved) return resolved;
-          }
-          return attr;
+          const declared = attr.ref && this.refResolver?.resolveAttributeRef(attr.ref, attr.use);
+          return this.typeResolver.resolveAttributeType(declared || attr);
         }),
       };
     }

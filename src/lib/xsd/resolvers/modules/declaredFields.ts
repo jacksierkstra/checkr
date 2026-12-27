@@ -1,4 +1,4 @@
-import { XSDElement, XSDRestriction } from "@lib/types/xsd.js";
+import { XSDElement, XSDFacets } from "@lib/types/xsd.js";
 import { FACET_FIELDS } from "@lib/xsd/pipeline/steps/facetParser.js";
 
 /** What an element declares next to its type. The base type must not replace it. */
@@ -37,5 +37,4 @@ export const declaredFields = (element: XSDElement): Partial<XSDElement> =>
 export const simpleTypeFields = (type: XSDElement): Partial<XSDElement> =>
   definedFields(type, SIMPLE_TYPE_FIELDS);
 
-export const facetFields = (restriction: XSDRestriction): Partial<XSDElement> =>
-  definedFields(restriction, FACET_FIELDS);
+export const facetFields = (source: XSDFacets): XSDFacets => definedFields(source, FACET_FIELDS);

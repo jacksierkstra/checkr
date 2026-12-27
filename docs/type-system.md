@@ -186,5 +186,6 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A type that is not under the `xs:` prefix is checked in part.** Facets of a restriction of `xsd:int` or an unprefixed `int` apply, except the range and digit facets, but the value itself is not checked. Only a nested inline type is checked in full.
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
-- **A named simple type on an attribute is not checked.** Any value is accepted; an inline type is checked. Tracked as CK-014.
+- **List items and union members of an attribute are not checked**, named or inline. The facets on the list or union do apply. Tracked as CK-017.
+- **An attribute in an `xs:complexContent` restriction is only checked when it has a `type`.** With `ref` or an inline `xs:simpleType`, any value is accepted.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

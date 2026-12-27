@@ -308,7 +308,7 @@ export class XSDPipelineParserImpl implements XSDParser {
     isTopLevel: boolean,
   ): XSDAttribute {
     const resolved = { ...attr };
-    if (attr.type && (attr.length ?? attr.minLength ?? attr.maxLength) !== undefined) {
+    if (attr.type) {
       resolved.measuredAs = builtinBase(attr.type, schema.types);
     }
     const effectiveForm =

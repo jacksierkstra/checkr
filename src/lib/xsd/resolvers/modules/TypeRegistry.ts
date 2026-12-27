@@ -54,6 +54,15 @@ export class TypeRegistry implements ITypeRegistry {
   }
 
   /**
+   * Whether the schema itself declares a type with this name. Unlike getTypeDefinition, it does not
+   * fall back to an element, so an attribute of type xs:date never picks up an element called "date".
+   */
+  hasType(typeName: string): boolean {
+    const { prefix, localName } = this.parseQName(typeName);
+    return prefix !== "xs" && prefix !== "xsd" && Boolean(this.schema.types?.[localName]);
+  }
+
+  /**
    * Parses a qualified name into its prefix and local parts
    * @param qname The qualified name to parse
    * @returns Object containing the prefix (if any) and local name

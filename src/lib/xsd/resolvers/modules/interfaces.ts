@@ -13,6 +13,12 @@ export interface ITypeRegistry {
   getTypeDefinition(typeName: string, contextNamespace?: string): XSDElement | undefined;
 
   /**
+   * Whether the schema itself declares a type with this name; elements and built-in types do not count
+   * @param typeName The qualified name of the type (may include prefix)
+   */
+  hasType(typeName: string): boolean;
+
+  /**
    * Parses a qualified name into its prefix and local parts
    * @param qname The qualified name to parse
    * @returns Object containing the prefix (if any) and local name
@@ -68,6 +74,13 @@ export interface ITypeResolver {
    * @returns The element with resolved type information
    */
   resolveTypeReference(element: XSDElement): XSDElement;
+
+  /**
+   * Resolves an attribute's named simple type
+   * @param attribute The attribute to resolve
+   * @returns The attribute with the facets and the built-in base of its type
+   */
+  resolveAttributeType(attribute: XSDAttribute): XSDAttribute;
 }
 
 /**

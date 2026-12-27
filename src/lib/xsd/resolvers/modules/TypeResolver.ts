@@ -1,4 +1,5 @@
-import { XSDElement } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
+import { facetFields } from "./declaredFields.js";
 import {
   ITypeResolver,
   ITypeRegistry,
@@ -68,5 +69,21 @@ export class TypeResolver implements ITypeResolver {
 
     // Merge the type definition properties into the element
     return this.merger.mergeTypeDefinition(element, resolvedTypeDef);
+  }
+
+  /**
+   * Resolves an attribute's named simple type the way an element's is resolved
+   * @param attribute The attribute to resolve; facets of its own win over those of the named type
+   * @returns The attribute with the facets and the built-in base of its type
+   */
+  resolveAttributeType(attribute: XSDAttribute): XSDAttribute {
+    if (!attribute.type || !this.registry.hasType(attribute.type)) return attribute;
+    const resolved = this.resolveTypeReference({ name: attribute.name, type: attribute.type });
+    return {
+      ...attribute,
+      type: resolved.type,
+      ...facetFields(resolved),
+      ...facetFields(attribute),
+    };
   }
 }
