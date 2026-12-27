@@ -1,14 +1,13 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
-import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
+import { isValidBuiltinType, normalizeValue } from "@lib/validator/builtinTypeCheck.js";
+import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 type RefValue = {
   value: string;
 };
-
-const normalizeValue = (value: string | null | undefined): string => (value ?? "").trim();
 
 const isIdType = (type?: string): boolean => type === "xs:ID";
 const isIdRefType = (type?: string): boolean => type === "xs:IDREF" || type === "xs:IDREFS";
@@ -20,36 +19,33 @@ function collectSemanticValues(
   refs: RefValue[],
 ): void {
   if (isIdType(schema.type)) {
-    const value = normalizeValue(xmlNode.textContent);
+    const value = normalizeValue(elementValue(xmlNode, schema), schema);
     if (value) {
       ids.set(value, (ids.get(value) ?? 0) + 1);
     }
   }
 
   if (isIdRefType(schema.type)) {
-    const value = normalizeValue(xmlNode.textContent);
+    const value = normalizeValue(elementValue(xmlNode, schema), schema);
     if (value && isValidBuiltinType(value, schema.type!)) {
-      const tokens = schema.type === "xs:IDREFS" ? value.split(/\s+/).filter(Boolean) : [value];
+      const tokens = schema.type === "xs:IDREFS" ? value.split(" ") : [value];
       tokens.forEach((token) => refs.push({ value: token }));
     }
   }
 
   for (const attr of schema.attributes ?? []) {
-    const value = attr.namespace
+    const raw = attr.namespace
       ? xmlNode.getAttributeNS(attr.namespace, attr.name)
       : xmlNode.getAttribute(attr.name);
+    const value = normalizeValue(raw ?? "", attr);
     if (!value) continue;
 
     if (isIdType(attr.type)) {
-      const normalized = normalizeValue(value);
-      if (normalized) {
-        ids.set(normalized, (ids.get(normalized) ?? 0) + 1);
-      }
+      ids.set(value, (ids.get(value) ?? 0) + 1);
     }
 
     if (isIdRefType(attr.type) && isValidBuiltinType(value, attr.type!)) {
-      const tokens =
-        attr.type === "xs:IDREFS" ? value.trim().split(/\s+/).filter(Boolean) : [value.trim()];
+      const tokens = attr.type === "xs:IDREFS" ? value.split(" ") : [value];
       tokens.forEach((token) => refs.push({ value: token }));
     }
   }

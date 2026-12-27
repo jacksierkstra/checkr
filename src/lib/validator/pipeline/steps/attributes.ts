@@ -1,6 +1,10 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDAttribute } from "@lib/types/xsd.js";
-import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
+import {
+  isEnumerated,
+  isValidBuiltinType,
+  normalizeValue,
+} from "@lib/validator/builtinTypeCheck.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
@@ -59,7 +63,7 @@ function validateAttrFacets(
   attr: XSDAttribute,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
-  if (attr.enumeration && !attr.enumeration.includes(value)) {
+  if (attr.enumeration && !isEnumerated(value, attr)) {
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Attribute '${attrName}' in element <${elementName}> must be one of [${attr.enumeration.join(", ")}], but found "${value}".`,
@@ -176,10 +180,11 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
     }
 
     // Apply default value for absent optional attributes
-    const effectiveValue =
+    const rawValue =
       value === null && attr.use !== "required" && attr.default !== undefined
         ? attr.default
         : value;
+    const effectiveValue = rawValue === null ? null : normalizeValue(rawValue, attr);
 
     // Required attribute check (treat empty string as missing)
     if (attr.use === "required" && (!value || value.trim() === "")) {
@@ -191,7 +196,11 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
     }
 
     // Fixed value enforcement
-    if (attr.fixed !== undefined && effectiveValue !== null && effectiveValue !== attr.fixed) {
+    if (
+      attr.fixed !== undefined &&
+      effectiveValue !== null &&
+      effectiveValue !== normalizeValue(attr.fixed, attr)
+    ) {
       attrErrors.push({
         code: "ATTRIBUTE_INVALID",
         message: `Attribute '${attr.name}' in element <${schema.name}> must be fixed to '${attr.fixed}', but found '${effectiveValue}'.`,

@@ -151,10 +151,77 @@ describe("built-in types through Checkr, on elements and on attributes", () => {
     ["xs:gMonthDay", "--13-45", false],
     ["xs:gMonthDay", "--02-29", true],
     ["xs:gMonthDay", "--02-30", false],
+    // Whitespace is normalised before the check
+    ["xs:token", "a  b", true],
+    ["xs:token", " a ", true],
+    ["xs:int", " 5 ", true],
+    ["xs:int", "5 5", false],
+    ["xs:int", "\u00a05", false], // a no-break space is not whitespace in XML
+    ["xs:normalizedString", "a&#10;b", true],
+    ["xs:anyURI", "", true],
+    // The name characters of XML 1.0
+    ["xs:NCName", "d\u00b7\u00b7d", true],
+    ["xs:NCName", "A\u01bba", true],
+    ["xs:NCName", "\u00b7d", false],
+    ["xs:NCName", "1a", false],
+    ["xs:NCName", "a:b", false],
+    ["xs:ENTITY", "\u00e9t\u00e9", true],
+    ["xs:QName", "\u00e9:\u00e9", true],
+    ["xs:Name", ":\u00e9", true],
+    ["xs:Name", "\u00d7", false],
+    ["xs:NMTOKEN", "\u00b7d", true],
+    ["xs:NMTOKEN", "\u00d7", false],
+    ["xs:gMonth", "--03", true],
+    ["xs:gMonth", "--03--", false],
+    ["xs:gMonth", "--03-", false],
   ])("%s '%s' → valid: %s", (type: string, value: string, valid: boolean) => {
     const codes = (xml: string) =>
       new Checkr().validate(xml, schemaFor(type)).errors.map((e) => e.code);
     expect(codes(`<root><value>${value}</value></root>`)).toEqual(valid ? [] : ["TYPE_MISMATCH"]);
     expect(codes(`<root value="${value}"/>`)).toEqual(valid ? [] : ["ATTRIBUTE_INVALID"]);
+  });
+});
+
+describe("whitespace and facets through Checkr, on elements and on attributes", () => {
+  it.each([
+    ["xs:string", '<xs:enumeration value="a"/>', "a", " a "],
+    ["xs:string", '<xs:pattern value="a  b"/>', "a  b", "a b"],
+    ["xs:normalizedString", '<xs:pattern value="a b "/>', "a&#10;b&#9;", "a b"],
+    ["xs:token", '<xs:enumeration value=" a  b "/>', "a   b", "ab"],
+    ["xs:token", '<xs:length value="3"/>', " a  b ", "a  bc"],
+    ["xs:int", '<xs:pattern value="[0-9]"/>', " 5 ", "55"],
+    ["xs:string", '<xs:whiteSpace value="collapse"/><xs:length value="1"/>', " a ", " ab "],
+  ])("%s with %s accepts '%s' and rejects '%s'", (base, facets, valid, invalid) => {
+    const schema = `
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:simpleType name="T"><xs:restriction base="${base}">${facets}</xs:restriction></xs:simpleType>
+        <xs:element name="root">
+          <xs:complexType>
+            <xs:sequence><xs:element name="value" type="T" minOccurs="0"/></xs:sequence>
+            <xs:attribute name="value" type="T"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:schema>`;
+    const isValid = (xml: string) => new Checkr().validate(xml, schema).valid;
+    expect(isValid(`<root><value>${valid}</value></root>`)).toBe(true);
+    expect(isValid(`<root value="${valid}"/>`)).toBe(true);
+    expect(isValid(`<root><value>${invalid}</value></root>`)).toBe(false);
+    expect(isValid(`<root value="${invalid}"/>`)).toBe(false);
+  });
+
+  it("checks each union member by the whitespace rule of its own type", () => {
+    const schema = `
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:element name="v">
+          <xs:simpleType><xs:union memberTypes="xs:int"><xs:simpleType>
+            <xs:restriction base="xs:token"><xs:enumeration value="a b"/></xs:restriction>
+          </xs:simpleType></xs:union></xs:simpleType>
+        </xs:element>
+      </xs:schema>`;
+    const codes = (value: string) =>
+      new Checkr().validate(`<v>${value}</v>`, schema).errors.map((e) => e.code);
+    expect(codes(" 1 ")).toEqual([]);
+    expect(codes("a  b")).toEqual([]);
+    expect(codes("a c")).toEqual(["TYPE_MISMATCH"]);
   });
 });

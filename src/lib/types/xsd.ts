@@ -157,6 +157,7 @@ export interface XSDAttribute {
   maxExclusive?: NumericValue;
   totalDigits?: number;
   fractionDigits?: number;
+  whiteSpace?: "preserve" | "replace" | "collapse";
 }
 
 export interface XSDIdentityConstraint {

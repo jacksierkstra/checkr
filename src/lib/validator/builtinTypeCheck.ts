@@ -1,3 +1,7 @@
+import { XSDFacets } from "@lib/types/xsd.js";
+import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
+import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
+
 type LexicalCheck = (value: string) => boolean;
 
 const matches =
@@ -43,9 +47,13 @@ const calendarDay = (pattern: string): LexicalCheck => {
   return (value) => isLexical(value) && dayExists(value);
 };
 
-const isNmtoken = matches(/^[\w.:-]+$/);
-const isNcName = matches(/^[a-zA-Z_][\w.-]*$/);
-const isQName = matches(/^([a-zA-Z_][\w.-]*:)?[a-zA-Z_][\w.-]*$/);
+// The patterns of the schema for schemas: \i and \c are the name characters of XML 1.0
+const NCNAME = String.raw`[\i-[:]][\c-[:]]*`;
+const isNmtoken = matches(patternToRegExp(String.raw`\c+`));
+const isNcName = matches(patternToRegExp(NCNAME));
+const isQName = matches(patternToRegExp(`(${NCNAME}:)?${NCNAME}`));
+/** For types that only differ from xs:string in their whitespace. */
+const isAnything: LexicalCheck = () => true;
 // XSD spec §3.2.4–3.2.5: numeric values plus IEEE 754 specials INF, -INF, NaN
 const isFloat = matches(/^(?:-?INF|NaN|[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)$/);
 
@@ -71,8 +79,8 @@ const NUMERIC_TYPES = new Map<string, LexicalCheck>([
 
 const BUILTIN_TYPES = new Map<string, LexicalCheck>([
   ...NUMERIC_TYPES,
-  ["xs:normalizedString", (value) => !/[\r\n\t]/.test(value)],
-  ["xs:token", (value) => !/^\s|\s$|\s{2}|[\r\n\t]/.test(value)],
+  ["xs:normalizedString", isAnything],
+  ["xs:token", isAnything],
   ["xs:NMTOKEN", isNmtoken],
   ["xs:NMTOKENS", listOf(isNmtoken)],
   ["xs:NCName", isNcName],
@@ -83,7 +91,7 @@ const BUILTIN_TYPES = new Map<string, LexicalCheck>([
   ["xs:ENTITIES", listOf(isNcName)],
   ["xs:QName", isQName],
   ["xs:NOTATION", isQName],
-  ["xs:Name", matches(/^[a-zA-Z_:][\w.:-]*$/)],
+  ["xs:Name", matches(patternToRegExp(String.raw`\i\c*`))],
   ["xs:language", matches(/^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$/)],
   ["xs:boolean", matches(/^(?:true|false|1|0)$/)],
   ["xs:date", calendarDay(`${YEAR}-${MONTH}-${DAY}`)],
@@ -107,7 +115,7 @@ const BUILTIN_TYPES = new Map<string, LexicalCheck>([
     "xs:base64Binary",
     (value) => /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0,
   ],
-  ["xs:anyURI", (value) => value.trim().length > 0],
+  ["xs:anyURI", isAnything],
 ]);
 
 /** Whether the range and digit facets apply to the given XSD built-in type. */
@@ -118,7 +126,54 @@ export function isNumericType(type: string): boolean {
 /**
  * Checks whether a string value is valid for the given XSD built-in type. The only lexical rules for
  * built-in types: elements and attributes both use them. Any value fits an unknown type or xs:string.
+ * The value must have gone through `normalizeValue`.
  */
 export function isValidBuiltinType(value: string, type: string): boolean {
   return BUILTIN_TYPES.get(type)?.(value) ?? true;
+}
+
+type WhiteSpace = NonNullable<XSDFacets["whiteSpace"]>;
+
+/** The built-in types that do not collapse whitespace. */
+const WHITE_SPACE: Record<string, WhiteSpace> = {
+  "xs:anyType": "preserve",
+  "xs:anySimpleType": "preserve",
+  "xs:string": "preserve",
+  "xs:normalizedString": "replace",
+};
+
+/** What decides how a value is read; an element and an attribute declaration both have it. */
+interface ValueType extends XSDFacets {
+  type?: string;
+  measuredAs?: string;
+  listItemType?: string;
+}
+
+function whiteSpaceOf(schema: ValueType): WhiteSpace | undefined {
+  if (schema.listItemType) return "collapse";
+  if (schema.whiteSpace) return schema.whiteSpace;
+  const type = builtinBase(schema.measuredAs ?? schema.type ?? "xs:anyType", {});
+  return WHITE_SPACE[type] ?? (BUILTIN_TYPES.has(type) ? "collapse" : undefined);
+}
+
+/** The value with its whitespace normalised by the rule of its type (Datatypes 1.0, 4.3.6). */
+export function normalizeValue(raw: string, schema: ValueType): string {
+  switch (whiteSpaceOf(schema)) {
+    case "preserve":
+      return raw;
+    case "replace":
+      return raw.replace(/[\t\n\r]/g, " ");
+    case "collapse":
+      return raw.replace(/[ \t\n\r]+/g, " ").replace(/^ | $/g, "");
+    default:
+      // A named type that was not resolved: its rule is unknown
+      return raw.trim();
+  }
+}
+
+/** Whether a normalised value is in the enumeration, when there is one. */
+export function isEnumerated(value: string, schema: ValueType): boolean {
+  const { enumeration } = schema;
+  if (!enumeration?.length) return true;
+  return enumeration.some((allowed) => normalizeValue(allowed, schema) === value);
 }

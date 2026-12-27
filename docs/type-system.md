@@ -88,6 +88,14 @@ Restrictions allow for creating new types by adding constraints to a base type. 
   - `xs:totalDigits` - Maximum total significant digits
   - `xs:fractionDigits` - Maximum digits after the decimal point
 
+### Whitespace and empty elements
+
+Whitespace is normalised before the value and its facets are checked, on elements and attributes alike: by the
+`xs:whiteSpace` facet, else by the built-in type. `xs:string` keeps it, `xs:normalizedString` replaces, every other
+type collapses. So `" a "` does not fit an `xs:string` with the enumeration value `a`.
+
+An empty element with a `default` or `fixed` has that value. A `fixed` value is compared after normalising.
+
 ## Performance Optimization
 
 The type reference resolver includes several optimizations:
@@ -184,6 +192,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **Identity constraints follow declared children only.** Those on or below a substitution group member, an element matched by `xs:any`, or a child that `xsi:type` adds are not checked, and an `xs:keyref` higher up does not find their keys.
 - **An `xs:field` that selects an element without a simple type is not always an error.** Under an `xs:key` an empty one with an `xs:complexType` is; an empty one without a type, or with type `xs:anyType`, counts as an empty value (CK-031). Otherwise its text is compared, or the node is skipped.
 - **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
+- **The value of an empty attribute is not checked.** `""` is accepted for an `xs:int`, and a required attribute that is empty counts as missing.
 - **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **An `xs:choice` does not know everything nested in it.** A nested sequence or choice with its own `minOccurs` or `maxOccurs`, or a choice inside a nested sequence, is required next to the other alternatives. So correct documents are rejected, and an alternative together with the nested part is accepted. Through an `xs:group` reference, repeating the nested part is rejected. A plain sequence inside a choice is accepted when some of its elements are missing. Tracked as CK-029.

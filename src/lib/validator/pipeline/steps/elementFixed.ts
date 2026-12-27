@@ -1,16 +1,12 @@
 import { NodeValidationStep } from "@lib/types/validation.js";
-
-const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
+import { normalizeValue } from "@lib/validator/builtinTypeCheck.js";
+import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
 
 export const validateElementFixed: NodeValidationStep = (node, schema) => {
-  if (schema.fixed === undefined) return [];
+  if (schema.fixed === undefined || isNil(node)) return [];
 
-  const isNil =
-    node.getAttributeNS(XSI_NAMESPACE, "nil") === "true" || node.getAttribute("xsi:nil") === "true";
-  if (isNil) return [];
-
-  const text = node.textContent ?? "";
-  if (text !== schema.fixed) {
+  const text = elementValue(node, schema);
+  if (normalizeValue(text, schema) !== normalizeValue(schema.fixed, schema)) {
     return [
       {
         code: "TYPE_MISMATCH",

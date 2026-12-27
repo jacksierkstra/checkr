@@ -2,6 +2,7 @@ import { ValidationError } from "@lib/types/validation.js";
 import { XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
 import { selectNodes } from "@lib/validator/utils/identityPath.js";
+import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 function nodeValue(node: Node): string {
@@ -36,6 +37,11 @@ function findDeclaration(node: Node, scope: Scope): XSDElement | undefined {
 const hasValue = (node: Node, scope: Scope): boolean =>
   node.nodeType === 2 || nodeValue(node) !== "" || !findDeclaration(node, scope)?.complexContent;
 
+/** The value to compare. That of an empty element is its default, which only its declaration knows. */
+const fieldValue = (node: Node, scope: Scope): string =>
+  nodeValue(node) ||
+  (node.nodeType === 1 ? elementValue(node as Element, findDeclaration(node, scope)).trim() : "");
+
 /** The values of all fields of a node, in order, or `undefined` when a field has no value. */
 function evaluateFieldValues(
   context: Node,
@@ -50,7 +56,7 @@ function evaluateFieldValues(
     ),
   );
   if (nodesByField.some((nodes) => nodes.length === 0)) return undefined;
-  return nodesByField.flat().map((node) => nodeValue(node));
+  return nodesByField.flat().map((node) => fieldValue(node, scope));
 }
 
 /** The values of each xs:key and xs:unique that an element can see, by constraint name. */
