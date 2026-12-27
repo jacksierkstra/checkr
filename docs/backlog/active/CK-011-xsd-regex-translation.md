@@ -13,18 +13,20 @@ touches_harness: true
 
 ## Context
 
-Patterns go straight into `new RegExp` in four places. XSD has its own regex language (Datatypes, appendix F), so
-results are wrong. Measured on 2026-12-27:
+XSD has its own regex language (Datatypes, appendix F). Elements with an atomic type use `patternToRegExp` in
+`src/lib/validator/utils/xsdPattern.ts`, which translates `\i`, `\c`, `\w` and `\p{L}`; since CK-004, `type.ts` also
+anchors them. Lists and attributes still pass the pattern straight to `new RegExp`. Measured on 2026-12-27:
 
-| Pattern | Value | Result | Should be |
-| --- | --- | --- | --- |
-| `a` | `xax` | valid | invalid: a pattern matches the whole value |
-| `\i\c*` | `abc` | invalid | valid |
-| `[a-z-[aeiou]]` | `b` | invalid | valid |
-| `\p{L}` | `b` | invalid | valid |
-| `^a` | `^a` | invalid | valid: `^` is a plain character |
+| Pattern | Value | Element | List | Attribute | Should be |
+| --- | --- | --- | --- | --- | --- |
+| `a` | `xax` | invalid | valid | valid | invalid: a pattern matches the whole value |
+| `\i\c*` | `abc` | valid | invalid | invalid | valid |
+| `[a-z-[aeiou]]` | `b` | invalid | not measured | invalid | valid |
+| `\p{L}` | `b` | valid | invalid | invalid | valid |
+| `^a` | `^a` | invalid | not measured | invalid | valid: `^` is a plain character |
 
-Other forms, such as `[\i-[:]]`, make `Checkr.validate` throw (125 W3C tests).
+On attributes, other forms such as `[\i-[:]]` make `Checkr.validate` throw. On elements they reject every value.
+`constraints.ts` checks the pattern of an element a second time, unanchored, so a mismatch can be reported twice.
 
 ## Must Follow
 

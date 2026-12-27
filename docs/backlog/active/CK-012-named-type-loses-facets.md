@@ -14,8 +14,8 @@ touches_harness: true
 ## Context
 
 Invalid documents are accepted. `mergeTypeDefinition` in `PropertyMerger.ts` copies a fixed list of fields from the named
-type to the element, and `length`, `totalDigits`, `fractionDigits`, `whiteSpace`, `listItemType` and the union
-fields are not in it. Measured through `Checkr.validate` on 2026-12-27:
+type to the element, and `length`, `whiteSpace`, `listItemType` and the union fields are not in it. CK-004 added
+`totalDigits` and `fractionDigits`. Measured through `Checkr.validate` on 2026-12-27:
 
 | Named type | Value | Result |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ fields are not in it. Measured through `Checkr.validate` on 2026-12-27:
 | list of `xs:int` | `1 x` | valid |
 | list of `xs:decimal` with `maxLength` 2 | `1.5 2.5` | rejected: 7 characters counted, not 2 items |
 
-The built-in list types have the same counting fault: `xs:NMTOKENS` with `maxLength` 4 rejects `a b c`.
+The built-in list types already count items: `xs:NMTOKENS` with `maxLength` 4 accepts `a b c`. `type.ts` and
+`constraints.ts` both use `valueLength` now, but still check a length facet twice, so the third row gives two errors.
 
 ## Must Follow
 
