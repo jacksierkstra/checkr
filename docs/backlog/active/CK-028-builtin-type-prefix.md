@@ -60,6 +60,9 @@ baseline. It broke 24, all through faults that `xs:` schemas already have: 15 ar
 - Highly visible to users: every schema that writes `xsd:` or no prefix gets value checks it never had. Release as
   `fix:` and say so clearly.
 - Two tests in `src/lib/xsd/parser.test.ts` expect the literal `xsd:string` in the parsed schema and need `xs:string`.
+- `gMonth002_2061.v` and `gMonth004_2063.v` expect `--03--` to be a valid `xs:gMonth`, against the later W3C decision that
+  CK-026 follows. They will fail once the prefix is recognised. Adding them to the W3C baseline needs the owner's approval,
+  which is not given yet.
 
 ## Dependencies
 
