@@ -1,12 +1,44 @@
-import { NodeValidationStep } from "@lib/types/validation.js";
+import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDElement } from "@lib/types/xsd.js";
-import { directChildElements } from "@lib/validator/utils/schemaMatch.js";
+import { canDivide } from "@lib/validator/pipeline/steps/sequenceRepetition.js";
+import { nameKey, repeatedNames } from "@lib/validator/utils/repeatedNames.js";
+import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
+
+/** For a type that repeats a name: only the position of a child tells which declaration it belongs to. */
+const validateRepeatedNames = (node: Element, schema: XSDElement): ValidationError[] => {
+  const elements = (schema.children ?? [])
+    .filter((child) => !child.inAll)
+    // validateRequiredChildren accepts that an element with a default is absent
+    .map((child) => (child.default === undefined ? child : { ...child, minOccurs: 0 }));
+  const children = directChildElements(node).filter((child) =>
+    elements.some((el) => matchesWithSubstitutes(child, el)),
+  );
+  const inChoices = (schema.choices ?? []).flatMap((choice) => choice.elements);
+  const isShared = (child: Element): boolean =>
+    schema.allowAnyChild === true || inChoices.some((el) => matchesWithSubstitutes(child, el));
+
+  // validateRequiredChildren reports an empty element, unless it is nil
+  if (children.length === 0 || canDivide(children, { isSequence: true, elements }, isShared)) {
+    return [];
+  }
+  return [
+    {
+      code: "SEQUENCE_VIOLATION",
+      message: `The children do not fit the sequence [${elements.map((el) => el.name).join(", ")}], or appear out of order`,
+    },
+  ];
+};
 
 export const validateSequenceOrder: NodeValidationStep = (
   node: Element,
   schema: XSDElement,
 ): ReturnType<NodeValidationStep> => {
   if (!schema.children || schema.children.length === 0) return [];
+
+  const repeated = repeatedNames(schema);
+  if (schema.children.some((child) => !child.inAll && repeated.has(nameKey(child)))) {
+    return validateRepeatedNames(node, schema);
+  }
 
   // Build index map only from sequence-ordered children (skip xs:all members)
   const schemaIndexMap = new Map<string, number>();

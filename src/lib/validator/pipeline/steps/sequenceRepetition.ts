@@ -1,18 +1,13 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { XSDChoice, XSDElement, XSDPart } from "@lib/types/xsd.js";
+import { XSDChoice, XSDPart } from "@lib/types/xsd.js";
+import { isDivided, maxOf, minOf, repeatedNames, sum } from "@lib/validator/utils/repeatedNames.js";
 import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
 
-type Occurrence = Pick<XSDElement, "minOccurs" | "maxOccurs">;
 /** Positions between the children: a part that starts at one of these can end at one of those */
 type Positions = Set<number>;
 
-const minOf = ({ minOccurs }: Occurrence): number => minOccurs ?? 1;
-const maxOf = ({ maxOccurs }: Occurrence): number =>
-  maxOccurs === "unbounded" ? Infinity : (maxOccurs ?? 1);
-const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);
-
 /** Whether the children fit the group, nested groups included. A shared child may be left out. */
-const canDivide = (
+export const canDivide = (
   children: Element[],
   group: XSDChoice,
   isShared: (child: Element) => boolean,
@@ -116,11 +111,15 @@ const explain = (children: Element[], sequence: XSDChoice): ValidationError[] =>
   return [misfit];
 };
 
-/** Checks each xs:sequence with its own minOccurs or maxOccurs, and each xs:choice with a group nested in it. */
+/**
+ * Checks each xs:sequence with its own minOccurs or maxOccurs, and each xs:choice with a group nested in it
+ * or with a name that the type declares elsewhere too.
+ */
 export const validateSequenceRepetition: NodeValidationStep = (node, schema) => {
   const choices = schema.choices ?? [];
+  const repeated = repeatedNames(schema);
   return choices
-    .filter((choice) => (choice.isSequence || choice.parts) && choice.elements.length > 0)
+    .filter((choice) => isDivided(choice, repeated) && choice.elements.length > 0)
     .flatMap((sequence) => {
       const neighbours = [
         ...(schema.children ?? []),

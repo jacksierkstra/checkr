@@ -3,7 +3,7 @@ id: CK-038
 title: Accept an element name that a type declares more than once
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/validator.ts, src/lib/validator/pipeline/steps/occurence.ts, src/lib/validator/pipeline/steps/sequenceOrder.ts, src/lib/validator/pipeline/steps/sequenceRepetition.ts]
 optional_context: [docs/backlog/archive/CK-020-sequence-occurrence.md]
@@ -66,3 +66,30 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+A type that declares a name in more than one place now gives each child one declaration. `utils/repeatedNames.ts` holds
+what is specific to it: which names repeat, their total occurrence, and the declaration at a position.
+`validateSequenceOrder` divides the children of such a type with `canDivide` from `sequenceRepetition.ts`, so there is no
+second matcher for validity. The total maximum is needed as well, because the schema does not keep where a nested sequence
+stands. Tests: `src/lib/core/repeatedName.test.ts`.
+
+More than the brief lists, because the same fault was there:
+
+- An `xs:ID` in a repeated name was counted once per declaration, which gave a false `DUPLICATE_ID`. `idSemantics.ts` now
+  shares `childDeclaration` with the identity constraints.
+- An `xs:choice` that shares a name with a neighbour goes through `validateSequenceRepetition` instead of `validateChoice`.
+
+What would surprise you:
+
+- "Checked against any of them, once" is not enough: declarations with the same type can differ in `fixed` or `nillable`
+  (W3C test `addB149.i`). `declarationsByPosition` picks the right one among the direct children of the type. Inside one
+  nested group the first applies. Listed in `docs/type-system.md`.
+- A child that fits both a declaration and a neighbouring group can count for either. With `f` and then an optional sequence
+  of `f` and `d`, `<f/><f/>` is now accepted; it used to be rejected by accident. That needs the position of the group,
+  which is out of scope.
+- One wrong document can give both `SEQUENCE_VIOLATION` and `OCCURRENCE_VIOLATION`.
+- Names that differ only in case are not treated as repeated, although matching ignores case.
+
+W3C: 5 tests fixed, none newly failing; the baseline is shrunk.
+
+Release as `fix:`, visible in both directions.

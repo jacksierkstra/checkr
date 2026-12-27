@@ -27,6 +27,12 @@ import { validateIdSemantics } from "@lib/validator/pipeline/steps/idSemantics.j
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { XSDParser } from "@lib/xsd/parser.js";
+import {
+  declarationsByPosition,
+  isDivided,
+  oncePerName,
+  repeatedNames,
+} from "@lib/validator/utils/repeatedNames.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
 
 /** The members of nested sequences that have their own occurrence. */
@@ -151,9 +157,10 @@ export class ValidatorImpl implements Validator {
 
     // If choices exist, validate them
     if (effectiveSchema.choices && effectiveSchema.choices.length > 0) {
+      const repeated = repeatedNames(effectiveSchema);
       for (const choiceDef of effectiveSchema.choices.filter(
         // validateSequenceRepetition checks the others
-        (choice) => !choice.isSequence && !choice.parts,
+        (choice) => !isDivided(choice, repeated),
       )) {
         errors.push(...this.validateChoice(node, choiceDef));
       }
@@ -161,11 +168,15 @@ export class ValidatorImpl implements Validator {
 
     // Recursively validate direct children only if they exist in the XML
     // The requiredChildren validation step already handles missing required children
-    const allChildSchemas = [
-      ...(effectiveSchema.children ?? []),
-      ...(effectiveSchema.choices?.flatMap(choiceMembers) ?? []),
-    ];
+    const allChildSchemas = oncePerName(
+      [
+        ...(effectiveSchema.children ?? []),
+        ...(effectiveSchema.choices?.flatMap(choiceMembers) ?? []),
+      ],
+      effectiveSchema,
+    );
     if (allChildSchemas.length > 0) {
+      const byPosition = declarationsByPosition(directChildElements(node), effectiveSchema);
       const childrenErrors = allChildSchemas.flatMap((childSchema) => {
         const acceptedNames = new Set([
           ...(childSchema.allowedSubstitutes ?? []).map((s) => s.toLowerCase()),
@@ -188,7 +199,7 @@ export class ValidatorImpl implements Validator {
                 const resolvedChildSchema =
                   isSubstitute && elementsByName
                     ? (elementsByName.get(childName) ?? childSchema)
-                    : childSchema;
+                    : (byPosition.get(childNode) ?? childSchema);
                 return this.validateNode(childNode, resolvedChildSchema, schema, elementsByName);
               }),
             ]

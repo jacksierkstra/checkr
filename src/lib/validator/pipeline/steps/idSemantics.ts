@@ -4,7 +4,11 @@ import { XMLDocument } from "@lib/types/xml.js";
 import { isValidBuiltinType, normalizeValue } from "@lib/validator/builtinTypeCheck.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
-import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
+import {
+  childDeclaration,
+  directChildElements,
+  matchesSchemaElement,
+} from "@lib/validator/utils/schemaMatch.js";
 
 type RefValue = {
   value: string;
@@ -66,15 +70,9 @@ function walkSchema(
   const schema = resolveXsiType(xmlNode, declared, xsdSchema).declaration;
   collectSemanticValues(xmlNode, schema, found.ids, found.refs);
 
-  const childSchemas = [
-    ...(schema.children || []),
-    ...(schema.choices || []).flatMap((choice) => choice.elements),
-  ];
-
-  for (const childSchema of childSchemas) {
-    directChildElements(xmlNode)
-      .filter((child) => matchesSchemaElement(child, childSchema))
-      .forEach((childNode) => walkSchema(childNode, childSchema, xsdSchema, found));
+  for (const child of directChildElements(xmlNode)) {
+    const childSchema = childDeclaration(child, schema);
+    if (childSchema) walkSchema(child, childSchema, xsdSchema, found);
   }
 }
 

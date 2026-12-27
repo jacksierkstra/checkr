@@ -1305,11 +1305,7 @@
    "addB178/addB178",
    "addB180/addB180",
    "isDefault060_2/isDefault060_2",
-   "isDefault069/isDefault069",
-   "isDefault079/isDefault079.v",
-   "memberType004/memberType004.v",
-   "memberType008/memberType008.v",
-   "memberType022/memberType022.v"
+   "isDefault069/isDefault069"
   ],
   "msMeta/Annotations_w3c.xml": [
    "annotA008/annotA008",
@@ -3192,7 +3188,6 @@
    "mgP061/mgP061",
    "mgP062/mgP062",
    "mgQ001/mgQ001",
-   "mgQ002/mgQ002.v",
    "mgQ004/mgQ004",
    "mgQ005/mgQ005",
    "mgQ010/mgQ010",

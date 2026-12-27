@@ -5,6 +5,7 @@ import { selectNodes } from "@lib/validator/utils/identityPath.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import {
+  childDeclaration,
   directChildElements,
   matchesSchemaAttribute,
   matchesSchemaElement,
@@ -14,11 +15,6 @@ import { valueKey } from "@lib/validator/utils/valueKey.js";
 // Never part of a value: XML does not allow this character.
 const SEPARATOR = "\u0000";
 
-const childSchemas = (schema: XSDElement): XSDElement[] => [
-  ...(schema.children || []),
-  ...(schema.choices || []).flatMap((choice) => choice.elements),
-];
-
 /** The element that carries the constraint, and its declaration. */
 interface Scope {
   node: Element;
@@ -27,9 +23,6 @@ interface Scope {
   /** The declaration of every node that has one, with the type in its xsi:type */
   declarations: Map<Node, XSDElement>;
 }
-
-const childDeclaration = (child: Element, parent: XSDElement): XSDElement | undefined =>
-  childSchemas(parent).find((schema) => matchesSchemaElement(child, schema));
 
 const findAttribute = (attr: Attr, scope: Scope): XSDAttribute | undefined =>
   attr.ownerElement
