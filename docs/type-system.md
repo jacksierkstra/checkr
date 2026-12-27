@@ -102,6 +102,7 @@ The type that a document names in `xsi:type` must be the declared type or derive
 every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`. Otherwise the element gets
 `TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when a step is blocked. `derivation` on a named type holds its base.
 `declaredType` on an element holds the named simple type, because resolution replaces `type` by its built-in base.
+The declaration keeps deciding `default`, `fixed` and `nillable`; the named type decides the rest.
 
 ## Performance Optimization
 
@@ -206,7 +207,6 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An element of type `xs:anyType`, stated or not, cannot have text next to elements.** Tracked as CK-036.
 - **An element name can be declared once in a type.** With two declarations of one name, correct documents are rejected. Tracked as CK-038.
 - **Members of a substitution group are matched by local name only**, whatever their namespace. Tracked as CK-039.
-- **`xsi:type` drops the `default`, `fixed` and `nillable` of the element.** Tracked as CK-032.
 - **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`**, or stand in a nested sequence with its own `minOccurs` or `maxOccurs`. The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **An `xs:any` as an alternative of an `xs:choice` is not counted.** An element that only the wildcard accepts is rejected as the choice. In a choice with a nested group, or one that is nested itself, the wildcard makes the choice optional instead.

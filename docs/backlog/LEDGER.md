@@ -35,7 +35,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-029 | Treat what is nested in a choice as an alternative of it | done | P1 |
 | CK-030 | Use xsi:type for values, IDs and identity constraints | todo | P2 |
 | CK-031 | Reject an xs:key field that selects an element of any type | todo | P2 |
-| CK-032 | Keep default, fixed and nillable under xsi:type | todo | P1 |
+| CK-032 | Keep default, fixed and nillable under xsi:type | done | P1 |
 | CK-033 | Check the value of an empty attribute | todo | P1 |
 | CK-034 | Look for what a ref names in the target namespace | todo | P1 |
 | CK-035 | Keep the xs:anyAttribute of an attribute group | todo | P1 |

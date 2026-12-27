@@ -111,13 +111,16 @@ export function resolveXsiType(
   const valueType = ancestry.find(({ derivation }) => !derivation?.simpleContent)?.name ?? "";
   const hasValueType = simpleContent && !schemaTypes[valueType]?.complexContent;
 
-  // Valid substitution — return the raw candidate type with the declared element name
-  // so that element matching in child validators remains correct.
+  // Valid substitution — return the raw candidate type with what the declaration says about the
+  // element itself: its name, for matching in child validators, its value constraint and nillable.
   return {
     resolved: {
       ...candidateType,
       ...(hasValueType && { type: valueType }),
       name: declaredSchema.name,
+      default: declaredSchema.default,
+      fixed: declaredSchema.fixed,
+      nillable: declaredSchema.nillable,
     },
   };
 }

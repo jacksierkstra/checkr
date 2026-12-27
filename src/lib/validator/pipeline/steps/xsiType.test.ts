@@ -423,3 +423,32 @@ it("does not read the elements of a mixed type into xs:simpleContent that restri
   const xml = `<v xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="S">text</v>`;
   expect(checkr.validate(xml, xsd).errors).toEqual([]);
 });
+
+// D is a simple type; E has xs:simpleContent, so it resolves through an extension
+describe.each(["D", "E"])(
+  "what the element declares next to its type, under xsi:type %s",
+  (type) => {
+    const xsd = (declaration: string) =>
+      makeSchema(`
+      <xs:element name="r"><xs:complexType><xs:sequence>
+        <xs:element name="k" type="T" ${declaration}/>
+      </xs:sequence></xs:complexType></xs:element>
+      <xs:simpleType name="T"><xs:restriction base="xs:int"/></xs:simpleType>
+      <xs:simpleType name="D"><xs:restriction base="T"><xs:maxInclusive value="9"/></xs:restriction></xs:simpleType>
+      <xs:complexType name="E"><xs:simpleContent><xs:extension base="D"/></xs:simpleContent></xs:complexType>`);
+
+    it.each([
+      ['default="5"', "", "", []],
+      ['default="5"', "", "4", []],
+      ['fixed="5"', "", "", []],
+      ['fixed="5"', "", "5", []],
+      ['fixed="5"', "", "4", ["TYPE_MISMATCH"]],
+      ['nillable="true"', 'xsi:nil="true"', "", []],
+      ["", 'xsi:nil="true"', "", ["NIL_NOT_ALLOWED"]],
+      ["", "", "", ["TYPE_MISMATCH"]],
+    ])("checks %s with %s and the value '%s'", (declaration, nil, value, expected) => {
+      const xml = `<r xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><k xsi:type="${type}" ${nil}>${value}</k></r>`;
+      expect(checkr.validate(xml, xsd(declaration)).errors.map((e) => e.code)).toEqual(expected);
+    });
+  },
+);
