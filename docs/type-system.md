@@ -207,9 +207,9 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **Identity constraints follow declared children only.** Those on or below a substitution group member or an element matched by `xs:any` are not checked, and an `xs:keyref` higher up does not find their keys.
 - **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
 - **The `namespace` and `processContents` of an `xs:any` are ignored.** Every element is accepted there. Tracked as CK-040.
-- **An element of type `xs:anyType`, stated or not, cannot have text next to elements.** Tracked as CK-036.
 - **An element name can be declared once in a type.** With two declarations of one name, correct documents are rejected. Tracked as CK-038.
 - **A named type cannot have an attribute `ref` and a local attribute of the same name.** The last one replaces the other, although only the `ref` is in the target namespace. The same goes for a base type and what derives from it.
+- **A member of a substitution group without a type does not get the type of its head.** Its value is not checked, and text next to elements is rejected, also when the type of the head allows it.
 - **Members of a substitution group are matched by local name only**, whatever their namespace. Tracked as CK-039.
 - **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`**, or stand in a nested sequence with its own `minOccurs` or `maxOccurs`. The value, attributes and children of any other alternative are ignored. Tracked as CK-015.

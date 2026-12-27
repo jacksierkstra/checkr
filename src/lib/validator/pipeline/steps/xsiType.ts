@@ -19,7 +19,7 @@ const typeName = (qname: string, node: Element): string => {
 
 const findType = (name: string, types: XSDSchema["types"]): XSDElement | undefined => {
   if (!isBuiltinType(name)) return types[name];
-  return { name, type: name, ...(name === "xs:anyType" && { complexContent: true }) };
+  return { name, type: name, ...(name === "xs:anyType" && { complexContent: true, mixed: true }) };
 };
 
 const declaredTypeName = ({ hasAnonymousType, declaredType, type }: XSDElement): string =>

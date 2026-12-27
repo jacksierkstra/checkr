@@ -48,6 +48,7 @@ export interface XSDElement {
   extension?: XSDExtension;
   restriction?: XSDRestriction;
   abstract?: boolean;
+  /** True for mixed="true" and for xs:anyType: text may stand next to elements */
   mixed?: boolean;
   nillable?: boolean;
   /** True for xs:anyType and an xs:complexType without xs:simpleContent: the element has no simple value */

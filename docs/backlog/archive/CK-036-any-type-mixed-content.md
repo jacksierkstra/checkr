@@ -3,7 +3,7 @@ id: CK-036
 title: Accept mixed content in an element of any type
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: [CK-030]
 required_context: [src/lib/validator/pipeline/steps/mixedContent.ts, src/lib/validator/pipeline/steps/mixedContent.test.ts]
 optional_context: []
@@ -63,3 +63,20 @@ CK-030, see Risks. May fix tests in the W3C baseline: run `npm run conformance -
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+An element of type `xs:anyType`, stated or for lack of a type, now gets `mixed: true` when the schema is parsed
+(`ParseExtensionStep`), and so does the type that `xsi:type="xs:anyType"` gives (`xsiType.ts`). `validateMixedContent`
+itself did not change: a declaration without `mixed` is a complex type there.
+
+What may surprise:
+
+- The step cannot decide it from a missing `type`: a complex type that comes from an `xsi:type` has no `type` either.
+- The unit tests in `mixedContent.test.ts` now say `complexContent: true`, but the step does not read that field.
+
+Left out: a member of a substitution group without a type still rejects text next to elements, also when its head has type
+`xs:anyType`. It does not get the type of its head at all, which was so before. Now listed under "Known Limitations" in
+`docs/type-system.md`.
+
+W3C: `ctZ011_b.v` fixed, none added.
+
+Release as `fix:`: documents that failed may now pass.

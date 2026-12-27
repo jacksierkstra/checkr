@@ -22,7 +22,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
         : directXsdChildren(el, "complexType")[0];
     if (!complexType) {
       if (directXsdChildren(el, "simpleType")[0]) return { hasAnonymousType: true };
-      return this.hasAnyType(el) ? { complexContent: true } : {};
+      return this.hasAnyType(el) ? { complexContent: true, mixed: true } : {};
     }
 
     const mixed = complexType.getAttribute("mixed");

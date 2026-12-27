@@ -39,7 +39,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-033 | Check the value of an empty attribute | done | P1 |
 | CK-034 | Look for what a ref names in the target namespace | done | P1 |
 | CK-035 | Keep the xs:anyAttribute of an attribute group | done | P1 |
-| CK-036 | Accept mixed content in an element of any type | todo | P1 |
+| CK-036 | Accept mixed content in an element of any type | done | P1 |
 | CK-037 | Validate an optional xs:all as a unit | todo | P2 |
 | CK-038 | Accept an element name that a type declares more than once | todo | P1 |
 | CK-039 | Match substitution group members by namespace | todo | P2 |
