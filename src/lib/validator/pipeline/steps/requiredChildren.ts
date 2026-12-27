@@ -1,5 +1,5 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { matchesSchemaElement, directChildElements } from "@lib/validator/utils/schemaMatch.js";
+import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
@@ -18,17 +18,9 @@ export const validateRequiredChildren: NodeValidationStep = (xmlNode, schemaElem
 
   for (const childDef of schemaElement.children) {
     const minOccurs = childDef.minOccurs ?? 1; // Default to 1 if not specified
-    const acceptedNames = new Set([
-      ...(childDef.allowedSubstitutes ?? []).map((s) => s.toLowerCase()),
-      ...(childDef.blockedSubstitutes ?? []).map((s) => s.toLowerCase()),
-    ]);
-    // Compare names in a case-insensitive manner, including substitution group members
-    const matchingChildren = childrenElements.filter((child) => {
-      return (
-        matchesSchemaElement(child, childDef) ||
-        acceptedNames.has((child?.localName || child?.tagName || "").toLowerCase())
-      );
-    });
+    const matchingChildren = childrenElements.filter((child) =>
+      matchesWithSubstitutes(child, childDef),
+    );
 
     if (matchingChildren.length < minOccurs) {
       // If the element is absent but has a default, treat it as present

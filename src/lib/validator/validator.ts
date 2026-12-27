@@ -21,6 +21,7 @@ import { validateDerivationBlocked } from "@lib/validator/pipeline/steps/derivat
 import { validateRootElements } from "@lib/validator/pipeline/steps/rootElements.js";
 import { validateUnexpectedElements } from "@lib/validator/pipeline/steps/unexpectedElements.js";
 import { validateSequenceOrder } from "@lib/validator/pipeline/steps/sequenceOrder.js";
+import { validateSequenceRepetition } from "@lib/validator/pipeline/steps/sequenceRepetition.js";
 import { validateIdentityConstraints } from "@lib/validator/pipeline/steps/identityConstraints.js";
 import { validateIdSemantics } from "@lib/validator/pipeline/steps/idSemantics.js";
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
@@ -31,14 +32,12 @@ import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/
 
 /**
  * The members of a group to check one by one. Of a choice, only those with an inline simple type
- * (CK-015); validateChoice counts them, so their own occurrence is left open.
+ * (CK-015). validateChoice and validateSequenceRepetition count them, so their own occurrence is left open.
  */
 const choiceMembers = (choice: XSDChoice): XSDElement[] =>
-  choice.isSequence
-    ? choice.elements
-    : choice.elements
-        .filter((el) => el.hasInlineSimpleType)
-        .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
+  choice.elements
+    .filter((el) => choice.isSequence || el.hasInlineSimpleType)
+    .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
 
 /** How often the choice is made; the members of a sequence inside it are one selection, in their order. */
 const countSelections = (node: Element, { elements, sequences = [] }: XSDChoice): number => {
@@ -78,7 +77,8 @@ export class ValidatorImpl implements Validator {
       .addStep(validateAttributes)
       .addStep(validateRequiredChildren)
       .addStep(validateUnexpectedElements)
-      .addStep(validateSequenceOrder);
+      .addStep(validateSequenceOrder)
+      .addStep(validateSequenceRepetition);
 
     // Global pipeline (occurrence checks, etc.)
     this.globalPipeline = new GlobalValidationPipelineImpl().addStep(validateOccurrence);
@@ -160,7 +160,7 @@ export class ValidatorImpl implements Validator {
 
     // If choices exist, validate them
     if (effectiveSchema.choices && effectiveSchema.choices.length > 0) {
-      for (const choiceDef of effectiveSchema.choices) {
+      for (const choiceDef of effectiveSchema.choices.filter((choice) => !choice.isSequence)) {
         errors.push(...this.validateChoice(node, choiceDef));
       }
     }
@@ -231,10 +231,6 @@ export class ValidatorImpl implements Validator {
     const minOccurs = choice.minOccurs ?? 1;
     const maxOccurs = choice.maxOccurs ?? 1;
 
-    if (choice.isSequence) {
-      return this.validateSequenceGroup(node, choice.elements, minOccurs, maxOccurs);
-    }
-
     const matches = countSelections(node, choice);
 
     const maxOk = maxOccurs === "unbounded" || matches <= maxOccurs;
@@ -253,32 +249,6 @@ export class ValidatorImpl implements Validator {
       {
         code: "CHOICE_VIOLATION",
         message: `Choice error: Expected ${minOccurs}–${maxOccurs === "unbounded" ? "∞" : maxOccurs} selections from [${choice.elements.map((x) => x.name).join(", ")}], but found ${matches}.`,
-      },
-    ];
-  }
-
-  private validateSequenceGroup(
-    node: Element,
-    elements: XSDElement[],
-    minOccurs: number,
-    maxOccurs: number | "unbounded",
-  ): ValidationError[] {
-    const childEls = directChildElements(node);
-    // Count how many times the first required element appears — this is the "group count"
-    const firstRequired = elements.find((e) => (e.minOccurs ?? 1) >= 1);
-    if (!firstRequired) return [];
-
-    const groupCount = childEls.filter((c) => matchesSchemaElement(c, firstRequired)).length;
-
-    const maxOk = maxOccurs === "unbounded" || groupCount <= maxOccurs;
-    if (groupCount >= minOccurs && maxOk) return [];
-
-    return [
-      {
-        code: "OCCURRENCE_VIOLATION",
-        message: `Sequence group must occur ${minOccurs}–${maxOccurs === "unbounded" ? "∞" : maxOccurs} times, but found ${groupCount}.`,
-        expected: minOccurs,
-        actual: groupCount,
       },
     ];
   }

@@ -18,14 +18,6 @@ const repeat = <T extends Occurrence>(item: T, by: Occurrence): T => ({
   maxOccurs: multiplyMax(item.maxOccurs, by.maxOccurs),
 });
 
-/** The alternatives of a choice are counted together, so only the members of a sequence repeat themselves. */
-const repeatChoice = (choice: XSDChoice, by: Occurrence): XSDChoice => ({
-  ...repeat(choice, by),
-  elements: choice.isSequence
-    ? choice.elements.map((element) => repeat(element, by))
-    : choice.elements,
-});
-
 const wildcardOf = (parts: Wildcard[]): Wildcard => {
   const part = parts.find(({ allowAnyChild }) => allowAnyChild);
   if (!part) return {};
@@ -93,7 +85,7 @@ export class GroupResolver implements IGroupResolver {
         ...repeat(groupChild, child),
         inAll: child.inAll || groupChild.inAll,
       })),
-      choices: content.choices.map((choice) => repeatChoice(choice, child)),
+      choices: content.choices.map((choice) => repeat(choice, child)),
     };
     this.expansions.set(child, expanded);
     return expanded;
@@ -123,7 +115,7 @@ export class GroupResolver implements IGroupResolver {
         ...(elements.length > 0
           ? [{ ...choice, elements, ...(sequences.length > 0 ? { sequences } : {}) }]
           : []),
-        ...(separate ? content.choices.map((inner) => repeatChoice(inner, choice)) : []),
+        ...(separate ? content.choices.map((inner) => repeat(inner, choice)) : []),
       ],
     };
     this.expansions.set(choice, expanded);

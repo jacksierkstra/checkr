@@ -9,6 +9,15 @@ export const matchesSchemaElement = (node: Element, schema: XSDElement): boolean
   return normalizeNamespace(node.namespaceURI) === normalizeNamespace(schema.namespace);
 };
 
+/** Also true for a member of the element's substitution group, blocked or not: a blocked one has its own error. */
+export const matchesWithSubstitutes = (node: Element, schema: XSDElement): boolean => {
+  if (matchesSchemaElement(node, schema)) return true;
+  const nodeName = (node.localName || node.tagName || "").toLowerCase();
+  return [...(schema.allowedSubstitutes ?? []), ...(schema.blockedSubstitutes ?? [])].some(
+    (name) => name.toLowerCase() === nodeName,
+  );
+};
+
 export const matchesSchemaAttribute = (attr: Attr, schemaAttr: XSDAttribute): boolean => {
   const attrName = (attr.localName || attr.name || "").toLowerCase();
   if (attrName !== schemaAttr.name.toLowerCase()) return false;

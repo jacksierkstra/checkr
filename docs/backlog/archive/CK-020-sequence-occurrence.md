@@ -3,7 +3,7 @@ id: CK-020
 title: Validate a repeated or optional xs:sequence as a unit
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/validator.ts, src/lib/validator/pipeline/steps/sequenceOrder.ts, src/lib/xsd/pipeline/steps/nestedElement.ts]
 optional_context: [src/lib/validator/pipeline/steps/groupOccurrence.test.ts]
@@ -69,3 +69,24 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`steps/sequenceRepetition.ts` divides the children that belong to a sequence with its own occurrence into repetitions.
+It follows every possible division, so a name that occurs twice is no problem. `validateSequenceGroup` is gone.
+Tests: `src/lib/validator/pipeline/steps/sequenceRepetition.test.ts`.
+
+W3C: 84 tests fixed. The owner approved adding 9 to the baseline on 2026-12-27. All 9 are invalid documents that were
+rejected only because of the fault this brief removes:
+
+- `idConstrDefs00302m2_n`, `00302m3_n`, `00302m4_n`, `00402m1_n`, `00403m1_n` and `00501m1_n`: `xsd:ID` is not
+  recognised (CK-028).
+- `fields00201m2/Negative` and `fields00203m2/Negative`: `3.0` and `3` count as different (CK-024); the second also
+  needs `xsi:type` (CK-030).
+- `particlesZ036_a.i`: a repeated sequence inside a choice is not an alternative of it (CK-029).
+
+What would surprise you:
+
+- The schema does not keep where the sequence stands among its neighbours. A child that also fits a neighbour or an
+  `xs:any` may be left out of the division, so some misplaced children are accepted.
+- `<a/>` next to a complete repeated sequence in one choice is now accepted. It was rejected by accident (CK-029).
+
+Release as `fix:`, visible in both directions.
