@@ -3,7 +3,7 @@ id: CK-039
 title: Match substitution group members by namespace
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/resolvers/SubstitutionGroupResolver.ts, src/lib/validator/utils/schemaMatch.ts, src/lib/validator/pipeline/steps/unexpectedElements.ts, src/lib/validator/validator.ts]
 optional_context: []
@@ -64,3 +64,24 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`allowedSubstitutes` and `blockedSubstitutes` now hold a name with its namespace, which is always the target namespace.
+`matchesWithSubstitutes` compares both, and `unexpectedElements.ts` and `validator.ts` use it. Tests:
+`src/lib/core/substitutionNamespace.test.ts`.
+
+What would surprise you:
+
+- The value of a member with a prefix was never checked: `validator.ts` compared the whole tag name. `<p:m>12</p:m>` is now
+  a `TYPE_MISMATCH` for a boolean `m`, also without a local `m` next to it.
+- `validateChoice` uses the shared match too, so a member of the group of an alternative no longer gives
+  `CHOICE_VIOLATION`. Its value is not checked until CK-015.
+- A blocked member is also checked against its own declaration, so `DERIVATION_BLOCKED` can come with a second error.
+
+Left out, not in the brief, no brief yet, and listed in `docs/type-system.md`:
+
+- `substitutionGroup="p:h"`, with a prefix, is ignored: `buildMap` uses the name as written. Correct documents are rejected.
+- A local element with the name of a head accepts the members of that group: `enrichElement` looks at the name only.
+
+W3C: no test newly fails and none is fixed. The maintainability baseline is shrunk by one finding, in `unexpectedElements.ts`.
+
+Release as `fix:`, visible in both directions.

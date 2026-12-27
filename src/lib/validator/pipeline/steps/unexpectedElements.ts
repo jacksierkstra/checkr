@@ -1,5 +1,9 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
+import {
+  directChildElements,
+  matchesSchemaElement,
+  matchesWithSubstitutes,
+} from "@lib/validator/utils/schemaMatch.js";
 
 function matchesNamespaceConstraint(
   ns: string | null | undefined,
@@ -39,34 +43,20 @@ export const validateUnexpectedElements: NodeValidationStep = (node, schema) => 
     return errors;
   }
 
-  const hasChildren = schema.children && schema.children.length > 0;
-  const hasChoices = schema.choices && schema.choices.length > 0;
-
-  if (!hasChildren && !hasChoices) return [];
+  const declarations = [
+    ...(schema.children ?? []),
+    ...(schema.choices ?? []).flatMap((choice) => choice.elements),
+  ];
+  if (declarations.length === 0 && !schema.choices?.length) return [];
 
   const errors: ValidationError[] = [];
 
   directChildElements(node).forEach((childEl) => {
     const childName = (childEl.localName || childEl.tagName || "").toLowerCase();
-    const blocked = [
-      ...(schema.children ?? []),
-      ...(schema.choices ?? []).flatMap((choice) => choice.elements),
-    ].some((declaredChild) =>
-      (declaredChild.blockedSubstitutes ?? []).some((s) => s.toLowerCase() === childName),
+    const matching = declarations.filter((declared) => matchesWithSubstitutes(childEl, declared));
+    const blocked = matching.some(
+      (declared) => declared.blockedSubstitutes && !matchesSchemaElement(childEl, declared),
     );
-    const declared =
-      (schema.children ?? []).some(
-        (declaredChild) =>
-          matchesSchemaElement(childEl, declaredChild) ||
-          (declaredChild.allowedSubstitutes ?? []).some((s) => s.toLowerCase() === childName),
-      ) ||
-      (schema.choices ?? []).some((choice) =>
-        choice.elements.some(
-          (declaredChild) =>
-            matchesSchemaElement(childEl, declaredChild) ||
-            (declaredChild.allowedSubstitutes ?? []).some((s) => s.toLowerCase() === childName),
-        ),
-      );
     if (blocked) {
       errors.push({
         code: "DERIVATION_BLOCKED",
@@ -75,7 +65,7 @@ export const validateUnexpectedElements: NodeValidationStep = (node, schema) => 
       });
       return;
     }
-    if (childName && !declared) {
+    if (childName && matching.length === 0) {
       errors.push({
         code: "UNEXPECTED_ELEMENT",
         message: `Element <${childName}> is not declared in the schema for <${schema.name}>.`,

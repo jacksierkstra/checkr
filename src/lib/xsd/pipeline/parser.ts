@@ -146,7 +146,7 @@ export class XSDPipelineParserImpl implements XSDParser {
 
     // Build substitution group map and enrich resolved elements
     const subGroupResolver = new SubstitutionGroupResolver();
-    const subGroupMap = subGroupResolver.buildMap(validElements);
+    const subGroupMap = subGroupResolver.buildMap(validElements, targetNamespace);
     const enrichedElements = subGroupResolver.enrichElements(resolvedElements, subGroupMap);
 
     const namespaceAppliedElements = this.applyNamespaces(enrichedElements, schema);

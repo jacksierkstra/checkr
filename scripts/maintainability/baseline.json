@@ -32,7 +32,6 @@
     "lint-metrics | max-depth | src/lib/xsd/resolvers/SubstitutionGroupResolver.ts | Blocks are nested too deeply (#). Maximum allowed is #.": 2,
     "lint-metrics | max-lines-per-function | src/lib/validator/pipeline/steps/attributes.ts | Arrow function has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/validator/pipeline/steps/attributes.ts | Function 'validateAttrFacets' has too many lines (#). Maximum allowed is #.": 1,
-    "lint-metrics | max-lines-per-function | src/lib/validator/pipeline/steps/unexpectedElements.ts | Arrow function has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/validator/validator.ts | Method 'validateNode' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/parser.ts | Method 'applyNamespaceToElement' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/parser.ts | Method 'parse' has too many lines (#). Maximum allowed is #.": 1,

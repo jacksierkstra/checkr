@@ -1,9 +1,9 @@
-import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement, XSDElementName } from "@lib/types/xsd.js";
 
 const normalizeNamespace = (namespace: string | null | undefined): string | undefined =>
   namespace === null || namespace === undefined || namespace === "" ? undefined : namespace;
 
-export const matchesSchemaElement = (node: Element, schema: XSDElement): boolean => {
+export const matchesSchemaElement = (node: Element, schema: XSDElementName): boolean => {
   const nodeName = (node.localName || node.tagName || "").toLowerCase();
   if (nodeName !== schema.name.toLowerCase()) return false;
   return normalizeNamespace(node.namespaceURI) === normalizeNamespace(schema.namespace);
@@ -19,13 +19,10 @@ export const childDeclaration = (child: Element, parent: XSDElement): XSDElement
 };
 
 /** Also true for a member of the element's substitution group, blocked or not: a blocked one has its own error. */
-export const matchesWithSubstitutes = (node: Element, schema: XSDElement): boolean => {
-  if (matchesSchemaElement(node, schema)) return true;
-  const nodeName = (node.localName || node.tagName || "").toLowerCase();
-  return [...(schema.allowedSubstitutes ?? []), ...(schema.blockedSubstitutes ?? [])].some(
-    (name) => name.toLowerCase() === nodeName,
+export const matchesWithSubstitutes = (node: Element, schema: XSDElement): boolean =>
+  [schema, ...(schema.allowedSubstitutes ?? []), ...(schema.blockedSubstitutes ?? [])].some(
+    (name) => matchesSchemaElement(node, name),
   );
-};
 
 export const matchesSchemaAttribute = (attr: Attr, schemaAttr: XSDAttribute): boolean => {
   const attrName = (attr.localName || attr.name || "").toLowerCase();

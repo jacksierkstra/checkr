@@ -67,10 +67,10 @@ export interface XSDElement {
   groupRef?: string;
   /** When set, this element is a member of the substitution group with this head element name */
   substitutionGroup?: string;
-  /** Names of elements that may substitute this element (populated at resolution time) */
-  allowedSubstitutes?: string[];
-  /** Names of elements that are blocked from substituting this element */
-  blockedSubstitutes?: string[];
+  /** Elements that may substitute this element (populated at resolution time) */
+  allowedSubstitutes?: XSDElementName[];
+  /** Elements that are blocked from substituting this element */
+  blockedSubstitutes?: XSDElementName[];
   /** True when this element was declared inside xs:all (order-independent) */
   inAll?: boolean;
   /** True when that xs:all is optional: it is absent as a whole, or `minOccurs` applies */
@@ -113,6 +113,8 @@ export interface XSDElement {
   fractionDigits?: number;
   identityConstraints?: XSDIdentityConstraint[];
 }
+
+export type XSDElementName = Pick<XSDElement, "name" | "namespace">;
 
 export interface XSDDerivation {
   base: string;

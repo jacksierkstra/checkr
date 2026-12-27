@@ -1,6 +1,6 @@
-import { XSDElement, XSDChoice } from "@lib/types/xsd.js";
+import { XSDElement, XSDElementName, XSDChoice } from "@lib/types/xsd.js";
 
-type SubstitutionMap = { [head: string]: string[] };
+type SubstitutionMap = { [head: string]: XSDElementName[] };
 
 /**
  * Builds a transitive substitution group map from parsed root elements and
@@ -11,9 +11,10 @@ export class SubstitutionGroupResolver {
   /**
    * Builds a transitive substitution group map from root element declarations.
    * The map key is the head element name; the value is all element names
-   * (including transitive members) that may substitute that head.
+   * (including transitive members) that may substitute that head. Members are global, so all are
+   * in the target `namespace`.
    */
-  buildMap(elements: XSDElement[]): SubstitutionMap {
+  buildMap(elements: XSDElement[], namespace?: string): SubstitutionMap {
     // Build direct substitution map first
     const direct: { [head: string]: string[] } = {};
     for (const el of elements) {
@@ -41,7 +42,7 @@ export class SubstitutionGroupResolver {
           }
         }
       }
-      map[head] = [...members];
+      map[head] = [...members].map((name) => ({ name, namespace }));
     }
 
     return map;

@@ -33,7 +33,11 @@ import {
   oncePerName,
   repeatedNames,
 } from "@lib/validator/utils/repeatedNames.js";
-import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
+import {
+  directChildElements,
+  matchesSchemaElement,
+  matchesWithSubstitutes,
+} from "@lib/validator/utils/schemaMatch.js";
 
 /** The members of nested sequences that have their own occurrence. */
 const repeatedMembers = (parts: XSDPart[], isRepeated = false): number[] =>
@@ -178,13 +182,8 @@ export class ValidatorImpl implements Validator {
     if (allChildSchemas.length > 0) {
       const byPosition = declarationsByPosition(directChildElements(node), effectiveSchema);
       const childrenErrors = allChildSchemas.flatMap((childSchema) => {
-        const acceptedNames = new Set([
-          ...(childSchema.allowedSubstitutes ?? []).map((s) => s.toLowerCase()),
-        ]);
-        const filtered = directChildElements(node).filter(
-          (child) =>
-            matchesSchemaElement(child, childSchema) ||
-            acceptedNames.has((child.tagName || child.localName || "").toLowerCase()),
+        const filtered = directChildElements(node).filter((child) =>
+          matchesWithSubstitutes(child, childSchema),
         );
 
         // Only validate children that exist in the document
@@ -193,9 +192,9 @@ export class ValidatorImpl implements Validator {
           ? [
               ...this.globalPipeline.execute(filtered, childSchema),
               ...filtered.flatMap((childNode) => {
-                // If this child is a substitute (different name), look up its own schema
+                // If this child is a substitute, look up its own schema
                 const childName = (childNode.localName || childNode.tagName || "").toLowerCase();
-                const isSubstitute = childName !== childSchema.name.toLowerCase();
+                const isSubstitute = !matchesSchemaElement(childNode, childSchema);
                 const resolvedChildSchema =
                   isSubstitute && elementsByName
                     ? (elementsByName.get(childName) ?? childSchema)
@@ -237,7 +236,7 @@ export class ValidatorImpl implements Validator {
     const maxOccurs = choice.maxOccurs ?? 1;
 
     const matches = directChildElements(node).filter((child) =>
-      choice.elements.some((el) => matchesSchemaElement(child, el)),
+      choice.elements.some((el) => matchesWithSubstitutes(child, el)),
     ).length;
 
     const maxOk = maxOccurs === "unbounded" || matches <= maxOccurs;

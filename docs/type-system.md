@@ -210,7 +210,8 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **Declarations of one name with a different `fixed`, `default` or `nillable` are not always told apart.** Inside one repeated or optional sequence, or one choice, the first of them applies. When one stands in such a group and another next to it, the one next to it applies to the first element.
 - **A named type cannot have an attribute `ref` and a local attribute of the same name.** The last one replaces the other, although only the `ref` is in the target namespace. The same goes for a base type and what derives from it.
 - **A member of a substitution group without a type does not get the type of its head.** Its value is not checked, and text next to elements is rejected, also when the type of the head allows it.
-- **Members of a substitution group are matched by local name only**, whatever their namespace. Tracked as CK-039.
+- **A `substitutionGroup` with a prefix, such as `p:head`, is ignored.** Correct documents with its members are rejected. Without a prefix it works.
+- **A local element with the name of a head accepts the members of that group**, although only a `ref` to the head may be substituted.
 - **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`**, or stand in a nested sequence with its own `minOccurs` or `maxOccurs`. The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **An `xs:any` as an alternative of an `xs:choice` is not counted.** An element that only the wildcard accepts is rejected as the choice. In a choice with a nested group, or one that is nested itself, the wildcard makes the choice optional instead.
