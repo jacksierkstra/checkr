@@ -105,7 +105,7 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
   }
 }
 
-export function isUnion(schema: XSDElement): boolean {
+function isUnion(schema: XSDElement): boolean {
   return Boolean(schema.unionMemberTypes?.length || schema.unionInlineMembers?.length);
 }
 

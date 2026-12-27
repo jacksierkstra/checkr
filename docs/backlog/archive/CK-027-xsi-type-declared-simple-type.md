@@ -3,7 +3,7 @@ id: CK-027
 title: Check xsi:type against a declared simple type
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/pipeline/steps/xsiType.ts, src/lib/validator/validator.ts, src/lib/xsd/resolvers/ModularTypeReferenceResolver.ts]
 optional_context: [src/lib/validator/pipeline/steps/xsiType.test.ts]
@@ -65,3 +65,21 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+Built: named types carry `derivation` (base and method, read by `ParseDerivationStep`), and an element whose named simple
+type is replaced by its built-in base keeps the name in `declaredType`. `src/lib/validator/utils/typeDerivation.ts` walks
+from the `xsi:type` up to `xs:anyType`, including the built-in hierarchy, and `resolveXsiType` looks for the declared type.
+
+Good to know:
+
+- `block` now covers every step between the two types, not only the last one, and naming the declared type itself is never
+  blocked. A blocked method is reported before a missing derivation, so a type that has both still gives `DERIVATION_BLOCKED`.
+- A named type with `xs:simpleContent` holds no value type of its own. `xsi:type` gives it the nearest simple type in
+  its ancestry; without that `addB114.i` is accepted, because its type does derive from the declared one.
+- `xsd:int` as declared type is checked too. The other prefixes follow the same path once CK-028 rewrites them.
+- 4 W3C tests were fixed and left the baseline: `elemT016.v`, `elemT044.v`, `elemT058.v` and `test003/test.4.n`.
+- `resolveXsiType` got simpler, so its complexity finding left `scripts/maintainability/baseline.json` through `--shrink`.
+- The 9 schemas were rewritten to `xs:` and run once by hand; the tests in `xsiType.test.ts` cover the same cases.
+
+Left out, listed under "Known Limitations" in `docs/type-system.md`: a member type for a declared union, elements with an
+inline type, and the attributes and restriction facets of a named type with `xs:simpleContent`.

@@ -8,7 +8,7 @@ export interface XSDSchema {
   blockDefault?: string;
   finalDefault?: string;
   elements: XSDElement[];
-  types: { [typeName: string]: XSDElement }; // Global complexType definitions
+  types: { [typeName: string]: XSDElement }; // Global xs:complexType and xs:simpleType definitions
   /** Global xs:group definitions, each with its content in `children` and `choices` */
   groups?: { [name: string]: XSDElement };
   attributeGroups?: { [name: string]: XSDAttribute[] };
@@ -22,6 +22,10 @@ export interface XSDElement {
   name: string;
   namespace?: string;
   type?: string;
+  /** The named type in the declaration, when `type` was replaced by the built-in type behind it */
+  declaredType?: string;
+  /** What a named type derives from; only set on the definition of the type */
+  derivation?: XSDDerivation;
   minOccurs?: number;
   maxOccurs?: number | "unbounded";
   attributes?: XSDAttribute[];
@@ -96,6 +100,13 @@ export interface XSDElement {
   totalDigits?: number;
   fractionDigits?: number;
   identityConstraints?: XSDIdentityConstraint[];
+}
+
+export interface XSDDerivation {
+  base: string;
+  method: "extension" | "restriction";
+  /** True for a complex type with xs:simpleContent */
+  simpleContent?: boolean;
 }
 
 export interface XSDExtension {

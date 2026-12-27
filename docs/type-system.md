@@ -96,6 +96,13 @@ type collapses. So `" a "` does not fit an `xs:string` with the enumeration valu
 
 An empty element with a `default` or `fixed` has that value. A `fixed` value is compared after normalising.
 
+## Type substitution (`xsi:type`)
+
+The type that a document names in `xsi:type` must be the declared type or derive from it, in any number of steps;
+every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`. Otherwise the element gets
+`TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when a step is blocked. `derivation` on a named type holds its base.
+`declaredType` on an element holds the named simple type, because resolution replaces `type` by its built-in base.
+
 ## Performance Optimization
 
 The type reference resolver includes several optimizations:
@@ -199,6 +206,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A type that is not under the `xs:` prefix is checked in part.** Facets of a restriction of `xsd:int` or an unprefixed `int` apply, except the range and digit facets, but the value itself is not checked. Only a nested inline type is checked in full. `xsd:ID` and `xsd:IDREF` are not checked across the document. Tracked as CK-028.
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
+- **`xsi:type` is not checked in full.** A built-in type there is ignored (CK-030). A member type is rejected for a declared union. For an element with an inline type, a type that derives from the built-in base of the inline type is accepted, and any type when there is no such base. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **List items and union members of an attribute are not checked**, named or inline. The facets on the list or union do apply. Tracked as CK-017.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

@@ -4,6 +4,7 @@ import { XSDParser } from "@lib/xsd/parser.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
+import { ParseDerivationStep } from "@lib/xsd/pipeline/steps/derivation.js";
 import { ParseEnumerationStep } from "@lib/xsd/pipeline/steps/enumeration.js";
 import { complexTypeSteps } from "@lib/xsd/pipeline/steps/inlineType.js";
 import { ParseIdentityConstraintsStep } from "@lib/xsd/pipeline/steps/identityConstraints.js";
@@ -28,6 +29,7 @@ export class XSDPipelineParserImpl implements XSDParser {
       ...complexTypeSteps,
       new ParseListStep(),
       new ParseUnionStep(),
+      new ParseDerivationStep(),
     ].forEach((step) => this.pipeline.addStep(step));
     this.assembler = new ElementAssembler();
   }

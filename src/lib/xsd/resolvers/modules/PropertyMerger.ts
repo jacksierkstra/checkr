@@ -40,8 +40,9 @@ export class PropertyMerger implements IPropertyMerger {
 
     // Propagate the underlying built-in type from a resolved simpleType definition.
     // Without this, an element that references AgeType keeps type="AgeType" even
-    // after AgeType is resolved to xs:integer.
+    // after AgeType is resolved to xs:integer. An xsi:type is checked against the name.
     if (typeDef.type) {
+      result.declaredType = element.declaredType ?? element.type;
       result.type = typeDef.type;
     }
 
