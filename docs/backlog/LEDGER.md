@@ -14,7 +14,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-008 | Validate nested elements against their full inline complexType | done | P1 |
 | CK-009 | Run checkr against the W3C XSD test suite | done | P2 |
 | CK-010 | Make identity constraints work in Node.js | done | P1 |
-| CK-011 | Translate XSD patterns to JavaScript regular expressions | todo | P1 |
+| CK-011 | Translate XSD patterns to JavaScript regular expressions | done | P1 |
 | CK-012 | Keep every facet of a named simple type on elements | todo | P1 |
 | CK-013 | Decide whether checkr validates schemas | todo | P2 |
 | CK-014 | Check attributes against their named simple type | todo | P1 |

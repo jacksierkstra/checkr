@@ -13,12 +13,12 @@ describe("validateConstraints step", () => {
     return parser.parseFromString(xml, "application/xml").documentElement;
   }
 
-  it("should apply pattern to non-string types (xs:integer)", () => {
+  it("should apply pattern to a union, which validateType leaves out", () => {
     const node = createElementWithText("Count", "abc"); // fails pattern
     const schema: XSDElement = {
       name: "Count",
-      type: "xs:integer",
-      pattern: "^\\d+$",
+      unionMemberTypes: ["xs:integer", "xs:string"],
+      pattern: "\\d+",
     };
     const errors = validateConstraints(node!, schema);
     expect(errors).toHaveLength(1);
@@ -53,8 +53,7 @@ describe("validateConstraints step", () => {
     const node = createElementWithText("Username", "abc_123");
     const schema: XSDElement = {
       name: "Username",
-      type: "xs:string",
-      pattern: "^[A-Za-z0-9_]+$",
+      pattern: "[A-Za-z0-9_]+",
     };
     const errors = validateConstraints(node!, schema);
     expect(errors).toEqual([]);
@@ -64,8 +63,7 @@ describe("validateConstraints step", () => {
     const node = createElementWithText("Username", "abc-123"); // has a dash
     const schema: XSDElement = {
       name: "Username",
-      type: "xs:string",
-      pattern: "^[A-Za-z0-9_]+$",
+      pattern: "[A-Za-z0-9_]+",
     };
     const errors = validateConstraints(node!, schema);
     expect(errors).toHaveLength(1);
@@ -74,9 +72,17 @@ describe("validateConstraints step", () => {
 
   it("should report a pattern that cannot be run instead of throwing", () => {
     const node = createElementWithText("Test", "abc");
-    const errors = validateConstraints(node!, { name: "Test", type: "xs:string", pattern: "(" });
+    const errors = validateConstraints(node!, { name: "Test", pattern: "(" });
     expect(errors.map((error) => error.code)).toEqual(["PATTERN_MISMATCH"]);
   });
+
+  it.each<Partial<XSDElement>>([{ type: "xs:string" }, { listItemType: "xs:string" }])(
+    "should leave the pattern of %o to validateType",
+    (typed) => {
+      const node = createElementWithText("Test", "abc");
+      expect(validateConstraints(node!, { name: "Test", pattern: "x", ...typed })).toEqual([]);
+    },
+  );
 
   it("should enforce minLength - success case", () => {
     const node = createElementWithText("Code", "abcd");
@@ -132,8 +138,7 @@ describe("validateConstraints step", () => {
     const node = createElementWithText("Token", "invalid-content-withdash");
     const schema: XSDElement = {
       name: "Token",
-      type: "xs:string",
-      pattern: "^[A-Za-z0-9]+$",
+      pattern: "[A-Za-z0-9]+",
       minLength: 5,
       maxLength: 10,
     };

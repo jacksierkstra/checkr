@@ -1,20 +1,11 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
-import { isNil } from "@lib/validator/pipeline/steps/type.js";
-import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
-
-/** False for a pattern that cannot be run either, as in validateType. */
-const fitsPattern = (text: string, pattern: string): boolean => {
-  try {
-    return patternToRegExp(pattern).test(text);
-  } catch {
-    return false;
-  }
-};
+import { isNil, isUnion } from "@lib/validator/pipeline/steps/type.js";
+import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 
 /**
  * Checks pattern, minLength, maxLength for element text content.
- * Per XSD 1.0 §4.3.4, xs:pattern applies to ALL simple types (not just strings).
+ * The pattern only when validateType does not check it: for a union, or without a type.
  */
 export const validateConstraints: NodeValidationStep = (node, schema) => {
   const errors: ValidationError[] = [];
@@ -28,8 +19,9 @@ export const validateConstraints: NodeValidationStep = (node, schema) => {
 
   const text = node.textContent?.trim() || "";
 
-  // Pattern check — applies to any simple type, matched against lexical value
-  if (schema.pattern && !fitsPattern(text, schema.pattern)) {
+  // validateType checks the pattern of a list and of a single type
+  const checkedByType = schema.listItemType || (schema.type && !isUnion(schema));
+  if (schema.pattern && !checkedByType && !matchesPattern(text, schema.pattern)) {
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Element <${schema.name}> does not match the pattern /${schema.pattern}/, found "${text}".`,

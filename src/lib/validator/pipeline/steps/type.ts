@@ -2,7 +2,7 @@ import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { NumericValue, XSDElement } from "@lib/types/xsd.js";
 import { isNumericType, isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
-import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
+import { matchesPattern, patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
@@ -74,7 +74,7 @@ function validateList(text: string, schema: XSDElement, itemType: string): Valid
       element: schema.name,
     }));
   validateListLength(items.length, schema, errors);
-  validateListValue(text, schema, errors);
+  validateListValue(items.join(" "), schema, errors);
   return errors;
 }
 
@@ -98,7 +98,7 @@ function validateListLength(count: number, schema: XSDElement, errors: Validatio
   check(schema.maxLength, (limit) => count <= limit, "at most");
 }
 
-/** Enumeration and pattern of a list. Unlike in `validatePattern`, a partial match is enough. */
+/** Enumeration and pattern of a list. Both apply to the whole value, not to an item. */
 function validateListValue(text: string, schema: XSDElement, errors: ValidationError[]): void {
   const { enumeration, pattern } = schema;
   if (enumeration?.length && !enumeration.includes(text)) {
@@ -110,7 +110,7 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
       actual: text,
     });
   }
-  if (pattern && !new RegExp(pattern).test(text)) {
+  if (pattern && !matchesPattern(text, pattern)) {
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Element <${schema.name}> list value "${text}" does not match the pattern /${pattern}/.`,
@@ -120,7 +120,7 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
 }
 
 /** Inline members count only next to a type or named members. Without either, nothing is checked. */
-function isUnion(schema: XSDElement): boolean {
+export function isUnion(schema: XSDElement): boolean {
   if (schema.unionMemberTypes?.length) return true;
   return Boolean(schema.unionInlineMembers?.length && (schema.unionMemberTypes || schema.type));
 }
@@ -180,11 +180,10 @@ function validateEnumeration(text: string, schema: XSDElement, errors: Validatio
   });
 }
 
-/** An XSD pattern matches the whole value. */
 function validatePattern(text: string, schema: XSDElement, errors: ValidationError[]): void {
   if (!schema.pattern) return;
   try {
-    if (patternToRegExp(`^(?:${schema.pattern})$`).test(text)) return;
+    if (patternToRegExp(schema.pattern).test(text)) return;
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,

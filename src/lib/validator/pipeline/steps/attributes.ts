@@ -2,6 +2,7 @@ import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDAttribute } from "@lib/types/xsd.js";
 import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
+import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
@@ -68,17 +69,14 @@ function validateAttrFacets(
     });
   }
 
-  if (attr.pattern) {
-    const regex = new RegExp(attr.pattern);
-    if (!regex.test(value)) {
-      errors.push({
-        code: "PATTERN_MISMATCH",
-        message: `Attribute '${attrName}' in element <${elementName}> does not match pattern /${attr.pattern}/.`,
-        element: elementName,
-        expected: attr.pattern,
-        actual: value,
-      });
-    }
+  if (attr.pattern && !matchesPattern(value, attr.pattern)) {
+    errors.push({
+      code: "PATTERN_MISMATCH",
+      message: `Attribute '${attrName}' in element <${elementName}> does not match pattern /${attr.pattern}/.`,
+      element: elementName,
+      expected: attr.pattern,
+      actual: value,
+    });
   }
 
   const length = valueLength(value, attr.measuredAs);

@@ -73,7 +73,7 @@ Restrictions allow for creating new types by adding constraints to a base type. 
 #### Supported Restriction Facets
 
 - **String facets**:
-  - `xs:pattern` - Regular expression pattern
+  - `xs:pattern` - Regular expression in the XSD dialect; it matches the whole value, so `^` and `$` are plain characters
   - `xs:enumeration` - List of allowed values
   - `xs:minLength` - Minimum string length
   - `xs:maxLength` - Maximum string length
@@ -182,7 +182,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
 - **Identity constraints reject some correct documents.** An `xs:keyref` with several fields never finds its key, and an `xs:key` whose selector matches nothing is an error. An `xs:key` that lacks only some of its fields is accepted.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
-- **Patterns are run as JavaScript regular expressions.** They are anchored only on elements with an atomic type, and XSD-only syntax fails or throws: class subtraction and `\p{Is...}` blocks everywhere, `\i`, `\c` and `\p{L}` on attributes and lists. Tracked as CK-011.
+- **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A named simple type loses facets on elements.** `length`, `whiteSpace`, `xs:list` and `xs:union` are dropped; the same type written inline is checked. Tracked as CK-012.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **A named simple type on an attribute is not checked.** Any value is accepted; an inline type is checked. Tracked as CK-014.

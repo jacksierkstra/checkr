@@ -218,7 +218,7 @@ describe("Validator", () => {
         <xs:element name="Username">
           <xs:simpleType>
             <xs:restriction base="xs:string">
-              <xs:pattern value="^[A-Za-z0-9_]+$"/>
+              <xs:pattern value="[A-Za-z0-9_]+"/>
               <xs:minLength value="3"/>
               <xs:maxLength value="8"/>
             </xs:restriction>
@@ -226,7 +226,7 @@ describe("Validator", () => {
         </xs:element>
       </xs:schema>
     `;
-    // This meets pattern /^[A-Za-z0-9_]+$/ and length is 7
+    // This meets pattern [A-Za-z0-9_]+ and length is 7
     const xmlValid = `<Username>abc_123</Username>`;
     const resultValid = validator.validate(xmlValid, xsd);
     expect(resultValid.valid).toBe(true);
@@ -236,7 +236,7 @@ describe("Validator", () => {
     const resultPatternFail = validator.validate(xmlPatternFail, xsd);
     expect(resultPatternFail.valid).toBe(false);
     expect(resultPatternFail.errors[0].message).toMatch(
-      'Element <Username> must match pattern "^[A-Za-z0-9_]+$", but found "abc-123".',
+      'Element <Username> must match pattern "[A-Za-z0-9_]+", but found "abc-123".',
     );
 
     // minLength fail: only 2
