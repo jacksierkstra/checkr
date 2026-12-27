@@ -2,6 +2,20 @@ import { XSDIdentityConstraint, XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+
+/** The namespaces of the prefixes in the `xpath` of a selector and its fields. */
+function xpathNamespaces(nodes: Element[]): Record<string, string> {
+  const namespaces: Record<string, string> = {};
+  for (const node of nodes) {
+    // A name followed by one colon: `child::a` has an axis, not a prefix.
+    for (const [, prefix] of (node.getAttribute("xpath") ?? "").matchAll(/([^\s:/|@*]+):(?!:)/g)) {
+      const uri = prefix === "xml" ? XML_NAMESPACE : node.lookupNamespaceURI(prefix);
+      if (uri) namespaces[prefix] = uri;
+    }
+  }
+  return namespaces;
+}
 
 export class ParseIdentityConstraintsStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
@@ -31,6 +45,7 @@ export class ParseIdentityConstraintsStep implements PipelineStep<Element, Parti
         name,
         selector: selectorPath,
         fields,
+        namespaces: xpathNamespaces([selector, ...Array.from(fieldNodes)]),
       };
 
       if (kind === "keyref") {

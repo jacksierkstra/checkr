@@ -1,33 +1,18 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
+import { XSDElement, XSDIdentityConstraint, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
+import { selectNodes } from "@lib/validator/utils/identityPath.js";
 import { directChildElements, matchesSchemaElement } from "@lib/validator/utils/schemaMatch.js";
-
-function evaluateXPathNodes(context: Node, expression: string): Node[] {
-  const doc = context.ownerDocument ?? (context as Document);
-  const result = doc.evaluate(
-    expression,
-    context,
-    null,
-    XPathResult.ORDERED_NODE_ITERATOR_TYPE,
-    null,
-  );
-
-  const nodes: Node[] = [];
-  let current = result.iterateNext();
-  while (current) {
-    nodes.push(current);
-    current = result.iterateNext();
-  }
-  return nodes;
-}
 
 function nodeValue(node: Node): string {
   return (node.nodeType === 2 ? (node.nodeValue ?? "") : (node.textContent ?? "")).trim();
 }
 
-function evaluateFieldValues(context: Node, xpath: string): string[] {
-  return evaluateXPathNodes(context, xpath)
+function evaluateFieldValues(context: Node, constraint: XSDIdentityConstraint): string[] {
+  // A selector that ends in an attribute is a schema error; an attribute has no fields.
+  if (context.nodeType !== 1) return [];
+  return constraint.fields
+    .flatMap((field) => selectNodes(context as Element, field, constraint.namespaces))
     .map((node) => nodeValue(node))
     .filter(Boolean);
 }
@@ -41,7 +26,7 @@ function collectConstraints(xmlNode: Element, schema: XSDElement, errors: Valida
   for (const constraint of constraints) {
     if (constraint.kind === "keyref") continue;
 
-    const selectedNodes = evaluateXPathNodes(xmlNode, constraint.selector);
+    const selectedNodes = selectNodes(xmlNode, constraint.selector, constraint.namespaces);
     if (selectedNodes.length === 0) {
       if (constraint.kind === "key") {
         errors.push({
@@ -56,9 +41,7 @@ function collectConstraints(xmlNode: Element, schema: XSDElement, errors: Valida
     const localValues = new Set<string>();
 
     for (const selectedNode of selectedNodes) {
-      const fieldValues = constraint.fields.flatMap((field) =>
-        evaluateFieldValues(selectedNode, field),
-      );
+      const fieldValues = evaluateFieldValues(selectedNode, constraint);
       if (fieldValues.length === 0) {
         if (constraint.kind === "key") {
           errors.push({
@@ -92,12 +75,10 @@ function collectConstraints(xmlNode: Element, schema: XSDElement, errors: Valida
   for (const constraint of constraints) {
     if (constraint.kind !== "keyref" || !constraint.refer) continue;
 
-    const selectedNodes = evaluateXPathNodes(xmlNode, constraint.selector);
+    const selectedNodes = selectNodes(xmlNode, constraint.selector, constraint.namespaces);
     const referenced = valuesByName.get(constraint.refer);
     for (const selectedNode of selectedNodes) {
-      const fieldValues = constraint.fields.flatMap((field) =>
-        evaluateFieldValues(selectedNode, field),
-      );
+      const fieldValues = evaluateFieldValues(selectedNode, constraint);
       for (const fieldValue of fieldValues) {
         if (!referenced?.has(fieldValue)) {
           errors.push({

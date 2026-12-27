@@ -161,6 +161,8 @@ export interface XSDIdentityConstraint {
   refer?: string;
   selector: string;
   fields: string[];
+  /** Namespace URI of each prefix used in `selector` and `fields`, as declared in the schema */
+  namespaces?: Record<string, string>;
 }
 
 export interface XSDChoice {
