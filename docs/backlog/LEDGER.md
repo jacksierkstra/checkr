@@ -21,3 +21,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-015 | Validate every alternative of a choice | todo | P1 |
 | CK-016 | Remove the baselined dead code | done | P3 |
 | CK-017 | Check the list items and union members of attributes | todo | P2 |
+| CK-018 | Keep the occurrence of elements inside a group | todo | P1 |
+| CK-019 | Keep an xs:choice inside a group a choice | todo | P1 |
+| CK-020 | Validate a repeated or optional xs:sequence as a unit | todo | P1 |
+| CK-021 | Validate a repeated or optional group reference as a unit | todo | P1 |
