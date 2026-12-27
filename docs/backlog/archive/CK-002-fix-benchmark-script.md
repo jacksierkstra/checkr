@@ -3,7 +3,7 @@ id: CK-002
 title: Make the benchmark script run again
 area: benchmark
 priority: P3
-status: todo
+status: done
 depends_on: []
 required_context: [src/benchmark/run.ts]
 optional_context: []
@@ -50,3 +50,11 @@ None.
 - `node scripts/agent-check.mjs lint`
 
 ## Decision/Outcome
+
+`src/benchmark/run.ts` now builds its fixture locations with `new URL("./fixtures/...", import.meta.url)`,
+which `fs.readFileSync` accepts directly and which works on Node.js 18. The `path` import is gone.
+
+- **Left out:** no check was added. `benchmark` stays explicit-only, so a later break again shows only when
+  someone runs it.
+- **Surprise:** exit 0 alone does not prove a good run. The script catches a rejection with `console.error`
+  and ignores the validation result, so look for the printed timings.
