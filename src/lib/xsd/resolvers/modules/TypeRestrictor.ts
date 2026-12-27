@@ -1,30 +1,11 @@
 import { XSDElement } from "@lib/types/xsd.js";
+import { declaredFields } from "./declaredFields.js";
 import {
   ITypeRestrictor,
   ITypeRegistry,
   IResolutionCache,
   IElementResolver,
 } from "./interfaces.js";
-
-/** What an element declares next to its type. The base type must not replace it. */
-const DECLARATION_FIELDS = [
-  "form",
-  "block",
-  "final",
-  "nillable",
-  "default",
-  "fixed",
-  "inAll",
-  "hasInlineSimpleType",
-] as const satisfies readonly (keyof XSDElement)[];
-
-const declaredFields = (element: XSDElement): Partial<XSDElement> =>
-  Object.fromEntries(
-    DECLARATION_FIELDS.filter((field) => element[field] !== undefined).map((field) => [
-      field,
-      element[field],
-    ]),
-  );
 
 /**
  * Handles resolution of type restrictions
@@ -93,7 +74,8 @@ export class TypeRestrictor implements ITypeRestrictor {
     if (cachedDef) {
       resolvedBaseElement = cachedDef;
     } else {
-      // Resolve the base type
+      // Store it unresolved first, so that a type that contains itself is recognised
+      this.cache.set(cacheKey, baseTypeDef);
       resolvedBaseElement = this.elementResolver.resolveElement({ ...baseTypeDef });
       // Cache it for future use
       this.cache.set(cacheKey, resolvedBaseElement);

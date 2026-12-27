@@ -177,7 +177,9 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 
 ## Known Limitations
 
-- **An inline `xs:complexType` on a nested element is only partly checked.** Its attributes, `xs:simpleContent` and `xs:complexContent` are ignored. A named type, or an inline type on a global element, is checked in full. Tracked as CK-008.
+- **Most recursive schemas are rejected** with a `PARSE_ERROR`: an element, type or group that contains itself. Only recursion inside a derived type can be accepted, and there the repeated element is not checked. A global element whose named derived type contains a child of that same type is still rejected. A group that references itself with no element in between is an invalid schema, so it is always rejected.
+- **`xs:element ref` does not work in the extension of a named type.** Correct documents are rejected; in an inline type it works.
+- **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
 - **Identity constraints throw in Node.js.** `xs:key`, `xs:unique` and `xs:keyref` need `document.evaluate`, which only browsers and jsdom provide. Tracked as CK-010.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **Patterns are run as JavaScript regular expressions.** They are anchored only on elements with an atomic type, and XSD-only syntax fails or throws: class subtraction and `\p{Is...}` blocks everywhere, `\i`, `\c` and `\p{L}` on attributes and lists. Tracked as CK-011.

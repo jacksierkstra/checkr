@@ -12,6 +12,10 @@ import {
  * Core resolver that orchestrates the complete element resolution process
  */
 export class ElementResolver implements IElementResolver {
+  private inProgress = new Set<XSDElement>();
+  /** How many extensions and restrictions the current element is in, itself included */
+  private derivations = 0;
+
   /**
    * Creates a new element resolver
    * @param typeResolver The type resolver for type references
@@ -33,6 +37,14 @@ export class ElementResolver implements IElementResolver {
    * @returns The fully resolved element
    */
   resolveElement(element: XSDElement): XSDElement {
+    const derived = element.extension || element.restriction ? 1 : 0;
+    this.derivations += derived;
+    const resolved = this.resolveParts(element);
+    this.derivations -= derived;
+    return resolved;
+  }
+
+  private resolveParts(element: XSDElement): XSDElement {
     // Create a working copy to avoid mutating the original
     let resolvedElement = { ...element };
 
@@ -96,7 +108,7 @@ export class ElementResolver implements IElementResolver {
     if (resolvedElement.children && resolvedElement.children.length > 0) {
       resolvedElement = {
         ...resolvedElement,
-        children: resolvedElement.children.map((child) => this.resolveElement({ ...child })),
+        children: resolvedElement.children.map((child) => this.resolveNested(child)),
       };
     }
 
@@ -106,12 +118,30 @@ export class ElementResolver implements IElementResolver {
         ...resolvedElement,
         choices: resolvedElement.choices.map((choice: XSDChoice) => ({
           ...choice,
-          elements: choice.elements.map((element) => this.resolveElement({ ...element })),
+          elements: choice.elements.map((element) => this.resolveNested(element)),
         })),
       };
     }
 
     return resolvedElement;
+  }
+
+  /**
+   * Resolves a nested declaration. Inside a derived type, one that contains itself is not checked
+   * from there on. Outside of one it still overflows the stack, which rejects the schema.
+   */
+  private resolveNested(child: XSDElement): XSDElement {
+    if (this.derivations > 0 && this.inProgress.has(child)) {
+      const { name, namespace, form, inAll, minOccurs, maxOccurs } = child;
+      return {
+        ...{ name, namespace, form, inAll, minOccurs, maxOccurs },
+        ...{ mixed: true, allowAnyChild: true, allowAnyAttribute: true },
+      };
+    }
+    this.inProgress.add(child);
+    const resolved = this.resolveElement(child);
+    this.inProgress.delete(child);
+    return resolved;
   }
 
   /**

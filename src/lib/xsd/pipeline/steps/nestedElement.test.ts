@@ -1,10 +1,11 @@
 import { ParseNestedElementsStep } from "./nestedElement";
+import { parseInlineType } from "@lib/xsd/pipeline/steps/inlineType.js";
 
 describe("ParseNestedElementsStep", () => {
   let step: ParseNestedElementsStep;
 
   beforeEach(() => {
-    step = new ParseNestedElementsStep();
+    step = new ParseNestedElementsStep(parseInlineType);
   });
 
   it("should parse nested elements within complexType and sequence", () => {

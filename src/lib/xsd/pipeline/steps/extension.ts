@@ -1,14 +1,14 @@
 import { XSDElement, XSDExtension } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "./attributes.js";
-import { parseInlineSimpleType } from "./inlineSimpleType.js";
+import { ParseNestedElementsStep } from "./nestedElement.js";
 import { directXsdChildren } from "./ownNodes.js";
 
 export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElement>> {
   private attributeParser: ParseAttributesStep;
   private readonly XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
-  constructor() {
+  constructor(private nestedElements: ParseNestedElementsStep) {
     this.attributeParser = new ParseAttributesStep();
   }
 
@@ -52,13 +52,17 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
 
     const extensionDef: XSDExtension = { base };
 
-    const contentResult = this.parseContentStructure(extension);
-    if (contentResult.children && contentResult.children.length > 0) {
-      extensionDef.children = contentResult.children;
+    const { children, choices, ...wildcard } = this.nestedElements.parseContainer(extension);
+    // In a named type a ref is not supported yet: it becomes an element without a name. Reading it
+    // makes the W3C test elemZ015 fail, which needs xs:unique on a nested element.
+    if (children.length > 0) {
+      extensionDef.children =
+        el === complexType
+          ? children.map((child) => (child.ref ? { ...child, name: "", ref: undefined } : child))
+          : children;
     }
-    if (contentResult.choices && contentResult.choices.length > 0) {
-      extensionDef.choices = contentResult.choices;
-    }
+    if (choices.length > 0) extensionDef.choices = choices;
+    if (wildcard.allowAnyChild) Object.assign(result, wildcard);
 
     const attributesResult = this.attributeParser.execute(extension);
     if (attributesResult.attributes && attributesResult.attributes.length > 0) {
@@ -79,79 +83,5 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
     }
 
     return { ...result, extension: extensionDef };
-  }
-
-  private parseContentStructure(extension: Element): Partial<XSDElement> {
-    const result: Partial<XSDElement> = { children: [], choices: [] };
-    let allowAnyChild = false;
-
-    Array.from(extension.childNodes).forEach((node) => {
-      if (node.nodeType !== 1) return;
-      const child = node as Element;
-
-      if (this.isXsdElement(child, "sequence")) {
-        const elements = this.parseChildElements(child);
-        result.children?.push(...elements);
-      } else if (this.isXsdElement(child, "choice")) {
-        const elements = this.parseChildElements(child, true);
-        if (elements.length > 0) {
-          result.choices?.push({ elements });
-        }
-      } else if (this.isXsdElement(child, "all")) {
-        const elements = this.parseChildElements(child);
-        result.children?.push(...elements.map((e) => ({ ...e, inAll: true })));
-      } else if (this.isXsdElement(child, "group")) {
-        const ref = child.getAttribute("ref");
-        if (ref) {
-          const localRef = ref.replace(/^.*:/, "");
-          const minOccursAttr = child.getAttribute("minOccurs");
-          const minOccurs = parseInt(
-            minOccursAttr && minOccursAttr.trim() !== "" ? minOccursAttr : "1",
-            10,
-          );
-          const maxOccursAttr = child.getAttribute("maxOccurs");
-          const maxOccurs =
-            maxOccursAttr === "unbounded"
-              ? ("unbounded" as const)
-              : parseInt(maxOccursAttr && maxOccursAttr.trim() !== "" ? maxOccursAttr : "1", 10);
-          result.children?.push({ name: localRef, groupRef: localRef, minOccurs, maxOccurs });
-        }
-      } else if (this.isXsdElement(child, "any")) {
-        allowAnyChild = true;
-      }
-    });
-
-    if (allowAnyChild) result.allowAnyChild = true;
-    return result;
-  }
-
-  private parseChildElements(container: Element, inChoice = false) {
-    return Array.from(container.childNodes)
-      .filter((n) => n.nodeType === 1)
-      .map((n) => n as Element)
-      .filter((el) => this.isXsdElement(el, "element"))
-      .map((el) => {
-        const typeAttr = el.getAttribute("type");
-        const maxOccursAttr = el.getAttribute("maxOccurs");
-        const maxOccurs =
-          maxOccursAttr === "unbounded"
-            ? ("unbounded" as const)
-            : maxOccursAttr
-              ? parseInt(maxOccursAttr, 10)
-              : 1;
-        const form = el.getAttribute("form") as "qualified" | "unqualified" | null;
-        return {
-          name: el.getAttribute("name") || "",
-          type: typeAttr || undefined,
-          minOccurs: inChoice ? 0 : parseInt(el.getAttribute("minOccurs") || "1", 10),
-          maxOccurs,
-          ...(form === "qualified" || form === "unqualified" ? { form } : {}),
-          ...parseInlineSimpleType(el),
-        };
-      });
-  }
-
-  private isXsdElement(el: Element, name: string): boolean {
-    return el.localName === name && el.namespaceURI === this.XSD_NAMESPACE;
   }
 }

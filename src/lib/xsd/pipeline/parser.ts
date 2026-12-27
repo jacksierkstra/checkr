@@ -4,16 +4,14 @@ import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
 import { ParseEnumerationStep } from "@lib/xsd/pipeline/steps/enumeration.js";
-import { ParseExtensionStep } from "@lib/xsd/pipeline/steps/extension.js";
-import { ParseNestedElementsStep } from "@lib/xsd/pipeline/steps/nestedElement.js";
+import { complexTypeSteps } from "@lib/xsd/pipeline/steps/inlineType.js";
 import { ParseIdentityConstraintsStep } from "@lib/xsd/pipeline/steps/identityConstraints.js";
-import { ParseRestrictionsStep } from "@lib/xsd/pipeline/steps/restriction.js";
 import { ParseRootElementStep } from "@lib/xsd/pipeline/steps/rootElement.js";
-import { ParseSimpleContentStep } from "@lib/xsd/pipeline/steps/simpleContent.js";
 import { ParseListStep } from "@lib/xsd/pipeline/steps/list.js";
 import { ParseUnionStep } from "@lib/xsd/pipeline/steps/union.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
+import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
 export interface XSDParser {
   parse(xsd: string): XSDSchema;
@@ -24,17 +22,15 @@ export class XSDPipelineParserImpl implements XSDParser {
   private assembler: ElementAssembler;
 
   constructor(private xmlParser: XMLParser) {
-    this.pipeline = new PipelineImpl<Element, Partial<XSDElement>>()
-      .addStep(new ParseRootElementStep())
-      .addStep(new ParseIdentityConstraintsStep())
-      .addStep(new ParseEnumerationStep())
-      .addStep(new ParseAttributesStep())
-      .addStep(new ParseNestedElementsStep())
-      .addStep(new ParseRestrictionsStep())
-      .addStep(new ParseExtensionStep())
-      .addStep(new ParseSimpleContentStep())
-      .addStep(new ParseListStep())
-      .addStep(new ParseUnionStep());
+    this.pipeline = new PipelineImpl<Element, Partial<XSDElement>>();
+    [
+      new ParseRootElementStep(),
+      new ParseIdentityConstraintsStep(),
+      new ParseEnumerationStep(),
+      ...complexTypeSteps,
+      new ParseListStep(),
+      new ParseUnionStep(),
+    ].forEach((step) => this.pipeline.addStep(step));
     this.assembler = new ElementAssembler();
   }
 
@@ -312,6 +308,9 @@ export class XSDPipelineParserImpl implements XSDParser {
     isTopLevel: boolean,
   ): XSDAttribute {
     const resolved = { ...attr };
+    if (attr.type && (attr.length ?? attr.minLength ?? attr.maxLength) !== undefined) {
+      resolved.measuredAs = builtinBase(attr.type, schema.types);
+    }
     const effectiveForm =
       resolved.form ?? (isTopLevel ? "qualified" : (schema.attributeFormDefault ?? "unqualified"));
     resolved.namespace = this.resolveNamespace(effectiveForm, schema.targetNamespace, isTopLevel);

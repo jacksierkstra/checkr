@@ -1,11 +1,13 @@
 import { ParseExtensionStep } from "./extension";
+import { ParseNestedElementsStep } from "@lib/xsd/pipeline/steps/nestedElement.js";
+import { parseInlineType } from "@lib/xsd/pipeline/steps/inlineType.js";
 
 describe("ParseExtensionStep", () => {
   let parser: ParseExtensionStep;
   let domParser: DOMParser;
 
   beforeEach(() => {
-    parser = new ParseExtensionStep();
+    parser = new ParseExtensionStep(new ParseNestedElementsStep(parseInlineType));
     domParser = new DOMParser();
   });
 

@@ -1,10 +1,12 @@
 import { ParseRestrictionsStep } from "./restriction";
+import { ParseNestedElementsStep } from "@lib/xsd/pipeline/steps/nestedElement.js";
+import { parseInlineType } from "@lib/xsd/pipeline/steps/inlineType.js";
 
 describe("ParseRestrictionsStep", () => {
   let step: ParseRestrictionsStep;
 
   beforeEach(() => {
-    step = new ParseRestrictionsStep();
+    step = new ParseRestrictionsStep(new ParseNestedElementsStep(parseInlineType));
   });
 
   it("should parse basic restriction with base attribute", () => {

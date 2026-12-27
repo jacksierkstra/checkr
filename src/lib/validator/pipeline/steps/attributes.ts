@@ -2,6 +2,7 @@ import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDAttribute } from "@lib/types/xsd.js";
 import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
+import { valueLength } from "@lib/validator/utils/valueLength.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
@@ -80,33 +81,34 @@ function validateAttrFacets(
     }
   }
 
-  if (attr.length != null && value.length !== attr.length) {
+  const length = valueLength(value, attr.measuredAs);
+  if (attr.length != null && length !== undefined && length !== attr.length) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Attribute '${attrName}' in element <${elementName}> must have length ${attr.length}, but found ${value.length}.`,
+      message: `Attribute '${attrName}' in element <${elementName}> must have length ${attr.length}, but found ${length}.`,
       element: elementName,
       expected: attr.length,
-      actual: value.length,
+      actual: length,
     });
   }
 
-  if (attr.minLength != null && value.length < attr.minLength) {
+  if (attr.minLength != null && length !== undefined && length < attr.minLength) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Attribute '${attrName}' in element <${elementName}> must be at least length ${attr.minLength}, but found ${value.length}.`,
+      message: `Attribute '${attrName}' in element <${elementName}> must be at least length ${attr.minLength}, but found ${length}.`,
       element: elementName,
       expected: attr.minLength,
-      actual: value.length,
+      actual: length,
     });
   }
 
-  if (attr.maxLength != null && value.length > attr.maxLength) {
+  if (attr.maxLength != null && length !== undefined && length > attr.maxLength) {
     errors.push({
       code: "RANGE_VIOLATION",
-      message: `Attribute '${attrName}' in element <${elementName}> must be at most length ${attr.maxLength}, but found ${value.length}.`,
+      message: `Attribute '${attrName}' in element <${elementName}> must be at most length ${attr.maxLength}, but found ${length}.`,
       element: elementName,
       expected: attr.maxLength,
-      actual: value.length,
+      actual: length,
     });
   }
 

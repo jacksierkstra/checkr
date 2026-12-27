@@ -1,7 +1,11 @@
 import { XSDElement, XSDAttribute } from "@lib/types/xsd.js";
 import { IGroupResolver } from "./interfaces.js";
 
+/** Expands the group references of one element. ElementResolver visits its descendants. */
 export class GroupResolver implements IGroupResolver {
+  /** One expansion per reference, so that ElementResolver recognises a group that contains itself */
+  private expansions = new WeakMap<XSDElement, XSDElement[]>();
+
   constructor(
     private schema: {
       groups?: Record<string, XSDElement[]>;
@@ -10,97 +14,60 @@ export class GroupResolver implements IGroupResolver {
   ) {}
 
   resolveGroups(element: XSDElement): XSDElement {
-    return this.resolveElement(element, new Set());
-  }
-
-  private resolveElement(element: XSDElement, stack: Set<string>): XSDElement {
     const resolved: XSDElement = { ...element };
 
     if (resolved.attributes) {
-      resolved.attributes = this.resolveAttributes(resolved.attributes, stack);
+      resolved.attributes = this.resolveAttributes(resolved.attributes, new Set());
     }
-
     if (resolved.children) {
-      resolved.children = this.expandChildren(resolved.children, stack);
+      resolved.children = this.expandChildren(resolved.children);
     }
-
     if (resolved.choices) {
       resolved.choices = resolved.choices.map((choice) => ({
         ...choice,
-        elements: this.expandChildren(choice.elements, stack) ?? [],
+        elements: this.expandChildren(choice.elements),
       }));
     }
-
-    if (resolved.extension) {
-      resolved.extension = {
-        ...resolved.extension,
-        attributes: this.resolveAttributes(resolved.extension.attributes, stack),
-        children: resolved.extension.children
-          ? this.expandChildren(resolved.extension.children, stack)
-          : undefined,
-        choices: resolved.extension.choices?.map((choice) => ({
-          ...choice,
-          elements: this.expandChildren(choice.elements, stack) ?? [],
-        })),
-      };
-    }
-
-    if (resolved.restriction) {
-      resolved.restriction = {
-        ...resolved.restriction,
-        attributes: this.resolveAttributes(resolved.restriction.attributes, stack),
-        children: resolved.restriction.children
-          ? this.expandChildren(resolved.restriction.children, stack)
-          : undefined,
-        choices: resolved.restriction.choices?.map((choice) => ({
-          ...choice,
-          elements: this.expandChildren(choice.elements, stack) ?? [],
-        })),
-      };
-    }
-
     return resolved;
   }
 
-  private expandChildren(
-    children: XSDElement[] | undefined,
-    stack: Set<string>,
-  ): XSDElement[] | undefined {
-    if (!children || children.length === 0) return children;
-
-    return children.flatMap((child) => {
-      if (child.groupRef) {
-        const group = this.schema.groups?.[child.groupRef];
-        if (!group || stack.has(child.groupRef)) {
-          return [child];
-        }
-
-        stack.add(child.groupRef);
-        const expanded = group.flatMap((groupChild) =>
-          this.resolveElement(
-            {
-              ...groupChild,
-              minOccurs: child.minOccurs ?? groupChild.minOccurs,
-              maxOccurs: child.maxOccurs ?? groupChild.maxOccurs,
-              inAll: child.inAll || groupChild.inAll,
-            },
-            stack,
-          ),
-        );
-        stack.delete(child.groupRef);
-        return expanded;
-      }
-
-      return [this.resolveElement(child, stack)];
-    });
+  private expandChildren(children: XSDElement[]): XSDElement[] {
+    return children.flatMap((child) => this.expandGroup(child));
   }
 
-  private resolveAttributes(
-    attributes: XSDAttribute[] | undefined,
-    stack: Set<string>,
-  ): XSDAttribute[] | undefined {
-    if (!attributes || attributes.length === 0) return attributes;
+  private expandGroup(child: XSDElement): XSDElement[] {
+    const group = child.groupRef && this.schema.groups?.[child.groupRef];
+    if (!group) return [child];
 
+    const known = this.expansions.get(child);
+    if (known) return known;
+
+    this.rejectCircularGroup(child.groupRef!);
+    const expanded = group.map((groupChild) => ({
+      ...groupChild,
+      minOccurs: child.minOccurs ?? groupChild.minOccurs,
+      maxOccurs: child.maxOccurs ?? groupChild.maxOccurs,
+      inAll: child.inAll || groupChild.inAll,
+    }));
+    this.expansions.set(child, expanded);
+    return expanded;
+  }
+
+  /** ADR-026: a group that references itself with no element in between rejects the schema. */
+  private rejectCircularGroup(name: string): void {
+    const seen = new Set<string>();
+    const pending = [name];
+    for (let current = pending.pop(); current; current = pending.pop()) {
+      const refs = (this.schema.groups?.[current] ?? []).flatMap((el) => el.groupRef ?? []);
+      if (refs.includes(name)) {
+        throw new Error(`Circular group reference: "${name}" contains itself.`);
+      }
+      pending.push(...refs.filter((ref) => !seen.has(ref)));
+      refs.forEach((ref) => seen.add(ref));
+    }
+  }
+
+  private resolveAttributes(attributes: XSDAttribute[], stack: Set<string>): XSDAttribute[] {
     return attributes.flatMap((attr) => {
       if (!attr.attributeGroupRef) {
         return [attr];
@@ -112,9 +79,7 @@ export class GroupResolver implements IGroupResolver {
       }
 
       stack.add(attr.attributeGroupRef);
-      const expanded = group.flatMap(
-        (groupAttr) => this.resolveAttributes([groupAttr], stack) ?? [],
-      );
+      const expanded = this.resolveAttributes(group, stack);
       stack.delete(attr.attributeGroupRef);
       return expanded.length > 0 ? expanded : [attr];
     });

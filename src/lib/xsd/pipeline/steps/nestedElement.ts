@@ -1,10 +1,11 @@
 import { XSDElement, XSDChoice } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
-import { parseInlineSimpleType } from "./inlineSimpleType.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
 export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XSDElement>> {
+  constructor(private parseInlineType: (element: Element) => Partial<XSDElement>) {}
+
   execute(el: Element): Partial<XSDElement> {
     let result = {
       children: [] as XSDElement[],
@@ -69,7 +70,8 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
       : { children: result.children, choices: result.choices };
   }
 
-  private parseContainer(
+  /** The content model of a complexType, extension, restriction, group or model group. */
+  parseContainer(
     el: Element,
     isInChoice: boolean = false,
     isInAll: boolean = false,
@@ -264,20 +266,7 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     const fixedAttr = el.getAttribute("fixed");
     if (fixedAttr !== null) xsdElement.fixed = fixedAttr;
 
-    const inlineComplexType = Array.from(el.childNodes)
-      .filter((n) => this.isXsdElement(n as Element, "complexType"))
-      .map((n) => n as Element)[0];
-    if (inlineComplexType) {
-      const res = this.parseContainer(inlineComplexType, false);
-      if (res.children.length > 0) xsdElement.children = res.children;
-      if (res.choices.length > 0) xsdElement.choices = res.choices;
-      if (res.allowAnyChild) {
-        xsdElement.allowAnyChild = true;
-        if (res.anyProcessContents) xsdElement.anyProcessContents = res.anyProcessContents;
-        if (res.anyNamespace) xsdElement.anyNamespace = res.anyNamespace;
-      }
-    }
-    return { ...xsdElement, ...parseInlineSimpleType(el) };
+    return { ...xsdElement, ...this.parseInlineType(el) };
   }
 
   private isXsdElement(el: Element, name: string): boolean {

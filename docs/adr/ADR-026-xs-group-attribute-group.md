@@ -58,5 +58,5 @@ Add support for `xs:group` and `xs:attributeGroup` by introducing a two-phase pa
 - **Positive:** Schemas using named groups can be validated correctly.
 - **Positive:** The `GroupExpanderModule` integrates cleanly into the existing resolver pipeline with no changes to `ValidatorImpl`.
 - **Negative:** `XSDSchema` grows two new maps; implementations that construct `XSDSchema` objects manually (e.g., in tests) may need updating.
-- **Negative:** Group expansion increases resolution-phase complexity. Circular group references must be detected and rejected (emit `PARSE_ERROR`).
+- **Negative:** Group expansion increases resolution-phase complexity. Circular group references must be detected and rejected (emit `PARSE_ERROR`). This means a group that references itself with no element in between, directly or through other groups. XSD allows a group to contain itself through a nested element.
 - **Negative:** The two-phase parse is a conceptual departure from the current single-pass pipeline. Clear documentation of the order of operations is essential.

@@ -6,7 +6,7 @@ This is the most common change to this codebase. Follow these steps in order:
 Add any new properties to `XSDElement`, `XSDRestriction`, `XSDExtension`, or introduce a new interface if needed. This is the source of truth for what the library understands.
 
 **2. Add an XSD parsing step** (`src/lib/xsd/pipeline/steps/`)  
-Create a new class implementing `PipelineStep<Element, Partial<XSDElement>>`. The `execute` method receives a raw DOM `Element` and must return **only the fields it is responsible for** as a `Partial<XSDElement>`. Do not return a full object. Register it in `XSDPipelineParserImpl` by calling `.addStep(new YourStep())`.
+Create a new class implementing `PipelineStep<Element, Partial<XSDElement>>`. The `execute` method receives a raw DOM `Element` and must return **only the fields it is responsible for** as a `Partial<XSDElement>`. Do not return a full object. Register a step that reads a `complexType` in `complexTypeSteps` (`src/lib/xsd/pipeline/steps/inlineType.ts`), which runs for global and nested elements. Add any other step to the list in the `XSDPipelineParserImpl` constructor; it runs only for top-level schema nodes.
 
 **3. Add a validation step if needed** (`src/lib/validator/pipeline/steps/`)  
 If the new feature requires runtime validation, create a function matching `NodeValidationStep = (node: Element, schema: XSDElement) => ValidationError[]` or `GlobalValidationStep = (nodes: Element[], schema: XSDElement) => ValidationError[]`. Register node-level steps in `ValidatorImpl`'s `nodePipeline`, occurrence-style steps in `globalPipeline`.

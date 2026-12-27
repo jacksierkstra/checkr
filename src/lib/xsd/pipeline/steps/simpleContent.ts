@@ -60,6 +60,11 @@ export class ParseSimpleContentStep implements PipelineStep<Element, Partial<XSD
       });
     }
 
+    // The base is a named type: TypeExtender adds its attributes
+    if (!base.startsWith("xs:")) {
+      result.extension = { base, simpleContent: true, attributes: result.attributes };
+    }
+
     return result;
   }
 

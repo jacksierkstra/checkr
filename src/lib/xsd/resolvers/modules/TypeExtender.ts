@@ -1,4 +1,5 @@
 import { XSDElement } from "@lib/types/xsd.js";
+import { declaredFields } from "./declaredFields.js";
 import {
   ITypeExtender,
   ITypeRegistry,
@@ -6,6 +7,23 @@ import {
   IPropertyMerger,
   IElementResolver,
 } from "./interfaces.js";
+
+/** What the extension adds to its base next to children, choices and attributes. */
+const ownContentFields = (element: XSDElement, base: XSDElement): Partial<XSDElement> => {
+  const own: Partial<XSDElement> = {};
+  if (element.mixed !== undefined) own.mixed = element.mixed;
+  if (element.allowAnyChild && !base.allowAnyChild) {
+    own.allowAnyChild = true;
+    own.anyProcessContents = element.anyProcessContents;
+    own.anyNamespace = element.anyNamespace;
+  }
+  if (element.allowAnyAttribute && !base.allowAnyAttribute) {
+    own.allowAnyAttribute = true;
+    own.anyAttributeProcessContents = element.anyAttributeProcessContents;
+    own.anyAttributeNamespace = element.anyAttributeNamespace;
+  }
+  return own;
+};
 
 /**
  * Handles resolution of type extensions
@@ -58,31 +76,27 @@ export class TypeExtender implements ITypeExtender {
       };
     }
 
-    // Check if this base type is already in the cache
-    const cacheKey = this.cache.generateKey(baseTypeName);
-    let resolvedBaseElement: XSDElement;
+    const resolvedBaseElement = this.resolveBase(baseTypeName, baseTypeDef);
+    const attributes = this.merger.mergeAttributes(
+      resolvedBaseElement.attributes,
+      element.extension.attributes,
+    );
 
-    const cachedDef = this.cache.get(cacheKey);
-    if (cachedDef) {
-      resolvedBaseElement = cachedDef;
-    } else {
-      // Resolve the base type
-      resolvedBaseElement = this.elementResolver.resolveElement({ ...baseTypeDef });
-      // Cache it for future use
-      this.cache.set(cacheKey, resolvedBaseElement);
+    if (element.extension.simpleContent) {
+      const allowAnyAttribute = element.allowAnyAttribute || resolvedBaseElement.allowAnyAttribute;
+      return { ...element, attributes, allowAnyAttribute, extension: undefined };
     }
 
     // Merge: Start with base properties, add extension properties
     return {
       ...resolvedBaseElement,
+      ...declaredFields(element),
+      ...ownContentFields(element, resolvedBaseElement),
       name: element.name,
       namespace: element.namespace,
       children: [...(resolvedBaseElement.children || []), ...(element.extension.children || [])],
       choices: [...(resolvedBaseElement.choices || []), ...(element.extension.choices || [])],
-      attributes: this.merger.mergeAttributes(
-        resolvedBaseElement.attributes,
-        element.extension.attributes,
-      ),
+      attributes,
       minOccurs: element.minOccurs,
       maxOccurs: element.maxOccurs,
       extension: undefined, // Clear processing flags
@@ -90,6 +104,18 @@ export class TypeExtender implements ITypeExtender {
       type: resolvedBaseElement.type,
       abstract: element.abstract !== undefined ? element.abstract : undefined,
     };
+  }
+
+  private resolveBase(baseTypeName: string, baseTypeDef: XSDElement): XSDElement {
+    const cacheKey = this.cache.generateKey(baseTypeName);
+    const cachedDef = this.cache.get(cacheKey);
+    if (cachedDef) return cachedDef;
+
+    // Store it unresolved first, so that a type that contains itself is recognised
+    this.cache.set(cacheKey, baseTypeDef);
+    const resolved = this.elementResolver.resolveElement({ ...baseTypeDef });
+    this.cache.set(cacheKey, resolved);
+    return resolved;
   }
 
   private blocksExtension(final?: string): boolean {

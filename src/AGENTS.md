@@ -28,7 +28,7 @@ Query by XSD namespace URI and local name. For a node's own children, use the he
 
 Never add a `getElementsByTagName("xs:sequence")` fallback: the prefix is the author's choice, and the
 fallback can match unrelated elements. To check one element's identity, follow
-`ParseExtensionStep.isXsdElement()`. Use the global DOM types (`Element`, `Document`); they need no import.
+`ParseNestedElementsStep.isXsdElement()`. Use the global DOM types (`Element`, `Document`); they need no import.
 
 ## Structure
 

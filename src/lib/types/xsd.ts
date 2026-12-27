@@ -98,6 +98,8 @@ export interface XSDElement {
 
 export interface XSDExtension {
   base: string;
+  /** True for xs:simpleContent: only the attributes of the base are inherited, its value type is not */
+  simpleContent?: boolean;
   children?: XSDElement[];
   choices?: XSDChoice[];
   attributes?: XSDAttribute[];
@@ -138,6 +140,8 @@ export interface XSDAttribute {
   ref?: string;
   /** When set, this attribute is a placeholder for a globally declared attributeGroup with this name */
   attributeGroupRef?: string;
+  /** The built-in type behind `type`, under the xs: prefix, when a length facet has to measure a value */
+  measuredAs?: string;
   enumeration?: string[];
   pattern?: string;
   minLength?: number;
