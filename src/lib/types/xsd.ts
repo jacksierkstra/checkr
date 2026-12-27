@@ -9,7 +9,8 @@ export interface XSDSchema {
   finalDefault?: string;
   elements: XSDElement[];
   types: { [typeName: string]: XSDElement }; // Global complexType definitions
-  groups?: { [name: string]: XSDElement[] };
+  /** Global xs:group definitions, each with its content in `children` and `choices` */
+  groups?: { [name: string]: XSDElement };
   attributeGroups?: { [name: string]: XSDAttribute[] };
   /** Top-level xs:attribute declarations, keyed by name */
   globalAttributes?: { [name: string]: XSDAttribute };
@@ -171,4 +172,6 @@ export interface XSDChoice {
   maxOccurs?: number | "unbounded";
   /** true when this group was a xs:sequence with non-default group-level occurrence */
   isSequence?: boolean;
+  /** Members of `elements` that are one alternative together: those of an xs:sequence inside the choice */
+  sequences?: XSDElement[][];
 }

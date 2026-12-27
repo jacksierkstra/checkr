@@ -1,4 +1,4 @@
-import { XSDElement, XSDAttribute, XSDChoice, XSDSchema } from "@lib/types/xsd.js";
+import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { XSDParser } from "@lib/xsd/parser.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
@@ -14,15 +14,6 @@ import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeRefe
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
 import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
-
-/**
- * The elements of a choice in a group, stored as one flat list. Alternatives parse as optional; without
- * the choice around them that would let a document omit them all, so each occurs as often as the reference (CK-019).
- */
-const groupElements = (choice: XSDChoice): XSDElement[] =>
-  choice.isSequence
-    ? choice.elements
-    : choice.elements.map((element) => ({ ...element, minOccurs: 1, maxOccurs: 1 }));
 
 export class XSDPipelineParserImpl implements XSDParser {
   private pipeline: Pipeline<Element, Partial<XSDElement>>;
@@ -87,14 +78,11 @@ export class XSDPipelineParserImpl implements XSDParser {
 
     const groupPartials = groupNodes.map((el) => this.pipeline.execute(el));
     const groupsMerged = this.assembler.mergePartialElements(groupPartials);
-    const groupsMap: { [key: string]: XSDElement[] } = {};
+    const groupsMap: { [key: string]: XSDElement } = {};
     groupsMerged
       .filter((group): group is XSDElement => group.name !== undefined)
       .forEach((groupDef) => {
-        groupsMap[groupDef.name] = [
-          ...(groupDef.children || []),
-          ...(groupDef.choices?.flatMap(groupElements) || []),
-        ];
+        groupsMap[groupDef.name] = groupDef;
       });
 
     const attributeGroupPartials = attributeGroupNodes.map((el) => this.pipeline.execute(el));
@@ -159,7 +147,7 @@ export class XSDPipelineParserImpl implements XSDParser {
 
     const namespaceAppliedElements = this.applyNamespaces(enrichedElements, schema);
     const namespaceAppliedTypes = this.applyNamespacesOnMap(typesMap, schema);
-    const namespaceAppliedGroups = this.applyNamespacesOnGroupMap(groupsMap, schema);
+    const namespaceAppliedGroups = this.applyNamespacesOnMap(groupsMap, schema);
     const namespaceAppliedAttributeGroups = this.applyNamespacesOnAttributeGroupMap(
       attributeGroupsMap,
       schema,
@@ -186,18 +174,6 @@ export class XSDPipelineParserImpl implements XSDParser {
       Object.entries(items).map(([key, value]) => [
         key,
         this.applyNamespaceToElement(value, schema, true),
-      ]),
-    );
-  }
-
-  private applyNamespacesOnGroupMap(
-    items: { [key: string]: XSDElement[] },
-    schema: XSDSchema,
-  ): { [key: string]: XSDElement[] } {
-    return Object.fromEntries(
-      Object.entries(items).map(([key, value]) => [
-        key,
-        value.map((el) => this.applyNamespaceToElement(el, schema, false)),
       ]),
     );
   }

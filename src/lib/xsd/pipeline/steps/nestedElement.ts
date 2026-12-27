@@ -78,12 +78,15 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
   ): {
     children: XSDElement[];
     choices: XSDChoice[];
+    /** What XSDChoice.sequences holds; only set when `el` is a choice */
+    sequences?: XSDElement[][];
     allowAnyChild: boolean;
     anyProcessContents?: "strict" | "lax" | "skip";
     anyNamespace?: string;
   } {
     let children: XSDElement[] = [];
     let choices: XSDChoice[] = [];
+    const sequences: XSDElement[][] = [];
     let allowAnyChild = false;
     let anyProcessContents: "strict" | "lax" | "skip" | undefined;
     let anyNamespace: string | undefined;
@@ -114,6 +117,7 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
         } else {
           children.push(...res.children);
           choices.push(...res.choices);
+          if (isInChoice) sequences.push(res.children);
         }
         if (res.allowAnyChild) allowAnyChild = true;
       } else if (this.isXsdElement(child, "choice")) {
@@ -121,8 +125,13 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
         const choiceMaxOccurs = this.parseMaxOccurrence(child.getAttribute("maxOccurs"), 1);
 
         const res = this.parseContainer(child, true, isInAll);
-        if (res.children.length > 0) {
+        if (isInChoice && choiceMinOccurs === 1 && choiceMaxOccurs === 1) {
+          // A choice between choices is one choice between all their alternatives
+          children.push(...res.children);
+          sequences.push(...(res.sequences ?? []));
+        } else if (res.children.length > 0) {
           const entry: XSDChoice = { elements: res.children };
+          if (res.sequences?.length) entry.sequences = res.sequences;
           if (choiceMinOccurs !== 1) entry.minOccurs = choiceMinOccurs;
           if (choiceMaxOccurs !== 1) entry.maxOccurs = choiceMaxOccurs;
           choices.push(entry);
@@ -170,7 +179,8 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
       }
     });
 
-    return { children, choices, allowAnyChild, anyProcessContents, anyNamespace };
+    const content = { children, choices, allowAnyChild, anyProcessContents, anyNamespace };
+    return isInChoice ? { ...content, sequences } : content;
   }
 
   private parseOccurrence(attr: string | null, defaultVal: number): number {

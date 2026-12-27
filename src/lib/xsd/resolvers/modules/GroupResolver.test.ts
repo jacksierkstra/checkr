@@ -7,10 +7,13 @@ describe("GroupResolver", () => {
       elements: [],
       types: {},
       groups: {
-        nameGroup: [
-          { name: "first", type: "xs:string" },
-          { name: "last", type: "xs:string" },
-        ],
+        nameGroup: {
+          name: "nameGroup",
+          children: [
+            { name: "first", type: "xs:string" },
+            { name: "last", type: "xs:string" },
+          ],
+        },
       },
       attributeGroups: {
         metaAttrs: [{ name: "lang", type: "xs:string" }],

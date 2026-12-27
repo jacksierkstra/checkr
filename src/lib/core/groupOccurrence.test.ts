@@ -44,11 +44,4 @@ describe("the occurrence of an element in a group", () => {
       element("x", groupRef('minOccurs="0" maxOccurs="2"')) + element("y", groupRef());
     expect(codes(xml, `<xs:element name="c"/>${OPTIONAL_D}`, content)).toEqual(expected);
   });
-
-  it("does not make the alternatives of a choice optional", () => {
-    const group = '<xs:choice><xs:element name="c"/><xs:element name="d"/></xs:choice>';
-    expect(codes("<r/>", group, groupRef())).toEqual([REQUIRED, REQUIRED]);
-    expect(codes("<r/>", group, groupRef('minOccurs="0"'))).toEqual([]);
-    expect(codes("<r><c/><c/><d/></r>", group, groupRef('maxOccurs="unbounded"'))).toEqual([]);
-  });
 });

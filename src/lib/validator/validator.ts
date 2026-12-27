@@ -40,6 +40,20 @@ const choiceMembers = (choice: XSDChoice): XSDElement[] =>
         .filter((el) => el.hasInlineSimpleType)
         .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
 
+/** How often the choice is made; the members of a sequence inside it are one selection, in their order. */
+const countSelections = (node: Element, { elements, sequences = [] }: XSDChoice): number => {
+  let previous: string | undefined;
+  return directChildElements(node).filter((child) => {
+    const name = elements.find((el) => matchesSchemaElement(child, el))?.name;
+    const continues = sequences.some((members) => {
+      const before = members.findIndex((member) => member.name === previous);
+      return before >= 0 && members.findIndex((member) => member.name === name) > before;
+    });
+    previous = name;
+    return name !== undefined && !continues;
+  }).length;
+};
+
 export interface Validator {
   validate(xml: string, xsd: string): ValidationResult;
   validateAsync(xml: string, xsd: string): Promise<ValidationResult>;
@@ -221,12 +235,7 @@ export class ValidatorImpl implements Validator {
       return this.validateSequenceGroup(node, choice.elements, minOccurs, maxOccurs);
     }
 
-    // Count how many total child elements from the choice alternatives are present
-    const matches = choice.elements.reduce((count, el) => {
-      return (
-        count + directChildElements(node).filter((child) => matchesSchemaElement(child, el)).length
-      );
-    }, 0);
+    const matches = countSelections(node, choice);
 
     const maxOk = maxOccurs === "unbounded" || matches <= maxOccurs;
     if (matches >= minOccurs && maxOk) return [];

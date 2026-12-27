@@ -3,7 +3,7 @@ id: CK-019
 title: Keep an xs:choice inside a group a choice
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-018]
 required_context: [src/lib/xsd/pipeline/parser.ts, src/lib/xsd/resolvers/modules/GroupResolver.ts, src/AGENTS.md]
 optional_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, docs/adr/ADR-026-xs-group-attribute-group.md]
@@ -74,3 +74,29 @@ May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (hence 
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`XSDSchema.groups` now holds the parsed group itself, an `XSDElement` with `children` and `choices`. `GroupResolver`
+adds both to the referencing element, also for a group in a group, and multiplies their occurrence with that of the
+reference. `groupElements` in `parser.ts` is gone. Tests: `src/lib/core/groupChoice.test.ts`, which runs each row in
+a group, in a group in a group, and inline. W3C: 79 tests fixed, none newly failing; the baseline is shrunk.
+
+More than the brief lists, because it was needed:
+
+- Inline choices changed too. Keeping the choice made three W3C tests fail that passed by accident, on constructs that
+  also went wrong inline. A choice nested in a choice, without an occurrence of its own, is now folded into the outer
+  one. An `xs:sequence` in a choice counts as one selection when its elements are in order (`XSDChoice.sequences`,
+  counted by `countSelections` in `validator.ts`).
+- An `xs:any` in a group now reaches the referencing element, as "the same as inline" asks.
+
+What would surprise you:
+
+- Next to other alternatives, a group reference in a choice adds its elements to that choice. When the group holds a
+  choice with its own occurrence, or a sequence with a choice in it, this differs from inline, where such a choice is
+  required next to the others. Copying that would reject documents that are accepted today.
+- Elements of a choice in a group are no longer in `children`, so their position is not checked, as inline.
+- A sequence in a choice may miss required elements: `<a/>` was accepted before, and `<a/><b/>` without `c` now is too.
+- Expansions are cached per reference and per choice. `ElementResolver` recognises recursion by object identity, so do
+  not build new elements on each call.
+
+Release as `fix:`, visible in both directions, for groups and for inline choices. Left out: checking the chosen
+alternative (CK-015) and repeated or optional references as a unit (CK-021).
