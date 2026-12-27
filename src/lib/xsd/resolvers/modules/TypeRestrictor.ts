@@ -1,5 +1,6 @@
 import { XSDElement } from "@lib/types/xsd.js";
-import { declaredFields } from "./declaredFields.js";
+import { declaredFields, facetFields } from "./declaredFields.js";
+import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import {
   ITypeRestrictor,
   ITypeRegistry,
@@ -38,7 +39,7 @@ export class TypeRestrictor implements ITypeRestrictor {
     // xs:anyType is the XSD ur-type — restriction is always valid; apply facets and content directly
     if (baseTypeName === "xs:anyType") {
       const result: XSDElement = { ...element };
-      this.applyRestrictionFacets(result, element);
+      Object.assign(result, facetFields(element.restriction));
       if (element.restriction.children !== undefined)
         result.children = element.restriction.children;
       if (element.restriction.choices !== undefined) result.choices = element.restriction.choices;
@@ -61,7 +62,8 @@ export class TypeRestrictor implements ITypeRestrictor {
     if (!baseTypeDef) {
       // Base type not found, apply restriction facets directly
       const resultOnError = { ...element };
-      this.applyRestrictionFacets(resultOnError, element);
+      Object.assign(resultOnError, facetFields(element.restriction));
+      resultOnError.measuredAs = builtinBase(baseTypeName, {});
       resultOnError.restriction = undefined;
       return resultOnError;
     }
@@ -83,7 +85,7 @@ export class TypeRestrictor implements ITypeRestrictor {
 
     // Start with resolved base and apply restriction facets
     const result = { ...resolvedBaseElement };
-    this.applyRestrictionFacets(result, element);
+    Object.assign(result, facetFields(element.restriction));
 
     // If the restriction defines its own content model, it replaces the base's
     if (element.restriction!.children !== undefined) {
@@ -123,22 +125,6 @@ export class TypeRestrictor implements ITypeRestrictor {
       restriction: undefined,
       abstract: element.abstract !== undefined ? element.abstract : resolvedBaseElement.abstract,
     };
-  }
-
-  private applyRestrictionFacets(target: XSDElement, source: XSDElement): void {
-    const r = source.restriction!;
-    if (r.enumeration) target.enumeration = r.enumeration;
-    if (r.pattern !== undefined) target.pattern = r.pattern;
-    if (r.minLength !== undefined) target.minLength = r.minLength;
-    if (r.maxLength !== undefined) target.maxLength = r.maxLength;
-    if (r.length !== undefined) target.length = r.length;
-    if (r.minInclusive !== undefined) target.minInclusive = r.minInclusive;
-    if (r.maxInclusive !== undefined) target.maxInclusive = r.maxInclusive;
-    if (r.minExclusive !== undefined) target.minExclusive = r.minExclusive;
-    if (r.maxExclusive !== undefined) target.maxExclusive = r.maxExclusive;
-    if (r.totalDigits !== undefined) target.totalDigits = r.totalDigits;
-    if (r.fractionDigits !== undefined) target.fractionDigits = r.fractionDigits;
-    if (r.whiteSpace !== undefined) target.whiteSpace = r.whiteSpace;
   }
 
   private blocksRestriction(final?: string): boolean {

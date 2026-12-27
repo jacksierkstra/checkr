@@ -1,6 +1,6 @@
 import { XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
-import { ownSimpleType } from "./ownNodes.js";
+import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
@@ -9,7 +9,7 @@ export class ParseEnumerationStep implements PipelineStep<Element, Partial<XSDEl
     const simpleType = ownSimpleType(el);
     if (!simpleType) return {};
 
-    const restriction = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
+    const restriction = directXsdChildren(simpleType, "restriction")[0];
     if (!restriction) return {};
 
     const enumNodes = restriction.getElementsByTagNameNS(XSD_NAMESPACE, "enumeration");

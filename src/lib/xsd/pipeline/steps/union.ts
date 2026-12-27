@@ -1,18 +1,24 @@
 import { XSDElement } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { parseRestrictionFacets } from "./facetParser.js";
-import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
-
-const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+import { directXsdChildren, ownSimpleType, ownVariety } from "./ownNodes.js";
 
 type InlineMember = NonNullable<XSDElement["unionInlineMembers"]>[number];
+
+/** A member that is itself a list or union gets no type, so that it accepts every value. */
+const parseMember = (simpleType: Element): InlineMember => {
+  const restriction = directXsdChildren(simpleType, "restriction")[0];
+  if (!restriction) return {};
+  const base = restriction.getAttribute("base") ?? undefined;
+  return { type: base, ...parseRestrictionFacets(restriction) };
+};
 
 export class ParseUnionStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
     const simpleType = ownSimpleType(el);
     if (!simpleType) return {};
 
-    const unionEl = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "union")[0] as Element;
+    const unionEl = ownVariety(simpleType, "union");
     if (!unionEl) return {};
 
     const result: Partial<XSDElement> = {};
@@ -28,30 +34,9 @@ export class ParseUnionStep implements PipelineStep<Element, Partial<XSDElement>
     const inlineSimpleTypes = directXsdChildren(unionEl, "simpleType");
 
     if (inlineSimpleTypes.length > 0) {
-      const inlineMembers: InlineMember[] = inlineSimpleTypes
-        .map((st) => this.parseInlineSimpleType(st))
-        .filter((m): m is InlineMember => m !== null);
-      if (inlineMembers.length > 0) result.unionInlineMembers = inlineMembers;
+      result.unionInlineMembers = inlineSimpleTypes.map(parseMember);
     }
 
     return result;
-  }
-
-  private parseInlineSimpleType(simpleType: Element): InlineMember | null {
-    const restriction = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
-    if (!restriction) return null;
-
-    const base = restriction.getAttribute("base");
-    if (!base) return null;
-
-    const member: InlineMember = { type: base };
-    const facets = parseRestrictionFacets(restriction);
-    if (facets.enumeration) member.enumeration = facets.enumeration;
-    if (facets.pattern !== undefined) member.pattern = facets.pattern;
-    if (facets.minInclusive !== undefined) member.minInclusive = facets.minInclusive;
-    if (facets.maxInclusive !== undefined) member.maxInclusive = facets.maxInclusive;
-    if (facets.minExclusive !== undefined) member.minExclusive = facets.minExclusive;
-    if (facets.maxExclusive !== undefined) member.maxExclusive = facets.maxExclusive;
-    return member;
   }
 }

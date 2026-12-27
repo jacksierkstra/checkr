@@ -1,5 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
+import { isUnion } from "@lib/validator/pipeline/steps/type.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
@@ -102,7 +103,7 @@ export function resolveXsiType(
   const derivationKind: "extension" | "restriction" | undefined =
     candidateType.extension !== undefined
       ? "extension"
-      : candidateType.restriction !== undefined
+      : candidateType.restriction || candidateType.listItemType || isUnion(candidateType)
         ? "restriction"
         : undefined;
 

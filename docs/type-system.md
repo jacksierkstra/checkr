@@ -165,11 +165,11 @@ The type system is integrated into the validation pipeline architecture:
 
 ### List types (`xs:list`)
 
-An element can have `listItemType` set to an XSD built-in type. The validator splits the text content on whitespace and validates each token against the item type. Length facets (`xs:length`, `xs:minLength`, `xs:maxLength`) apply to the token count; `xs:enumeration` and `xs:pattern` apply to the full whitespace-joined value.
+An element can have `listItemType` set to an XSD built-in type, and `listItemFacets` when the item type is an inline `xs:simpleType`. The validator splits the text content on whitespace and validates each token against the item type. Length facets (`xs:length`, `xs:minLength`, `xs:maxLength`) apply to the token count; `xs:enumeration` and `xs:pattern` apply to the full whitespace-joined value.
 
 ### Union types (`xs:union`)
 
-An element can carry `unionMemberTypes` (a list of named types from `memberTypes=`) or `unionInlineMembers` (anonymous inline `xs:simpleType` children). The validator tries each member in order and passes if any member type accepts the value.
+An element can carry `unionMemberTypes` (a list of named types from `memberTypes=`) or `unionInlineMembers` (anonymous inline `xs:simpleType` children). The validator tries each member in order and passes if any member type accepts the value. `xs:enumeration` and `xs:pattern` on a restriction of the union apply to the value as well.
 
 ### `xs:simpleContent` restriction
 
@@ -183,7 +183,8 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **Identity constraints reject some correct documents.** An `xs:keyref` with several fields never finds its key, and an `xs:key` whose selector matches nothing is an error. An `xs:key` that lacks only some of its fields is accepted.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
-- **A named simple type loses facets on elements.** `length`, `whiteSpace`, `xs:list` and `xs:union` are dropped; the same type written inline is checked. Tracked as CK-012.
+- **A type that is not under the `xs:` prefix is checked in part.** Facets of a restriction of `xsd:int` or an unprefixed `int` apply, except the range and digit facets, but the value itself is not checked. Only a nested inline type is checked in full.
+- **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **A named simple type on an attribute is not checked.** Any value is accepted; an inline type is checked. Tracked as CK-014.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

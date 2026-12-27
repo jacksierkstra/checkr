@@ -10,7 +10,6 @@ import {
   NodeValidationPipelineImpl,
 } from "@lib/validator/pipeline/node.js";
 import { validateAttributes } from "@lib/validator/pipeline/steps/attributes.js";
-import { validateConstraints } from "@lib/validator/pipeline/steps/constraints.js";
 import { validateElementFixed } from "@lib/validator/pipeline/steps/elementFixed.js";
 import { validateAllChildren } from "@lib/validator/pipeline/steps/allChildren.js";
 import { validateMixedContent } from "@lib/validator/pipeline/steps/mixedContent.js";
@@ -63,7 +62,6 @@ export class ValidatorImpl implements Validator {
       .addStep(validateMixedContent)
       .addStep(validateAllChildren)
       .addStep(validateAttributes)
-      .addStep(validateConstraints)
       .addStep(validateRequiredChildren)
       .addStep(validateUnexpectedElements)
       .addStep(validateSequenceOrder);

@@ -7,6 +7,9 @@ import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
+/** The built-in types that do not trim a value. Only the length facets take that into account. */
+const UNTRIMMED_TYPES = ["xs:string", "xs:normalizedString"];
+
 function normalizeWhiteSpace(raw: string, mode: "preserve" | "replace" | "collapse"): string {
   switch (mode) {
     case "preserve":
@@ -32,11 +35,14 @@ export const validateType: NodeValidationStep = (node, schema) => {
   if (isNil(node)) return validateNil(text, schema);
   if (schema.listItemType) return validateList(text.trim(), schema, schema.listItemType);
   if (isUnion(schema)) return validateUnion(text, schema);
-  return validateScalar(text, schema);
+
+  const type = schema.measuredAs ?? schema.type ?? "";
+  const keepsSpace = !whiteSpaceMode && UNTRIMMED_TYPES.includes(type);
+  return validateScalar(text, schema, keepsSpace ? rawText : text);
 };
 
 /** Whether the element says it is empty on purpose, so that its type does not apply. */
-export function isNil(node: Element): boolean {
+function isNil(node: Element): boolean {
   return (
     node.getAttributeNS(XSI_NAMESPACE, "nil") === "true" || node.getAttribute("xsi:nil") === "true"
   );
@@ -67,7 +73,11 @@ function validateNil(text: string, schema: XSDElement): ValidationError[] {
 function validateList(text: string, schema: XSDElement, itemType: string): ValidationError[] {
   const items = text ? text.split(/\s+/) : [];
   const errors: ValidationError[] = items
-    .filter((item) => validateScalar(item, { name: schema.name, type: itemType }).length > 0)
+    .filter(
+      (item) =>
+        validateScalar(item, { name: schema.name, type: itemType, ...schema.listItemFacets })
+          .length > 0,
+    )
     .map((item) => ({
       code: "TYPE_MISMATCH",
       message: `Element <${schema.name}> list item '${item}' is invalid for type ${itemType}.`,
@@ -119,41 +129,40 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
   }
 }
 
-/** Inline members count only next to a type or named members. Without either, nothing is checked. */
 export function isUnion(schema: XSDElement): boolean {
-  if (schema.unionMemberTypes?.length) return true;
-  return Boolean(schema.unionInlineMembers?.length && (schema.unionMemberTypes || schema.type));
+  return Boolean(schema.unionMemberTypes?.length || schema.unionInlineMembers?.length);
 }
 
-/** The value must fit at least one member type, named or inline. */
+/** The value must fit at least one member type, named or inline, and the facets of the union itself. */
 function validateUnion(text: string, schema: XSDElement): ValidationError[] {
   const members = [
     ...(schema.unionMemberTypes ?? []).map((type) => ({ type })),
     ...(schema.unionInlineMembers ?? []),
   ];
   const value = text.trim();
+  const errors: ValidationError[] = [];
+  validateEnumeration(value, schema, errors);
+  validatePattern(value, schema, errors);
   if (members.some((member) => !validateScalar(value, { name: schema.name, ...member }).length)) {
-    return [];
+    return errors;
   }
   const memberDesc = members.map((member) => member.type ?? "anonymous").join(", ");
-  return [
-    {
-      code: "TYPE_MISMATCH",
-      message: `Element <${schema.name}> value "${text}" does not match any of the union member types [${memberDesc}].`,
-      element: schema.name,
-    },
-  ];
+  errors.push({
+    code: "TYPE_MISMATCH",
+    message: `Element <${schema.name}> value "${text}" does not match any of the union member types [${memberDesc}].`,
+    element: schema.name,
+  });
+  return errors;
 }
 
-/** A single value: its facets, then its built-in type. Without a type nothing is checked. */
-function validateScalar(text: string, schema: XSDElement): ValidationError[] {
-  if (!schema.type) return [];
-
+/** A single value: its facets, then its built-in type when that is known. */
+function validateScalar(text: string, schema: XSDElement, measured = text): ValidationError[] {
   const errors: ValidationError[] = [];
   validateEnumeration(text, schema, errors);
   validatePattern(text, schema, errors);
-  validateLength(text, schema, errors);
+  validateLength(measured, schema, errors);
 
+  if (!schema.type) return errors;
   if (!isValidBuiltinType(text, schema.type)) {
     errors.push({
       code: "TYPE_MISMATCH",
@@ -199,7 +208,7 @@ function validatePattern(text: string, schema: XSDElement, errors: ValidationErr
 }
 
 function validateLength(text: string, schema: XSDElement, errors: ValidationError[]): void {
-  const length = valueLength(text, schema.type);
+  const length = valueLength(text, schema.measuredAs ?? schema.type);
   if (length === undefined) return;
 
   if (schema.minLength !== undefined && length < schema.minLength) {

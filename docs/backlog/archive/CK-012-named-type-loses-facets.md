@@ -3,7 +3,7 @@ id: CK-012
 title: Keep every facet of a named simple type on elements
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/resolvers/modules/PropertyMerger.ts, src/lib/xsd/resolvers/modules/TypeRestrictor.ts, src/AGENTS.md]
 optional_context: [docs/research/w3c-conformance.md]
@@ -66,3 +66,26 @@ None. Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (he
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+A named simple type now carries all its fields to the element: every facet, list item type, union members.
+`FACET_FIELDS` in `facetParser.ts` is the only list of facets; `declaredFields.ts` adds the list and union fields, and
+`PropertyMerger` and `TypeRestrictor` both use it. W3C: 2,922 tests fixed, none newly failing; the baseline is shrunk.
+
+What would surprise you:
+
+- `constraints.ts` is gone. `validateType` was the better check and now also runs the facets when no built-in type is
+  known, so one error is reported where there were two.
+- List and union parsing looked at any `xs:restriction` below the type, so the facets of a member or item type landed on
+  the element. Carrying the fields would have made that visible. Steps now read only the type's own definition
+  (`ownVariety` in `ownNodes.ts`), and inline list items and union members keep their own facets.
+- `measuredAs`, known from attributes, is now also set on elements: it lets `xsd:NMTOKENS` or an unprefixed `NMTOKENS`
+  count items.
+- For `xs:string` and `xs:normalizedString`, length facets now count the white space around the value. The lost `length`
+  had hidden that valid documents failed there. Pattern and enumeration still see the trimmed value.
+- `xsi:type` naming a list or union counts as a restriction for `block`.
+
+Release as `fix:`; documents that passed may now fail, and the reverse.
+
+Left out, and recorded in `docs/type-system.md`: the value of a restriction of `xsd:int` (another prefix than `xs:`) is
+still not checked. Turning that on makes valid W3C tests fail on gaps in `builtinTypeCheck.ts` (`xs:token` with a line
+break, Unicode `xs:NCName`, empty `xs:anyURI`). Named list item types and named union members are not resolved either.

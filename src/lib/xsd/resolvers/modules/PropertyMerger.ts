@@ -1,4 +1,5 @@
 import { XSDElement, XSDAttribute } from "@lib/types/xsd.js";
+import { simpleTypeFields } from "./declaredFields.js";
 import { IPropertyMerger } from "./interfaces.js";
 
 /**
@@ -41,21 +42,8 @@ export class PropertyMerger implements IPropertyMerger {
       result.type = typeDef.type;
     }
 
-    // Handle all other facets with proper precedence
-    result.enumeration = element.enumeration || typeDef.enumeration;
-    result.pattern = element.pattern !== undefined ? element.pattern : typeDef.pattern;
-    result.minLength = element.minLength !== undefined ? element.minLength : typeDef.minLength;
-    result.maxLength = element.maxLength !== undefined ? element.maxLength : typeDef.maxLength;
-    result.minInclusive =
-      element.minInclusive !== undefined ? element.minInclusive : typeDef.minInclusive;
-    result.maxInclusive =
-      element.maxInclusive !== undefined ? element.maxInclusive : typeDef.maxInclusive;
-    result.minExclusive =
-      element.minExclusive !== undefined ? element.minExclusive : typeDef.minExclusive;
-    result.maxExclusive =
-      element.maxExclusive !== undefined ? element.maxExclusive : typeDef.maxExclusive;
-    result.totalDigits = element.totalDigits ?? typeDef.totalDigits;
-    result.fractionDigits = element.fractionDigits ?? typeDef.fractionDigits;
+    // What the element says about its simple type wins over the type definition
+    Object.assign(result, simpleTypeFields(typeDef), simpleTypeFields(element));
     result.abstract = element.abstract !== undefined ? element.abstract : typeDef.abstract;
 
     // Clear processing flags to prevent further processing

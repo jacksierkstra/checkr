@@ -1,22 +1,22 @@
-import { XSDRestriction } from "@lib/types/xsd.js";
+import { XSDFacets } from "@lib/types/xsd.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 import { directXsdChildren } from "./ownNodes.js";
 
-export type RestrictionFacetFields = Pick<
-  XSDRestriction,
-  | "enumeration"
-  | "pattern"
-  | "minLength"
-  | "maxLength"
-  | "length"
-  | "minInclusive"
-  | "maxInclusive"
-  | "minExclusive"
-  | "maxExclusive"
-  | "totalDigits"
-  | "fractionDigits"
-  | "whiteSpace"
->;
+/** Every facet of a simple type. The parser fills them; the resolvers carry them to the elements. */
+export const FACET_FIELDS = [
+  "enumeration",
+  "pattern",
+  "minLength",
+  "maxLength",
+  "length",
+  "minInclusive",
+  "maxInclusive",
+  "minExclusive",
+  "maxExclusive",
+  "totalDigits",
+  "fractionDigits",
+  "whiteSpace",
+] as const satisfies readonly (keyof XSDFacets)[];
 
 /**
  * The facets of `restriction` itself, or else those of its anonymous base type. Never deeper: an
@@ -30,8 +30,8 @@ const facetElements = (restriction: Element, name: string): Element[] => {
   return baseRestriction ? facetElements(baseRestriction, name) : [];
 };
 
-export const parseRestrictionFacets = (restriction: Element): Partial<RestrictionFacetFields> => {
-  const facets: Partial<RestrictionFacetFields> = {};
+export const parseRestrictionFacets = (restriction: Element): XSDFacets => {
+  const facets: XSDFacets = {};
 
   const enumNodes = facetElements(restriction, "enumeration");
   if (enumNodes.length > 0) {

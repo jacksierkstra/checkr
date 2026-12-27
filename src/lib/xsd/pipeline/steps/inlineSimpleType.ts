@@ -11,8 +11,9 @@ const enumerationStep = new ParseEnumerationStep();
 const listStep = new ParseListStep();
 const unionStep = new ParseUnionStep();
 
+/** A restriction inside a list or union belongs to its item or member type, so it is left out. */
 export const parseSimpleTypeRestriction = (simpleType: Element): Partial<XSDElement> => {
-  const restriction = simpleType.getElementsByTagNameNS(XSD_NAMESPACE, "restriction")[0];
+  const restriction = directXsdChildren(simpleType, "restriction")[0];
   if (!restriction) return {};
 
   const base = restriction.getAttribute("base");
@@ -37,13 +38,6 @@ const withBuiltinBase = (simpleType: Element, parsed: Partial<XSDElement>): Part
 export const parseInlineSimpleType = (element: Element): Partial<XSDElement> => {
   const simpleType = directXsdChildren(element, "simpleType")[0];
   if (!simpleType) return {};
-  // The restriction inside a list or union belongs to its item or member type, not to the element
-  if (directXsdChildren(simpleType, "list")[0]) {
-    return { hasInlineSimpleType: true, ...listStep.execute(simpleType) };
-  }
-  if (directXsdChildren(simpleType, "union")[0]) {
-    return { hasInlineSimpleType: true, unionMemberTypes: [], ...unionStep.execute(simpleType) };
-  }
   return {
     hasInlineSimpleType: true,
     ...enumerationStep.execute(simpleType),

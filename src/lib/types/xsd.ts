@@ -40,17 +40,13 @@ export interface XSDElement {
   mixed?: boolean;
   nillable?: boolean;
   listItemType?: string;
+  /** The facets of an inline xs:simpleType inside xs:list; `listItemType` is its base */
+  listItemFacets?: XSDFacets;
   unionMemberTypes?: string[];
   /** Inline xs:simpleType members inside xs:union (anonymous types) */
-  unionInlineMembers?: Array<{
-    type?: string;
-    enumeration?: string[];
-    pattern?: string;
-    minInclusive?: NumericValue;
-    maxInclusive?: NumericValue;
-    minExclusive?: NumericValue;
-    maxExclusive?: NumericValue;
-  }>;
+  unionInlineMembers?: Array<XSDFacets & { type?: string }>;
+  /** The built-in type behind a restriction, under the xs: prefix, when the schema uses another prefix */
+  measuredAs?: string;
   /** When set, this element is a placeholder for a globally declared element with this name */
   ref?: string;
   /** When set, this element is a placeholder for a globally declared group with this name */
@@ -105,10 +101,8 @@ export interface XSDExtension {
   attributes?: XSDAttribute[];
 }
 
-export interface XSDRestriction {
-  base: string;
-  /** True when this restriction comes from xs:simpleContent — attributes are inherited from base */
-  simpleContent?: boolean;
+/** The facets of a simple type */
+export interface XSDFacets {
   enumeration?: string[];
   pattern?: string;
   minLength?: number;
@@ -121,6 +115,12 @@ export interface XSDRestriction {
   totalDigits?: number;
   fractionDigits?: number;
   whiteSpace?: "preserve" | "replace" | "collapse";
+}
+
+export interface XSDRestriction extends XSDFacets {
+  base: string;
+  /** True when this restriction comes from xs:simpleContent — attributes are inherited from base */
+  simpleContent?: boolean;
   /** Children parsed from xs:complexContent > xs:restriction content model */
   children?: XSDElement[];
   /** Choices parsed from xs:complexContent > xs:restriction content model */
