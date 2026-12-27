@@ -1,4 +1,4 @@
-import { XSDElement } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
 import { declaredFields, facetFields } from "./declaredFields.js";
 import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import {
@@ -6,7 +6,17 @@ import {
   ITypeRegistry,
   IResolutionCache,
   IElementResolver,
+  IGroupResolver,
 } from "./interfaces.js";
+
+/**
+ * An attribute without a type is parsed as xs:string. In a restriction, the type of the base attribute
+ * still applies: a valid restriction cannot widen it.
+ */
+const withBaseType = (attr: XSDAttribute, base?: XSDAttribute): XSDAttribute =>
+  base && attr.type === "xs:string"
+    ? { ...attr, type: base.type, ...facetFields(base), ...facetFields(attr) }
+    : attr;
 
 /**
  * Handles resolution of type restrictions
@@ -17,11 +27,13 @@ export class TypeRestrictor implements ITypeRestrictor {
    * @param registry The type registry for type lookups
    * @param cache The resolution cache
    * @param elementResolver The element resolver for nested resolution
+   * @param groupResolver Optional resolver for the attribute groups of a restriction
    */
   constructor(
     private registry: ITypeRegistry,
     private cache: IResolutionCache,
     private elementResolver: IElementResolver,
+    private groupResolver?: IGroupResolver,
   ) {}
 
   /**
@@ -94,28 +106,21 @@ export class TypeRestrictor implements ITypeRestrictor {
     if (element.restriction!.choices !== undefined) {
       result.choices = element.restriction!.choices;
     }
-    // Merge attributes:
-    // - For simpleContent restriction: inherit base attrs + override/add from restriction
-    // - For complexContent restriction: restriction replaces base attrs (spec §3.4.6)
-    const baseAttrs = result.attributes || [];
-    const restrictionAttrs = element.restriction!.attributes;
-    if (restrictionAttrs !== undefined) {
-      if (element.restriction!.simpleContent) {
-        // simpleContent: inherit base attrs not in restriction, apply restriction attrs (minus prohibited)
-        const overrideMap = new Map(restrictionAttrs.map((a) => [a.name, a]));
-        const inherited = baseAttrs.filter((a) => !overrideMap.has(a.name));
-        const overrides = restrictionAttrs.filter((a) => a.use !== "prohibited");
-        result.attributes = [...inherited, ...overrides];
-        if (result.attributes.length === 0) result.attributes = undefined;
-      } else {
-        // complexContent: restriction explicitly replaces base attrs
-        result.attributes = restrictionAttrs;
-      }
+    if (element.restriction!.attributes !== undefined) {
+      result.attributes = this.restrictAttributes(
+        result.attributes,
+        element.restriction!.attributes,
+      );
     }
 
     return {
       ...result,
       ...declaredFields(element),
+      // The wildcard of the base is not inherited (Structures 1.0, 3.4.2)
+      allowAnyAttribute:
+        element.allowAnyAttribute ?? (result.allowAnyAttribute === undefined ? undefined : false),
+      anyAttributeProcessContents: element.anyAttributeProcessContents,
+      anyAttributeNamespace: element.anyAttributeNamespace,
       name: element.name,
       namespace: element.namespace,
       minOccurs: element.minOccurs,
@@ -127,6 +132,22 @@ export class TypeRestrictor implements ITypeRestrictor {
       restriction: undefined,
       abstract: element.abstract !== undefined ? element.abstract : resolvedBaseElement.abstract,
     };
+  }
+
+  /**
+   * The base attributes, with those the restriction declares in place of their namesakes (Structures 1.0,
+   * 3.4.2). A prohibited one stays in the list, because the validator rejects it by name.
+   */
+  private restrictAttributes(base: XSDAttribute[] = [], declared: XSDAttribute[]): XSDAttribute[] {
+    // A group has to be expanded first: its attributes replace those of the base too
+    const expanded = this.groupResolver?.resolveGroups({ name: "", attributes: declared });
+    const byName = new Map(base.map((attr) => [attr.name, attr]));
+    for (const attr of expanded?.attributes ?? declared) {
+      // A group without attributes stays a reference, which must not hide an attribute with its name
+      if (attr.attributeGroupRef && byName.has(attr.name)) continue;
+      byName.set(attr.name, withBaseType(attr, byName.get(attr.name)));
+    }
+    return [...byName.values()];
   }
 
   private blocksRestriction(final?: string): boolean {

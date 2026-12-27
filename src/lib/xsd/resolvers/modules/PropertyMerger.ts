@@ -1,5 +1,5 @@
 import { XSDElement, XSDAttribute } from "@lib/types/xsd.js";
-import { simpleTypeFields } from "./declaredFields.js";
+import { attributeWildcardFields, simpleTypeFields } from "./declaredFields.js";
 import { IPropertyMerger } from "./interfaces.js";
 
 /**
@@ -36,6 +36,7 @@ export class PropertyMerger implements IPropertyMerger {
 
     // Merge attributes with proper overriding
     result.attributes = this.mergeAttributes(typeDef.attributes, element.attributes);
+    Object.assign(result, attributeWildcardFields(typeDef));
 
     // Propagate the underlying built-in type from a resolved simpleType definition.
     // Without this, an element that references AgeType keeps type="AgeType" even

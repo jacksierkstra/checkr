@@ -316,7 +316,6 @@ describe("TypeRestrictor", () => {
         name: "RestrictedMoney",
         restriction: {
           base: "MoneyBase",
-          simpleContent: true,
           maxInclusive: 1000,
           // Only restrict 'currency' to required; 'unit' should be inherited unchanged
           attributes: [{ name: "currency", type: "xs:string", use: "required" }],
@@ -335,7 +334,7 @@ describe("TypeRestrictor", () => {
       expect(resolved.maxInclusive).toBe(1000);
     });
 
-    it("should use restriction attributes instead of base type attributes", () => {
+    it("should inherit the base attributes that the restriction does not mention", () => {
       const mockResolver = new MockElementResolver((element) => {
         if (element.name === "ItemBase") {
           return {
@@ -376,9 +375,10 @@ describe("TypeRestrictor", () => {
 
       const resolved = restrictor.resolveRestriction(element);
 
-      expect(resolved.attributes).toHaveLength(1);
-      expect(resolved.attributes![0].name).toBe("id");
-      expect(resolved.attributes![0].use).toBe("required");
+      expect(resolved.attributes).toEqual([
+        { name: "id", type: "xs:string", use: "required" },
+        { name: "obsolete", type: "xs:string" },
+      ]);
     });
   });
 });

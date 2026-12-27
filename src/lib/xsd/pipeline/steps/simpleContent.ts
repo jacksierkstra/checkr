@@ -78,7 +78,7 @@ export class ParseSimpleContentStep implements PipelineStep<Element, Partial<XSD
       result.type = base;
     } else {
       // Named base type — store as restriction so TypeRestrictor can resolve attributes + facets
-      result.restriction = { base, simpleContent: true, ...parseRestrictionFacets(restriction) };
+      result.restriction = { base, ...parseRestrictionFacets(restriction) };
     }
 
     // Extract attributes defined in the restriction (stored in restriction.attributes for merging)

@@ -1,10 +1,13 @@
 import { XSDElement, XSDRestriction } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
+import { ParseAttributesStep } from "./attributes.js";
 import { parseSimpleTypeRestriction } from "./inlineSimpleType.js";
 import { ParseNestedElementsStep } from "./nestedElement.js";
 import { directXsdChildren, ownSimpleType } from "./ownNodes.js";
 
 export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDElement>> {
+  private attributeParser = new ParseAttributesStep();
+
   constructor(private nestedElements: ParseNestedElementsStep) {}
 
   execute(el: Element): Partial<XSDElement> {
@@ -39,54 +42,9 @@ export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDE
     if (children.length > 0) restrictionDef.children = children;
     if (choices.length > 0) restrictionDef.choices = choices;
 
-    const attributes = this.parseRestrictionAttributes(restriction);
-    if (attributes.length > 0) restrictionDef.attributes = attributes;
+    const { attributes } = this.attributeParser.execute(restriction);
+    if (attributes?.length) restrictionDef.attributes = attributes;
 
     return { restriction: restrictionDef, ...(wildcard.allowAnyChild ? wildcard : {}) };
-  }
-
-  private parseRestrictionAttributes(restriction: Element): Array<{
-    name: string;
-    type?: string;
-    use?: "required" | "optional" | "prohibited";
-    fixed?: string;
-    default?: string;
-    attributeGroupRef?: string;
-  }> {
-    const results: Array<{
-      name: string;
-      type?: string;
-      use?: "required" | "optional" | "prohibited";
-      fixed?: string;
-      default?: string;
-      attributeGroupRef?: string;
-    }> = [];
-    directXsdChildren(restriction, "attribute").forEach((attrEl) => {
-      const name = attrEl.getAttribute("name");
-      const ref = attrEl.getAttribute("ref");
-      if (!name && !ref) return;
-      if (!name && ref) {
-        const localRef = ref.replace(/^.*:/, "");
-        results.push({ name: localRef, attributeGroupRef: localRef, use: "optional" });
-        return;
-      }
-      const attr: {
-        name: string;
-        type?: string;
-        use?: "required" | "optional" | "prohibited";
-        fixed?: string;
-        default?: string;
-      } = { name: name! };
-      const type = attrEl.getAttribute("type");
-      if (type) attr.type = type;
-      const use = attrEl.getAttribute("use");
-      if (use === "required" || use === "optional" || use === "prohibited") attr.use = use;
-      const fixed = attrEl.getAttribute("fixed");
-      if (fixed !== null) attr.fixed = fixed;
-      const def = attrEl.getAttribute("default");
-      if (def !== null) attr.default = def;
-      results.push(attr);
-    });
-    return results;
   }
 }

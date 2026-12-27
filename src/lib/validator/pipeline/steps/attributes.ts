@@ -155,8 +155,7 @@ function validateAttrFacets(
 
 export const validateAttributes: NodeValidationStep = (node, schema) => {
   const hasAttributes = schema.attributes && schema.attributes.length > 0;
-  const hasWildcard = schema.allowAnyAttribute;
-  if (!hasAttributes && !hasWildcard) return [];
+  if (!hasAttributes && schema.allowAnyAttribute === undefined) return [];
   const declaredAttributes = schema.attributes ?? [];
 
   const errors: ValidationError[] = declaredAttributes.flatMap((attr: XSDAttribute) => {

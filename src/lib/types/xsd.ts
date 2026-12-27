@@ -68,7 +68,10 @@ export interface XSDElement {
   anyProcessContents?: "strict" | "lax" | "skip";
   /** namespace constraint from xs:any — "##any", "##local", "##other:{targetNS}", or a specific URI */
   anyNamespace?: string;
-  /** True when the element's schema includes xs:anyAttribute (wildcard attributes allowed) */
+  /**
+   * True when the element's schema includes xs:anyAttribute (wildcard attributes allowed). False when a
+   * restriction drops the one of its base: undeclared attributes are then rejected, even without any declared.
+   */
   allowAnyAttribute?: boolean;
   /** processContents value from xs:anyAttribute — "strict" validates against declarations, "lax" validates if found */
   anyAttributeProcessContents?: "strict" | "lax" | "skip";
@@ -122,13 +125,11 @@ export interface XSDFacets {
 
 export interface XSDRestriction extends XSDFacets {
   base: string;
-  /** True when this restriction comes from xs:simpleContent — attributes are inherited from base */
-  simpleContent?: boolean;
   /** Children parsed from xs:complexContent > xs:restriction content model */
   children?: XSDElement[];
   /** Choices parsed from xs:complexContent > xs:restriction content model */
   choices?: XSDChoice[];
-  /** Attributes declared inside xs:complexContent > xs:restriction */
+  /** Attributes declared in the restriction; the base attributes it does not mention are inherited */
   attributes?: XSDAttribute[];
 }
 export interface XSDAttribute {

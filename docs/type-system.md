@@ -182,7 +182,9 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
 - **Identity constraints reject some correct documents.** An absent attribute with a `default` counts as missing, so an `xs:key` on it is an error. Values are compared as text, not by type (CK-024).
 - **Identity constraints follow declared children only.** Those on or below a substitution group member, an element matched by `xs:any`, or a child that `xsi:type` adds are not checked, and an `xs:keyref` higher up does not find their keys.
-- **An `xs:field` that selects an element without a simple type is not always an error.** Under an `xs:key` an empty one is; otherwise its text is compared, or the node is skipped.
+- **An `xs:field` that selects an element without a simple type is not always an error.** Under an `xs:key` an empty one with an `xs:complexType` is; an empty one without a type, or with type `xs:anyType`, counts as an empty value (CK-031). Otherwise its text is compared, or the node is skipped.
+- **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
+- **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
 - **The alternatives of an `xs:choice` are only checked when they have an inline `xs:simpleType`.** The value, attributes and children of any other alternative are ignored. Tracked as CK-015.
 - **An `xs:choice` does not know everything nested in it.** A nested sequence or choice with its own `minOccurs` or `maxOccurs`, or a choice inside a nested sequence, is required next to the other alternatives. So correct documents are rejected, and an alternative together with the nested part is accepted. Through an `xs:group` reference, repeating the nested part is rejected. A plain sequence inside a choice is accepted when some of its elements are missing. Tracked as CK-029.
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
@@ -190,5 +192,4 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
 - **List items and union members of an attribute are not checked**, named or inline. The facets on the list or union do apply. Tracked as CK-017.
-- **An attribute in an `xs:complexContent` restriction is only checked when it has a `type`.** With `ref` or an inline `xs:simpleType`, any value is accepted.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

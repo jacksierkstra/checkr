@@ -68,10 +68,15 @@ export class ModularTypeReferenceResolver implements IElementResolver {
       this.elementResolver,
     );
 
-    this.typeRestrictor = new TypeRestrictor(this.registry, this.cache, this.elementResolver);
+    this.groupResolver = new GroupResolver(schema);
+    this.typeRestrictor = new TypeRestrictor(
+      this.registry,
+      this.cache,
+      this.elementResolver,
+      this.groupResolver,
+    );
 
     this.refResolver = new RefResolver(schema);
-    this.groupResolver = new GroupResolver(schema);
 
     // Update the element resolver with the actual components
     Object.assign(

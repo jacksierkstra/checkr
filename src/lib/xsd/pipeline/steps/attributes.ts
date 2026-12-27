@@ -128,7 +128,7 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
       name: name!,
       type: attr.getAttribute("type") || "xs:string",
       use: (attr.getAttribute("use") as "required" | "optional" | "prohibited") || "optional",
-      fixed: attr.getAttribute("fixed") || undefined,
+      fixed: attr.getAttribute("fixed") ?? undefined,
       form: this.parseForm(attr),
     };
 

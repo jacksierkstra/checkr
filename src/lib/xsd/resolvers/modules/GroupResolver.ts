@@ -134,7 +134,10 @@ export class GroupResolver implements IGroupResolver {
       }
 
       stack.add(attr.attributeGroupRef);
-      const expanded = this.resolveAttributes(group, stack);
+      // A prohibited attribute in a group has no effect: it is not part of the group (Structures 1.0, 3.6.2)
+      const expanded = this.resolveAttributes(group, stack).filter(
+        (member) => member.use !== "prohibited",
+      );
       stack.delete(attr.attributeGroupRef);
       return expanded.length > 0 ? expanded : [attr];
     });
