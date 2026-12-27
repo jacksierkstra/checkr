@@ -3,7 +3,7 @@ id: CK-015
 title: Validate every alternative of a choice
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: [CK-011, CK-028, CK-034, CK-035, CK-036, CK-037, CK-038, CK-039]
 required_context: [src/lib/validator/validator.ts, src/lib/types/xsd.ts, src/AGENTS.md]
 optional_context: [docs/research/w3c-conformance.md]
@@ -76,3 +76,19 @@ Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (hence `t
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`choiceMembers` returns every alternative and `hasInlineSimpleType` is gone. A choice with `maxOccurs` 0 or 1 is now divided
+by `validateSequenceRepetition` (see `isDivided`), which applies the occurrence of each alternative. `validateChoice` only
+counts the elements of a choice that repeats. Tests: `src/lib/core/choiceAlternatives.test.ts`.
+
+What would surprise you:
+
+- The message of a `CHOICE_VIOLATION` for a choice that occurs once changed. The code did not.
+- A choice whose alternatives may all be absent (`minOccurs="0"`) now accepts an empty element.
+- In a repeated choice the occurrence of an alternative is still ignored, unless a group is nested in the choice or a name
+  is declared elsewhere in the type too: such a choice was already divided.
+
+W3C: 742 tests fixed, and the pass rate in `README.md` is updated. `attgD034.v` and `attP031.i` newly fail. They were added
+to `scripts/conformance/baseline.json` by hand after `--shrink`, as approved under "Must Follow"; no other test newly fails.
+
+Release as `fix:`: documents with a wrong value, attribute or child in an alternative of a choice are now rejected.

@@ -27,6 +27,7 @@ export const repeatedNames = ({ children = [], choices = [] }: Content): Set<str
 export const isDivided = (choice: XSDChoice, repeated: Set<string>): boolean =>
   choice.isSequence === true ||
   choice.parts !== undefined ||
+  maxOf(choice) <= 1 ||
   choice.elements.some((el) => repeated.has(nameKey(el)));
 
 /** How often a name can occur in a choice at most. */

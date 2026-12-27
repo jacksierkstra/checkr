@@ -112,8 +112,8 @@ const explain = (children: Element[], sequence: XSDChoice): ValidationError[] =>
 };
 
 /**
- * Checks each xs:sequence with its own minOccurs or maxOccurs, and each xs:choice with a group nested in it
- * or with a name that the type declares elsewhere too.
+ * Checks each xs:sequence with its own minOccurs or maxOccurs, and each xs:choice that occurs at most once, has a
+ * group nested in it, or has a name that the type declares elsewhere too.
  */
 export const validateSequenceRepetition: NodeValidationStep = (node, schema) => {
   const choices = schema.choices ?? [];

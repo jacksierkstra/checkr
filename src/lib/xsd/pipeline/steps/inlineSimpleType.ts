@@ -28,7 +28,6 @@ export const parseInlineSimpleType = (element: Element): Partial<XSDElement> => 
   const simpleType = directXsdChildren(element, "simpleType")[0];
   if (!simpleType) return {};
   return {
-    hasInlineSimpleType: true,
     ...enumerationStep.execute(simpleType),
     ...parseSimpleTypeRestriction(simpleType),
     ...listStep.execute(simpleType),

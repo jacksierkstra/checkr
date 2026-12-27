@@ -1,6 +1,6 @@
 import { ValidationError, ValidationResult } from "@lib/types/validation.js";
 import { XMLDocument } from "@lib/types/xml.js";
-import { XSDChoice, XSDElement, XSDPart, XSDSchema } from "@lib/types/xsd.js";
+import { XSDChoice, XSDElement, XSDSchema } from "@lib/types/xsd.js";
 import {
   GlobalValidationPipeline,
   GlobalValidationPipelineImpl,
@@ -39,27 +39,9 @@ import {
   matchesWithSubstitutes,
 } from "@lib/validator/utils/schemaMatch.js";
 
-/** The members of nested sequences that have their own occurrence. */
-const repeatedMembers = (parts: XSDPart[], isRepeated = false): number[] =>
-  parts.flatMap((part) => {
-    if (part === "any") return [];
-    if (typeof part === "number") return isRepeated ? [part] : [];
-    const { isSequence, minOccurs = 1, maxOccurs = 1 } = part;
-    const repeats = isSequence === true && (minOccurs !== 1 || maxOccurs !== 1);
-    return repeatedMembers(part.parts, isRepeated || repeats);
-  });
-
-/**
- * The members of a group to check one by one. Of a choice, only those with an inline simple type
- * or in a repeated sequence (CK-015). validateChoice and validateSequenceRepetition count them, so
- * their own occurrence is left open.
- */
-const choiceMembers = (choice: XSDChoice): XSDElement[] => {
-  const repeated = new Set(repeatedMembers(choice.parts ?? []));
-  return choice.elements
-    .filter((el, i) => choice.isSequence || el.hasInlineSimpleType || repeated.has(i))
-    .map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
-};
+/** The alternatives of a choice, to check one by one. The choice counts them, so their own occurrence is open. */
+const choiceMembers = (choice: XSDChoice): XSDElement[] =>
+  choice.elements.map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
 
 export interface Validator {
   validate(xml: string, xsd: string): ValidationResult;
@@ -231,6 +213,7 @@ export class ValidatorImpl implements Validator {
     return errors;
   }
 
+  /** For a choice that may repeat: the occurrence of an alternative itself does not limit it then. */
   private validateChoice(node: Element, choice: XSDChoice): ValidationError[] {
     const minOccurs = choice.minOccurs ?? 1;
     const maxOccurs = choice.maxOccurs ?? 1;
@@ -241,15 +224,6 @@ export class ValidatorImpl implements Validator {
 
     const maxOk = maxOccurs === "unbounded" || matches <= maxOccurs;
     if (matches >= minOccurs && maxOk) return [];
-
-    if (maxOccurs === 1 && minOccurs === 1) {
-      return [
-        {
-          code: "CHOICE_VIOLATION",
-          message: `Choice error: Expected exactly one of [${choice.elements.map((x) => x.name).join(", ")}], but found ${matches}.`,
-        },
-      ];
-    }
 
     return [
       {
