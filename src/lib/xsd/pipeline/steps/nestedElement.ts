@@ -1,9 +1,12 @@
 import { XSDElement, XSDChoice } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
+import { ParseIdentityConstraintsStep } from "./identityConstraints.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
 export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XSDElement>> {
+  private identityConstraints = new ParseIdentityConstraintsStep();
+
   constructor(private parseInlineType: (element: Element) => Partial<XSDElement>) {}
 
   execute(el: Element): Partial<XSDElement> {
@@ -276,7 +279,11 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     const fixedAttr = el.getAttribute("fixed");
     if (fixedAttr !== null) xsdElement.fixed = fixedAttr;
 
-    return { ...xsdElement, ...this.parseInlineType(el) };
+    return {
+      ...xsdElement,
+      ...this.identityConstraints.execute(el),
+      ...this.parseInlineType(el),
+    };
   }
 
   private isXsdElement(el: Element, name: string): boolean {

@@ -22,12 +22,14 @@ interface Scope {
   schema: XSDElement;
 }
 
+const childDeclaration = (child: Element, parent: XSDElement): XSDElement | undefined =>
+  childSchemas(parent).find((schema) => matchesSchemaElement(child, schema));
+
 /** The declaration of `node`, followed down from the scope. */
 function findDeclaration(node: Node, scope: Scope): XSDElement | undefined {
   if (node === scope.node) return scope.schema;
   const parent = node.parentNode && findDeclaration(node.parentNode, scope);
-  if (!parent) return undefined;
-  return childSchemas(parent).find((child) => matchesSchemaElement(node as Element, child));
+  return parent ? childDeclaration(node as Element, parent) : undefined;
 }
 
 /** An empty value is a value, but an empty element with `complexContent` has none. */
@@ -51,74 +53,107 @@ function evaluateFieldValues(
   return nodesByField.flat().map((node) => nodeValue(node));
 }
 
-function collectConstraints(xmlNode: Element, schema: XSDElement, errors: ValidationError[]): void {
-  const constraints = schema.identityConstraints ?? [];
-  if (constraints.length === 0) return;
+/** The values of each xs:key and xs:unique that an element can see, by constraint name. */
+type KeyValues = Map<string, Set<string>>;
 
-  const valuesByName = new Map<string, Set<string>>();
+/** Checks an xs:key or xs:unique, and gives the values it found. */
+function checkKey(
+  constraint: XSDIdentityConstraint,
+  scope: Scope,
+  errors: ValidationError[],
+): Set<string> {
+  const element = scope.schema.name;
+  const values = new Set<string>();
 
-  for (const constraint of constraints) {
-    if (constraint.kind === "keyref") continue;
-
-    const selectedNodes = selectNodes(xmlNode, constraint.selector, constraint.namespaces);
-    const localValues = new Set<string>();
-
-    for (const selectedNode of selectedNodes) {
-      const fieldValues = evaluateFieldValues(selectedNode, constraint, { node: xmlNode, schema });
-      if (!fieldValues) {
-        if (constraint.kind === "key") {
-          errors.push({
-            code: "MISSING_REQUIRED_ELEMENT",
-            message: `Key constraint '${constraint.name}' is missing a required field inside <${schema.name}>.`,
-            element: schema.name,
-          });
-        }
-        continue;
-      }
-
-      const valueKey = fieldValues.join(SEPARATOR);
-      if (localValues.has(valueKey)) {
+  for (const node of selectNodes(scope.node, constraint.selector, constraint.namespaces)) {
+    const fieldValues = evaluateFieldValues(node, constraint, scope);
+    if (!fieldValues) {
+      if (constraint.kind === "key") {
         errors.push({
-          code: "UNIQUENESS_VIOLATION",
-          message: `Identity constraint '${constraint.name}' has duplicate values inside <${schema.name}>.`,
-          element: schema.name,
-          expected: "unique field values",
-          actual: fieldValues.join(", "),
+          code: "MISSING_REQUIRED_ELEMENT",
+          message: `Key constraint '${constraint.name}' is missing a required field inside <${element}>.`,
+          element,
         });
-      } else {
-        localValues.add(valueKey);
       }
+      continue;
     }
 
-    valuesByName.set(constraint.name, localValues);
-  }
-
-  for (const constraint of constraints) {
-    if (constraint.kind !== "keyref" || !constraint.refer) continue;
-
-    const selectedNodes = selectNodes(xmlNode, constraint.selector, constraint.namespaces);
-    const referenced = valuesByName.get(constraint.refer);
-    for (const selectedNode of selectedNodes) {
-      const fieldValues = evaluateFieldValues(selectedNode, constraint, { node: xmlNode, schema });
-      // An incomplete keyref refers to nothing, so there is nothing to check.
-      if (!fieldValues || referenced?.has(fieldValues.join(SEPARATOR))) continue;
-      const actual = fieldValues.join(", ");
+    const value = fieldValues.join(SEPARATOR);
+    if (values.has(value)) {
       errors.push({
-        code: "REFERENCE_VIOLATION",
-        message: `Identity constraint '${constraint.name}' references missing value '${actual}'.`,
-        element: schema.name,
-        expected: constraint.refer,
-        actual,
+        code: "UNIQUENESS_VIOLATION",
+        message: `Identity constraint '${constraint.name}' has duplicate values inside <${element}>.`,
+        element,
+        expected: "unique field values",
+        actual: fieldValues.join(", "),
       });
     }
+    values.add(value);
   }
+  return values;
+}
 
-  for (const childSchema of childSchemas(schema)) {
-    const childNodes = directChildElements(xmlNode).filter((child) =>
-      matchesSchemaElement(child, childSchema),
-    );
-    childNodes.forEach((childNode) => collectConstraints(childNode, childSchema, errors));
+function checkKeyref(
+  constraint: XSDIdentityConstraint,
+  scope: Scope,
+  keys: KeyValues,
+): ValidationError[] {
+  const { name, refer, selector, namespaces } = constraint;
+  if (!refer) return [];
+
+  return selectNodes(scope.node, selector, namespaces).flatMap((node) => {
+    const fieldValues = evaluateFieldValues(node, constraint, scope);
+    // An incomplete keyref refers to nothing, so there is nothing to check.
+    if (!fieldValues || keys.get(refer)?.has(fieldValues.join(SEPARATOR))) return [];
+    const actual = fieldValues.join(", ");
+    return {
+      code: "REFERENCE_VIOLATION",
+      message: `Identity constraint '${name}' references missing value '${actual}'.`,
+      element: scope.schema.name,
+      expected: refer,
+      actual,
+    };
+  });
+}
+
+/**
+ * The values that children pass up. A child only selects nodes inside itself, so a value from two
+ * children belongs to two nodes; it is ambiguous and left out (XSD 1.0 Structures, 3.11.5).
+ */
+function passedUp(children: KeyValues[]): KeyValues {
+  const names = new Set(children.flatMap((keys) => [...keys.keys()]));
+  return new Map(
+    [...names].map((name) => {
+      const seen = new Set<string>();
+      const ambiguous = new Set<string>();
+      for (const value of children.flatMap((keys) => [...(keys.get(name) ?? [])])) {
+        (seen.has(value) ? ambiguous : seen).add(value);
+      }
+      ambiguous.forEach((value) => seen.delete(value));
+      return [name, seen];
+    }),
+  );
+}
+
+/** Checks an element after its descendants, whose keys its own keyrefs can see. */
+function checkElement(scope: Scope, errors: ValidationError[]): KeyValues {
+  const keys = passedUp(
+    directChildElements(scope.node).flatMap((node) => {
+      const schema = childDeclaration(node, scope.schema);
+      return schema ? [checkElement({ node, schema }, errors)] : [];
+    }),
+  );
+
+  const constraints = scope.schema.identityConstraints ?? [];
+  for (const constraint of constraints.filter(({ kind }) => kind !== "keyref")) {
+    // The element's own values win over ambiguous ones from below
+    const own = checkKey(constraint, scope, errors);
+    keys.set(constraint.name, new Set([...(keys.get(constraint.name) ?? []), ...own]));
   }
+  for (const constraint of constraints.filter(({ kind }) => kind === "keyref")) {
+    errors.push(...checkKeyref(constraint, scope, keys));
+  }
+  return keys;
 }
 
 export const validateIdentityConstraints = (
@@ -132,7 +167,7 @@ export const validateIdentityConstraints = (
       (child): child is Element =>
         child.nodeType === 1 && matchesSchemaElement(child as Element, rootSchema),
     );
-    rootNodes.forEach((node) => collectConstraints(node, rootSchema, errors));
+    rootNodes.forEach((node) => checkElement({ node, schema: rootSchema }, errors));
   }
 
   return errors;

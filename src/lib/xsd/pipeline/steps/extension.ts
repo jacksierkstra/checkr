@@ -55,8 +55,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
     const extensionDef: XSDExtension = { base };
 
     const { children, choices, ...wildcard } = this.nestedElements.parseContainer(extension);
-    // In a named type a ref is not supported yet: it becomes an element without a name. Reading it
-    // makes the W3C test elemZ015 fail, which needs xs:unique on a nested element.
+    // In a named type a ref is not supported yet: it becomes an element without a name.
     if (children.length > 0) {
       extensionDef.children =
         el === complexType

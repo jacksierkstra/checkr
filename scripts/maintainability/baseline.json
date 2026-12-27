@@ -49,7 +49,6 @@
     "lint-metrics | max-params | src/lib/validator/pipeline/steps/attributes.ts | Function 'validateAttrType' has too many parameters (#). Maximum allowed is #.": 1,
     "lint-metrics | max-params | src/lib/xsd/resolvers/modules/ElementResolver.ts | Constructor has too many parameters (#). Maximum allowed is #.": 1,
     "lint-metrics | sonarjs/cognitive-complexity | src/lib/validator/pipeline/steps/attributes.ts | Refactor this function to reduce its Cognitive Complexity from # to the # allowed.": 1,
-    "lint-metrics | sonarjs/cognitive-complexity | src/lib/validator/pipeline/steps/identityConstraints.ts | Refactor this function to reduce its Cognitive Complexity from # to the # allowed.": 1,
     "lint-metrics | sonarjs/cognitive-complexity | src/lib/validator/pipeline/steps/idSemantics.ts | Refactor this function to reduce its Cognitive Complexity from # to the # allowed.": 1,
     "lint-metrics | sonarjs/cognitive-complexity | src/lib/validator/pipeline/steps/xsiType.ts | Refactor this function to reduce its Cognitive Complexity from # to the # allowed.": 1,
     "lint-metrics | sonarjs/cognitive-complexity | src/lib/validator/validator.ts | Refactor this function to reduce its Cognitive Complexity from # to the # allowed.": 1,

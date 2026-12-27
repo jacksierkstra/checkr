@@ -3,7 +3,7 @@ id: CK-023
 title: Apply identity constraints on local elements and from descendants
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: [CK-022]
 required_context: [src/lib/validator/pipeline/steps/identityConstraints.ts, src/lib/xsd/pipeline/steps/identityConstraints.ts, src/lib/xsd/pipeline/steps/nestedElement.ts]
 optional_context: [docs/backlog/archive/CK-010-identity-constraints-in-node.md, docs/backlog/archive/CK-008-nested-element-inline-complex-type.md]
@@ -62,3 +62,26 @@ CK-022, which changes how field values are collected. May fix tests in the W3C b
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+**Parsing.** `ParseNestedElementsStep` runs `ParseIdentityConstraintsStep` on every nested element, wherever it is
+declared. `identityConstraints` is now one of the `DECLARATION_FIELDS`: without that, an element that extends or
+restricts a type in place lost its constraints, global elements included.
+
+**Validation.** `checkElement` in `steps/identityConstraints.ts` visits the whole document bottom-up and returns the
+values of each key and unique. `passedUp` merges those of the children and drops a value that two of them have. An
+element's own values win over that. No nodes are stored: a child selects only inside itself, so the same value from two
+children always belongs to two nodes. Each node is checked against the first declaration that matches it.
+
+W3C: 6 tests fixed, none added. The maintainability baseline lost one entry.
+
+**Left out:**
+
+- Members of a substitution group, elements matched by `xs:any` and children that `xsi:type` adds are not visited, so
+  their constraints are ignored and their keys not found. It is under "Known Limitations". No brief yet.
+- A `ref` in the extension of a named type (CK-008) is still not read, but nothing blocks it now: with the mapping in
+  `extension.ts` deleted, `elemZ015` passes and the W3C result is the same. No brief yet.
+
+**Surprises:** errors of descendants now come before those of the element itself. A correct reference to a value that
+two children both have is a `REFERENCE_VIOLATION`; XSD asks for that.
+
+Release as `fix:`, visible in both directions.

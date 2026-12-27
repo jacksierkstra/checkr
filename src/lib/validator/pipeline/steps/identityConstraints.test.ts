@@ -48,6 +48,27 @@ describe("validateIdentityConstraints", () => {
     expect(errors.some((e) => e.code === "REFERENCE_VIOLATION")).toBe(true);
   });
 
+  it("sees the keys of nested elements with the same constraint, its own values first", () => {
+    const g: XSDElement = {
+      name: "g",
+      identityConstraints: [
+        { kind: "key", name: "key", selector: "k", fields: ["@a"] },
+        { kind: "keyref", name: "ref", refer: "key", selector: "f", fields: ["@a"] },
+      ],
+      children: [{ name: "k" }, { name: "f" }],
+    };
+    g.children?.push(g);
+    const codes = (content: string) =>
+      validateIdentityConstraints(parse(`<g>${content}</g>`), { elements: [g], types: {} }).map(
+        (e) => e.code,
+      );
+    const twoChildren = '<g><k a="1"/></g><g><k a="1"/></g><f a="1"/>';
+
+    expect(codes('<g><k a="1"/></g><f a="1"/>')).toEqual([]);
+    expect(codes(twoChildren)).toEqual(["REFERENCE_VIOLATION"]);
+    expect(codes(`<k a="1"/>${twoChildren}`)).toEqual([]);
+  });
+
   describe.each(["native DOMParser", "xmldom, as in Node.js"])("from an XSD, with %s", (dom) => {
     beforeEach(() => {
       if (dom !== "native DOMParser") vi.stubGlobal("DOMParser", undefined);
@@ -152,6 +173,113 @@ describe("validateIdentityConstraints", () => {
       ["key named", '<k><named a="1"/></k>', "MISSING_REQUIRED_ELEMENT"],
     ])("%s rejects %s", (constraint, content, code) => {
       expect(validate(constraint, content)).toEqual([code]);
+    });
+  });
+
+  describe("below the root element", () => {
+    const codes = (declarations: string, xml: string) =>
+      new Checkr()
+        .validate(
+          xml,
+          `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+            <xs:complexType name="Base">
+              <xs:sequence><xs:element name="k" type="K" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+            </xs:complexType>
+            <xs:complexType name="K"><xs:attribute name="a"/></xs:complexType>
+            ${declarations}
+          </xs:schema>`,
+        )
+        .errors.map((e) => e.code);
+
+    const constraint = (kind: string, selector: string) =>
+      `<xs:${kind}><xs:selector xpath="${selector}"/><xs:field xpath="@a"/></xs:${kind.split(" ")[0]}>`;
+    const unique = constraint('unique name="u"', "k");
+    const g = `<xs:element name="g" type="Base" minOccurs="0" maxOccurs="unbounded">${unique}</xs:element>`;
+    const root = (content: string, constraints = "") =>
+      `<xs:element name="r"><xs:complexType>${content}</xs:complexType>${constraints}</xs:element>`;
+    const derived = (kind: string, base: string, content: string) =>
+      `<xs:complexContent><xs:${kind} base="${base}"><xs:sequence>${content}</xs:sequence></xs:${kind}></xs:complexContent>`;
+
+    it.each([
+      ["a sequence", root(`<xs:sequence>${g}</xs:sequence>`)],
+      ["a choice", root(`<xs:choice>${g}</xs:choice>`)],
+      ["an extension", root(derived("extension", "Base", g))],
+      ["a restriction", root(derived("restriction", "xs:anyType", g))],
+      [
+        "a named type",
+        `<xs:complexType name="T"><xs:sequence>${g}</xs:sequence></xs:complexType><xs:element name="r" type="T"/>`,
+      ],
+      [
+        "a reference to a global element",
+        `<xs:element name="g" type="Base">${unique}</xs:element>${root('<xs:sequence><xs:element ref="g"/></xs:sequence>')}`,
+      ],
+      [
+        "an element that extends a type",
+        root(
+          `<xs:sequence><xs:element name="g"><xs:complexType>${derived("extension", "Base", "")}</xs:complexType>${unique}</xs:element></xs:sequence>`,
+        ),
+      ],
+      [
+        "an element that restricts a type",
+        root(
+          `<xs:sequence><xs:element name="g"><xs:complexType>${derived("restriction", "Base", '<xs:element name="k" type="K" maxOccurs="2"/>')}</xs:complexType>${unique}</xs:element></xs:sequence>`,
+        ),
+      ],
+    ])("applies xs:unique in %s", (_, declarations) => {
+      expect(codes(declarations, '<r><g><k a="1"/><k a="2"/></g></r>')).toEqual([]);
+      expect(codes(declarations, '<r><g><k a="1"/><k a="1"/></g></r>')).toEqual([
+        "UNIQUENESS_VIOLATION",
+      ]);
+    });
+
+    it("applies xs:unique two levels deep, for each element on its own", () => {
+      const xsd = root(
+        `<xs:sequence><xs:element name="h"><xs:complexType><xs:sequence>${g}</xs:sequence></xs:complexType></xs:element></xs:sequence>`,
+      );
+      expect(codes(xsd, '<r><h><g><k a="1"/></g><g><k a="1"/></g></h></r>')).toEqual([]);
+      expect(codes(xsd, '<r><h><g><k a="1"/><k a="1"/></g></h></r>')).toEqual([
+        "UNIQUENESS_VIOLATION",
+      ]);
+    });
+
+    describe("xs:keyref", () => {
+      const f = '<xs:element name="f" type="K" minOccurs="0" maxOccurs="unbounded"/>';
+      const onRoot = root(
+        `<xs:sequence>${g}${f}</xs:sequence>`,
+        constraint('keyref name="ref" refer="u"', "f"),
+      );
+
+      it.each([
+        ["a value of a child", '<g><k a="1"/></g><g><k a="2"/></g><f a="2"/>', []],
+        ["a value no child has", '<g><k a="1"/></g><f a="2"/>', ["REFERENCE_VIOLATION"]],
+        [
+          "a value two children have",
+          '<g><k a="1"/></g><g><k a="1"/></g><f a="1"/>',
+          ["REFERENCE_VIOLATION"],
+        ],
+        [
+          "a value three children have",
+          '<g><k a="1"/></g><g><k a="1"/></g><g><k a="1"/></g><f a="1"/>',
+          ["REFERENCE_VIOLATION"],
+        ],
+      ])("on the root, checks %s", (_, content, expected) => {
+        expect(codes(onRoot, `<r>${content}</r>`)).toEqual(expected);
+      });
+
+      const h = `<xs:element name="h"><xs:complexType><xs:sequence>${f}</xs:sequence></xs:complexType>${constraint('keyref name="ref" refer="u"', "f")}</xs:element>`;
+
+      it("does not find a key on a sibling", () => {
+        const xsd = root(`<xs:sequence>${g}${h}</xs:sequence>`);
+        expect(codes(xsd, '<r><g><k a="1"/></g><h><f a="1"/></h></r>')).toEqual([
+          "REFERENCE_VIOLATION",
+        ]);
+      });
+
+      it("does not find a key on an ancestor", () => {
+        const k = '<xs:element name="k" type="K"/>';
+        const xsd = root(`<xs:sequence>${k}${h}</xs:sequence>`, unique);
+        expect(codes(xsd, '<r><k a="1"/><h><f a="1"/></h></r>')).toEqual(["REFERENCE_VIOLATION"]);
+      });
     });
   });
 });
