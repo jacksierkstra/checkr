@@ -1,10 +1,29 @@
-import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement, XSDVariety } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { namespaceConstraintOf } from "@lib/xsd/utils/attributeWildcard.js";
 import { parseRestrictionFacets } from "./facetParser.js";
-import { directChildElements } from "./ownNodes.js";
+import { ParseListStep } from "./list.js";
+import { directChildElements, directXsdChildren } from "./ownNodes.js";
+import { ParseUnionStep } from "./union.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+
+const listStep = new ParseListStep();
+const unionStep = new ParseUnionStep();
+
+/** What the xs:simpleType inside an xs:attribute says; a list or union has no `type`. */
+const parseInlineType = (attr: Element): Partial<XSDAttribute> => {
+  const simpleType = directXsdChildren(attr, "simpleType")[0];
+  if (!simpleType) return {};
+  const variety: XSDVariety = { ...listStep.execute(attr), ...unionStep.execute(attr) };
+  const restriction = directXsdChildren(simpleType, "restriction")[0];
+  const base = restriction?.getAttribute("base");
+  return {
+    ...(restriction && parseRestrictionFacets(restriction)),
+    ...(base && { type: base }),
+    ...(Object.keys(variety).length > 0 && { type: undefined, ...variety }),
+  };
+};
 
 export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDElement>> {
   execute(el: Element): Partial<XSDElement> {
@@ -132,23 +151,7 @@ export class ParseAttributesStep implements PipelineStep<Element, Partial<XSDEle
       form: this.parseForm(attr),
     };
 
-    const simpleType = directChildElements(attr).find(
-      (child) => this.isXsdElement(child) && child.localName === "simpleType",
-    );
-    if (simpleType) {
-      const restriction = directChildElements(simpleType).find(
-        (child) => this.isXsdElement(child) && child.localName === "restriction",
-      );
-      if (restriction) {
-        const base = restriction.getAttribute("base");
-        if (base) {
-          result.type = base;
-        }
-        Object.assign(result, parseRestrictionFacets(restriction));
-      }
-    }
-
-    return result;
+    return Object.assign(result, parseInlineType(attr));
   }
 
   private parseForm(attr: Element): "qualified" | "unqualified" | undefined {

@@ -1,5 +1,5 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
-import { declaredFields, facetFields } from "./declaredFields.js";
+import { declaredFields, facetFields, simpleTypeFields } from "./declaredFields.js";
 import {
   ITypeRestrictor,
   ITypeRegistry,
@@ -14,7 +14,12 @@ import {
  */
 const withBaseType = (attr: XSDAttribute, base?: XSDAttribute): XSDAttribute =>
   base && attr.type === "xs:string"
-    ? { ...attr, type: base.type, ...facetFields(base), ...facetFields(attr) }
+    ? {
+        ...attr,
+        type: base.type,
+        ...simpleTypeFields(base),
+        ...facetFields(attr),
+      }
     : attr;
 
 /**

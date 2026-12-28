@@ -19,7 +19,17 @@ export interface XSDSchema {
   notations?: string[];
 }
 
-export interface XSDElement {
+/** What an xs:list or xs:union consists of */
+export interface XSDVariety {
+  listItemType?: string;
+  /** The facets of an inline xs:simpleType inside xs:list; `listItemType` is its base */
+  listItemFacets?: XSDFacets;
+  unionMemberTypes?: string[];
+  /** Inline xs:simpleType members inside xs:union (anonymous types) */
+  unionInlineMembers?: Array<XSDFacets & { type?: string }>;
+}
+
+export interface XSDElement extends XSDVariety {
   name: string;
   namespace?: string;
   type?: string;
@@ -53,12 +63,6 @@ export interface XSDElement {
   nillable?: boolean;
   /** True for xs:anyType and an xs:complexType without xs:simpleContent: the element has no simple value */
   complexContent?: boolean;
-  listItemType?: string;
-  /** The facets of an inline xs:simpleType inside xs:list; `listItemType` is its base */
-  listItemFacets?: XSDFacets;
-  unionMemberTypes?: string[];
-  /** Inline xs:simpleType members inside xs:union (anonymous types) */
-  unionInlineMembers?: Array<XSDFacets & { type?: string }>;
   /** The base of a restriction, when the schema does not define it */
   measuredAs?: string;
   /** When set, this element is a placeholder for a globally declared element with this name */
@@ -161,9 +165,11 @@ export interface XSDRestriction extends XSDFacets {
   /** Attributes declared in the restriction; the base attributes it does not mention are inherited */
   attributes?: XSDAttribute[];
 }
-export interface XSDAttribute {
+
+export interface XSDAttribute extends XSDVariety {
   name: string;
   namespace?: string;
+  /** Absent for an inline xs:list or xs:union */
   type?: string;
   form?: "qualified" | "unqualified";
   use?: "required" | "optional" | "prohibited";
@@ -173,7 +179,7 @@ export interface XSDAttribute {
   ref?: string;
   /** When set, this attribute is a placeholder for a globally declared attributeGroup with this name */
   attributeGroupRef?: string;
-  /** What `builtinBase` gives for `type`; decides the whitespace rule and what a length facet counts */
+  /** What `builtinBase` gives for `type`, or `LIST_TYPE` for an inline list; decides the whitespace rule and what a length facet counts */
   measuredAs?: string;
   enumeration?: string[];
   pattern?: string;

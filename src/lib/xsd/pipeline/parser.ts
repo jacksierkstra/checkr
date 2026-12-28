@@ -13,7 +13,7 @@ import { ParseListStep } from "@lib/xsd/pipeline/steps/list.js";
 import { ParseUnionStep } from "@lib/xsd/pipeline/steps/union.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
-import { builtinBase } from "@lib/xsd/utils/builtinBase.js";
+import { LIST_TYPE, builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { normalizeBuiltinNames } from "@lib/xsd/utils/builtinNames.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
 
@@ -275,7 +275,9 @@ export class XSDPipelineParserImpl implements XSDParser {
     isTopLevel: boolean,
   ): XSDAttribute {
     const resolved = { ...attr };
-    if (attr.type) {
+    if (attr.listItemType) {
+      resolved.measuredAs = LIST_TYPE;
+    } else if (attr.type) {
       resolved.measuredAs = builtinBase(attr.type, schema.types);
     }
     const effectiveForm =

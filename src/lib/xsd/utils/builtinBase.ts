@@ -1,7 +1,7 @@
 import { XSDSchema } from "@lib/types/xsd.js";
 
 /** Stands for every list: a length facet counts the items, whatever their type is. */
-const LIST_TYPE = "xs:NMTOKENS";
+export const LIST_TYPE = "xs:NMTOKENS";
 
 /** The built-in type that a simple type is derived from; a type that the schema does not define is its own base. */
 export const builtinBase = (type: string, types: XSDSchema["types"]): string => {

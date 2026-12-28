@@ -5,6 +5,7 @@ import {
   isValidBuiltinType,
   normalizeValue,
 } from "@lib/validator/builtinTypeCheck.js";
+import { varietyFaults } from "@lib/validator/pipeline/steps/type.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
@@ -50,7 +51,11 @@ function validateAttrFacets(
   value: string,
   attr: XSDAttribute,
 ): ValidationError[] {
-  const errors: ValidationError[] = [];
+  const errors: ValidationError[] = varietyFaults(value, attr).map((fault) => ({
+    code: "ATTRIBUTE_INVALID",
+    message: `Attribute '${attrName}' in element <${elementName}>: ${fault}`,
+    element: elementName,
+  }));
   if (attr.enumeration && !isEnumerated(value, attr)) {
     errors.push({
       code: "PATTERN_MISMATCH",

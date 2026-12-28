@@ -25,6 +25,8 @@ const SIMPLE_TYPE_FIELDS = [
   "measuredAs",
 ] as const satisfies readonly (keyof XSDElement)[];
 
+type SimpleType = Pick<XSDElement, (typeof SIMPLE_TYPE_FIELDS)[number]>;
+
 /** The xs:anyAttribute of a complex type. */
 const ATTRIBUTE_WILDCARD_FIELDS = [
   "allowAnyAttribute",
@@ -43,7 +45,7 @@ const definedFields = <T extends object, K extends keyof T>(
 export const declaredFields = (element: XSDElement): Partial<XSDElement> =>
   definedFields(element, DECLARATION_FIELDS);
 
-export const simpleTypeFields = (type: XSDElement): Partial<XSDElement> =>
+export const simpleTypeFields = (type: SimpleType): SimpleType =>
   definedFields(type, SIMPLE_TYPE_FIELDS);
 
 export const attributeWildcardFields = (type: XSDElement): Partial<XSDElement> =>

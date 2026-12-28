@@ -1,5 +1,5 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
-import { facetFields } from "./declaredFields.js";
+import { simpleTypeFields } from "./declaredFields.js";
 import {
   ITypeResolver,
   ITypeRegistry,
@@ -74,7 +74,7 @@ export class TypeResolver implements ITypeResolver {
   /**
    * Resolves an attribute's named simple type the way an element's is resolved
    * @param attribute The attribute to resolve; facets of its own win over those of the named type
-   * @returns The attribute with the facets and the built-in base of its type
+   * @returns The attribute with the facets, the list or union, and the built-in base of its type
    */
   resolveAttributeType(attribute: XSDAttribute): XSDAttribute {
     if (!attribute.type || !this.registry.hasType(attribute.type)) return attribute;
@@ -82,8 +82,8 @@ export class TypeResolver implements ITypeResolver {
     return {
       ...attribute,
       type: resolved.type,
-      ...facetFields(resolved),
-      ...facetFields(attribute),
+      ...simpleTypeFields(resolved),
+      ...simpleTypeFields(attribute),
     };
   }
 }

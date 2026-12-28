@@ -187,11 +187,13 @@ The type system is integrated into the validation pipeline architecture:
 
 ### List types (`xs:list`)
 
-An element can have `listItemType` set to an XSD built-in type, and `listItemFacets` when the item type is an inline `xs:simpleType`. The validator splits the text content on whitespace and validates each token against the item type. Length facets (`xs:length`, `xs:minLength`, `xs:maxLength`) apply to the token count; `xs:enumeration` and `xs:pattern` apply to the full whitespace-joined value.
+An element or attribute can have `listItemType` set to an XSD built-in type, and `listItemFacets` when the item type is an inline `xs:simpleType`. The validator splits the value on whitespace and validates each token against the item type. Length facets (`xs:length`, `xs:minLength`, `xs:maxLength`) apply to the token count; `xs:enumeration` and `xs:pattern` apply to the full whitespace-joined value.
 
 ### Union types (`xs:union`)
 
-An element can carry `unionMemberTypes` (a list of named types from `memberTypes=`) or `unionInlineMembers` (anonymous inline `xs:simpleType` children). The validator tries each member in order and passes if any member type accepts the value. `xs:enumeration` and `xs:pattern` on a restriction of the union apply to the value as well.
+An element or attribute can carry `unionMemberTypes` (a list of named types from `memberTypes=`) or `unionInlineMembers` (anonymous inline `xs:simpleType` children). The validator tries each member in order and passes if any member type accepts the value. `xs:enumeration` and `xs:pattern` on a restriction of the union apply to the value as well.
+
+`varietyFaults` is the one check of items and members. A fault is `TYPE_MISMATCH` on an element, `ATTRIBUTE_INVALID` on an attribute.
 
 ### `xs:simpleContent` restriction
 
@@ -219,5 +221,4 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-013.
-- **List items and union members of an attribute are not checked**, named or inline. The facets on the list or union do apply. Tracked as CK-017.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

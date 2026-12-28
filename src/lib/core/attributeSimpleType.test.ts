@@ -17,8 +17,9 @@ const namedType = (body: string) => `<xs:simpleType name="T">${body}</xs:simpleT
 const OF_TYPE_T = '<xs:attribute name="v" type="T"/>';
 const MAX_2 = '<xs:maxLength value="2"/>';
 
-const inline = (body: string) =>
-  element(`<xs:attribute name="v"><xs:simpleType>${body}</xs:simpleType></xs:attribute>`);
+const inlineAttribute = (body: string) =>
+  `<xs:attribute name="v"><xs:simpleType>${body}</xs:simpleType></xs:attribute>`;
+const inline = (body: string) => element(inlineAttribute(body));
 const local = (body: string) => namedType(body) + element(OF_TYPE_T);
 const derived = (body: string) =>
   `<xs:simpleType name="Base">${body}</xs:simpleType>${local(restrict("Base", ""))}`;
@@ -32,7 +33,7 @@ const inherited = (body: string) =>
     '<xs:complexContent><xs:extension base="B"/></xs:complexContent>',
   )}`;
 
-describe.each([
+const FORMS: [string, (body: string) => string][] = [
   ["an inline type", inline],
   ["a named type", local],
   ["a restriction of a named type", derived],
@@ -40,7 +41,9 @@ describe.each([
   ["the named type of a global attribute", global],
   ["a named type in an attribute group", grouped],
   ["a named type in a base type", inherited],
-])("the simple type of an attribute, as %s", (_form, declare) => {
+];
+
+describe.each(FORMS)("the simple type of an attribute, as %s", (_form, declare) => {
   it.each([
     [
       "enumeration",
@@ -121,4 +124,51 @@ it.each([
     `<r xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="C" v="${value}"/>`;
   expect(codes(xml(valid), schema)).toEqual([]);
   expect(codes(xml("1 2 3"), schema)).toEqual(["RANGE_VIOLATION"]);
+});
+
+const INT_ITEMS = '<xs:list itemType="xs:int"/>';
+const INLINE_ITEMS = `<xs:list><xs:simpleType>${restrict("xs:int", '<xs:maxInclusive value="5"/>')}</xs:simpleType></xs:list>`;
+const MEMBERS = '<xs:union memberTypes="xs:int xs:boolean"/>';
+const INLINE_MEMBERS = `<xs:union memberTypes="xs:int"><xs:simpleType>${restrict("xs:string", '<xs:enumeration value="a"/>')}</xs:simpleType></xs:union>`;
+const restrictInline = (body: string, facets: string) =>
+  `<xs:restriction><xs:simpleType>${body}</xs:simpleType>${facets}</xs:restriction>`;
+
+describe.each(FORMS)("the list or union of an attribute, as %s", (_form, declare) => {
+  it.each([
+    ["items", INT_ITEMS, ["1 2", " 1\n2 ", ""], ["1 x"]],
+    ["items with facets", INLINE_ITEMS, ["1 5"], ["1 6", "x"]],
+    ["members", MEMBERS, ["true", "1", " 7 "], ["x", "1 2"]],
+    ["named and inline members", INLINE_MEMBERS, ["a", "3"], ["b"]],
+  ])("checks the %s", (_name, body, valid, invalid) => {
+    for (const value of valid) expect(codes(`<r v="${value}"/>`, declare(body))).toEqual([]);
+    for (const value of invalid) {
+      expect(codes(`<r v="${value}"/>`, declare(body))).toEqual(["ATTRIBUTE_INVALID"]);
+    }
+  });
+
+  it("counts the items of a restricted anonymous list", () => {
+    const schema = declare(restrictInline(INT_ITEMS, MAX_2));
+    expect(codes('<r v="10 20"/>', schema)).toEqual([]);
+    expect(codes('<r v="1 2 3"/>', schema)).toEqual(["RANGE_VIOLATION"]);
+    expect(codes('<r v="1 x"/>', schema)).toEqual(["ATTRIBUTE_INVALID"]);
+  });
+});
+
+describe.each([
+  ["an inline", inlineAttribute],
+  ["a named", () => OF_TYPE_T],
+])("an attribute with %s type that a restriction declares again", (_form, attributeOf) => {
+  it.each([
+    ["list", restrictInline(INT_ITEMS, MAX_2), ["10 20"], ["1 x"]],
+    ["union", MEMBERS, ["true"], ["x"]],
+    ["built-in type", restrict("xs:int", ""), [" 1 "], ["x"]],
+  ])("keeps its %s", (_name, body, valid, invalid) => {
+    const schema = `${namedType(body)}<xs:complexType name="B">${attributeOf(body)}</xs:complexType>${element(
+      '<xs:complexContent><xs:restriction base="B"><xs:attribute name="v" use="required"/></xs:restriction></xs:complexContent>',
+    )}`;
+    for (const value of valid) expect(codes(`<r v="${value}"/>`, schema)).toEqual([]);
+    for (const value of invalid) {
+      expect(codes(`<r v="${value}"/>`, schema)).toEqual(["ATTRIBUTE_INVALID"]);
+    }
+  });
 });

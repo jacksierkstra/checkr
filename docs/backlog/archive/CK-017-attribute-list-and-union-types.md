@@ -3,7 +3,7 @@ id: CK-017
 title: Check the list items and union members of attributes
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-014]
 required_context: [src/lib/validator/pipeline/steps/attributes.ts, src/lib/validator/pipeline/steps/type.ts, src/lib/xsd/pipeline/steps/attributes.ts]
 optional_context: [src/lib/xsd/resolvers/modules/TypeResolver.ts]
@@ -55,3 +55,24 @@ CK-014.
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+An attribute now has the list and union fields of an element (`XSDVariety`), from its inline type or its named type, base
+types included. `varietyFaults` in `validator/pipeline/steps/type.ts` is the one check of items and members. An element
+reports a fault as `TYPE_MISMATCH`, as before; an attribute as `ATTRIBUTE_INVALID`, one per invalid item. Tests:
+`src/lib/core/attributeSimpleType.test.ts`. W3C: no change, so its baseline is untouched.
+
+What would surprise you:
+
+- An attribute with an inline list or union has no `type`. It used to be `xs:string`, which a restriction reads as "no
+  type given" and replaces by the type of the base attribute.
+- The brief says that item counts already applied. For an inline restriction of an anonymous list they counted
+  characters; they now count items.
+- An attribute that an `xs:complexContent` restriction declares again without a type now also takes the whitespace rule
+  of the base attribute. Before, `" 1 "` was rejected there for an `xs:int`.
+
+Left out:
+
+- Whitespace around the value of a union is kept on an attribute when its own enumeration and pattern are checked. An
+  element trims it. That predates this brief.
+
+Release as `fix:`; documents that passed may now fail.

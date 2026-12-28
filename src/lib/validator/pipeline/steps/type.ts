@@ -1,5 +1,5 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { NumericValue, XSDElement } from "@lib/types/xsd.js";
+import { NumericValue, XSDElement, XSDFacets, XSDVariety } from "@lib/types/xsd.js";
 import {
   isEnumerated,
   isNumericType,
@@ -17,7 +17,7 @@ import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 export const validateType: NodeValidationStep = (node, schema) => {
   if (isNil(node)) return validateNil((node.textContent ?? "").trim(), schema);
   const raw = elementValue(node, schema);
-  if (schema.listItemType) return validateList(raw, schema, schema.listItemType);
+  if (schema.listItemType) return validateList(raw, schema);
   if (isUnion(schema)) return validateUnion(raw, schema);
   const whiteSpace = schema.whiteSpace ?? schema.restriction?.whiteSpace;
   return validateScalar(raw, { ...schema, whiteSpace });
@@ -44,22 +44,44 @@ function validateNil(text: string, schema: XSDElement): ValidationError[] {
   ];
 }
 
+const listItems = (value: string): string[] => value.split(/[ \t\n\r]+/).filter(Boolean);
+
+const fits = (value: string, type: XSDFacets & { type?: string }): boolean =>
+  validateScalar(value, { name: "", ...type }).length === 0;
+
+/**
+ * What is wrong with the items of a list, or with a value that must fit at least one member type of a
+ * union, named or inline. The only check of these: elements and attributes both use it.
+ */
+export function varietyFaults(raw: string, schema: XSDVariety): string[] {
+  const { listItemType: type, listItemFacets } = schema;
+  if (type) {
+    return listItems(raw)
+      .filter((item) => !fits(item, { type, ...listItemFacets }))
+      .map((item) => `list item '${item}' is invalid for type ${type}.`);
+  }
+  if (!isUnion(schema)) return [];
+  const members = [
+    ...(schema.unionMemberTypes ?? []).map((member) => ({ type: member })),
+    ...(schema.unionInlineMembers ?? []),
+  ];
+  if (members.some((member) => fits(raw, member))) return [];
+  const memberDesc = members.map((member) => member.type ?? "anonymous").join(", ");
+  return [`value "${raw.trim()}" does not match any of the union member types [${memberDesc}].`];
+}
+
+const varietyErrors = (raw: string, schema: XSDElement): ValidationError[] =>
+  varietyFaults(raw, schema).map((fault) => ({
+    code: "TYPE_MISMATCH",
+    message: `Element <${schema.name}> ${fault}`,
+    element: schema.name,
+  }));
+
 /** Each item must fit the item type; the facets apply to the item count and to the whole value. */
-function validateList(raw: string, schema: XSDElement, itemType: string): ValidationError[] {
+function validateList(raw: string, schema: XSDElement): ValidationError[] {
   const text = normalizeValue(raw, schema);
-  const items = text ? text.split(" ") : [];
-  const errors: ValidationError[] = items
-    .filter(
-      (item) =>
-        validateScalar(item, { name: schema.name, type: itemType, ...schema.listItemFacets })
-          .length > 0,
-    )
-    .map((item) => ({
-      code: "TYPE_MISMATCH",
-      message: `Element <${schema.name}> list item '${item}' is invalid for type ${itemType}.`,
-      element: schema.name,
-    }));
-  validateListLength(items.length, schema, errors);
+  const errors = varietyErrors(raw, schema);
+  validateListLength(listItems(raw).length, schema, errors);
   validateListValue(text, schema, errors);
   return errors;
 }
@@ -105,30 +127,17 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
   }
 }
 
-function isUnion(schema: XSDElement): boolean {
+function isUnion(schema: XSDVariety): boolean {
   return Boolean(schema.unionMemberTypes?.length || schema.unionInlineMembers?.length);
 }
 
-/** The value must fit at least one member type, named or inline, and the facets of the union itself. */
+/** The value must fit the facets of the union itself, and a member type. */
 function validateUnion(raw: string, schema: XSDElement): ValidationError[] {
-  const members = [
-    ...(schema.unionMemberTypes ?? []).map((type) => ({ type })),
-    ...(schema.unionInlineMembers ?? []),
-  ];
   const value = raw.trim();
   const errors: ValidationError[] = [];
   validateEnumeration(value, schema, errors);
   validatePattern(value, schema, errors);
-  if (members.some((member) => !validateScalar(raw, { name: schema.name, ...member }).length)) {
-    return errors;
-  }
-  const memberDesc = members.map((member) => member.type ?? "anonymous").join(", ");
-  errors.push({
-    code: "TYPE_MISMATCH",
-    message: `Element <${schema.name}> value "${value}" does not match any of the union member types [${memberDesc}].`,
-    element: schema.name,
-  });
-  return errors;
+  return [...errors, ...varietyErrors(raw, schema)];
 }
 
 /** A single value: its facets, then its built-in type when that is known. */
