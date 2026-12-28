@@ -34,7 +34,7 @@ Implement `xs:substitutionGroup` support as follows:
 - Add a new `SubstitutionGroupResolver` module in `src/lib/xsd/resolvers/modules/`.
 - After all root elements are parsed, this module builds a map: `{ [headElementName: string]: Set<string> }` that lists all element names (transitively) that may substitute a given head element.
 - The map is stored on `XSDSchema` as `substitutionGroups: { [head: string]: string[] }`.
-- Circular substitution chains must be detected and result in a `PARSE_ERROR`.
+- Circular substitution chains must be detected and result in a `SCHEMA_INVALID` error, see [ADR-034](./ADR-034-schema-validation.md).
 
 ### Validation
 - `validateUnexpectedElements` and `validateRequiredChildren` consult `schema.substitutionGroups` to expand the set of acceptable element names when checking children.
