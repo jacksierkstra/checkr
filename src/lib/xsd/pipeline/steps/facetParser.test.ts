@@ -21,7 +21,7 @@ describe("parseRestrictionFacets", () => {
     `);
     const facets = parseRestrictionFacets(el);
     // Two patterns joined as alternation
-    expect(facets.pattern).toBe("(?:[A-Z]+)|(?:[0-9]+)");
+    expect(facets.pattern).toBe("([A-Z]+)|([0-9]+)");
     // Combined pattern should match either alternative
     const regex = new RegExp(`^(?:${facets.pattern})$`);
     expect(regex.test("ABC")).toBe(true);

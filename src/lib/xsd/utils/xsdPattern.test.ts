@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Checkr } from "@lib/core/main.js";
-import { matchesPattern, patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
+import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 describe("patternToRegExp", () => {
   it.each([
@@ -28,7 +28,11 @@ describe("patternToRegExp", () => {
     ["[^^$]", "a", "^"],
     [String.raw`[a\-c]`, "-", "b"],
     ["[a-c-]", "-", "d"],
-    [String.raw`[\d-x]`, "-", "y"],
+    [String.raw`[\d-]`, "-", "y"],
+    ["[-a]", "-", "b"],
+    ["[a--[b]]", "-", "b"],
+    ["a?", "", "aa"],
+    [String.raw`\/`, "/", "a"],
     ["[a-z-[aeiou]]", "b", "a"],
     ["[^a-c-[x]]", "d", "x"],
     ["[a-z-[a-m-[c]]]", "c", "b"],
@@ -42,9 +46,34 @@ describe("patternToRegExp", () => {
     expect(patternToRegExp(pattern).test(wrong)).toBe(false);
   });
 
-  it.each(["(", "[a", "a\\", String.raw`\p{IsNowhere}`])("throws on %s", (pattern) => {
+  it.each([
+    "(",
+    "a)(b",
+    "[a",
+    "a\\",
+    "a**",
+    "a{,2}",
+    "a{2,1}",
+    "[b-a]",
+    String.raw`\p{IsNowhere}`,
+    // JavaScript runs the rest
+    "(?:a)",
+    "(?=a)",
+    "a+?",
+    String.raw`(a)\1`,
+    String.raw`\ba`,
+    String.raw`\u0061`,
+    String.raw`\p{Letter}`,
+    "[]",
+    "[^]",
+    "[[a]",
+    "[a-c-e]",
+    String.raw`[\d-x]`,
+    "[--a]",
+    "[a-[b]c]",
+    "[-[a]]",
+  ])("throws on %s", (pattern) => {
     expect(() => patternToRegExp(pattern)).toThrow(SyntaxError);
-    expect(matchesPattern("a", pattern)).toBe(false);
   });
 });
 
@@ -69,12 +98,26 @@ describe("a pattern in a schema", () => {
     [String.raw`\p{L}`, "b", true],
     ["^a", "^a", true],
     [String.raw`[\i-[:]]`, "a", true],
-    ["(", "a", false],
   ])("%s on %s gives %s for elements, lists and attributes", (pattern, value, valid) => {
     const expected = valid ? [] : ["PATTERN_MISMATCH"];
     const attribute = `<xs:complexType><xs:attribute name="a">${simpleType(pattern)}</xs:attribute></xs:complexType>`;
     expect(codes(`<e>${value}</e>`, simpleType(pattern))).toEqual(expected);
     expect(codes(`<e>${value}</e>`, listType(pattern))).toEqual(expected);
     expect(codes(`<e a="${value}"/>`, attribute)).toEqual(expected);
+  });
+
+  it.each([
+    ["[a", ["SCHEMA_INVALID"]],
+    ["(?:a)", ["SCHEMA_INVALID"]],
+    [" +", []],
+  ])("checks the schema for %j once and gives %j", (pattern, expected) => {
+    const twice = `<xs:complexType><xs:sequence><xs:element name="f" maxOccurs="2">${simpleType(pattern)}</xs:element></xs:sequence></xs:complexType>`;
+    expect(codes("<e><f> </f><f> </f></e>", twice)).toEqual(expected);
+  });
+
+  it("keeps a value that fits one of several patterns", () => {
+    const patterns = simpleType("a").replace("</xs:restriction>", '<xs:pattern value="b|c"/>$&');
+    expect(codes("<e>c</e>", patterns)).toEqual([]);
+    expect(codes("<e>ab</e>", patterns)).toEqual(["PATTERN_MISMATCH"]);
   });
 });

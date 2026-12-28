@@ -23,6 +23,13 @@ const ESCAPES: Record<string, string> = {
 
 const TOKENS = /\\[pP]\{[^}]*\}|\\[^]|[^]/gu;
 
+/**
+ * The escapes of XSD, but for \p{Is..}. A backslash before any other character than a letter or digit is one too:
+ * XSD leaves `\/` undefined, and schemas rely on it.
+ */
+const ESCAPE =
+  /^\\(?:[nrtsSiIcCdDwW]|[^A-Za-z0-9]|[pP]\{(?:L[ultmo]?|M[nce]?|N[dlo]?|P[cdseifo]?|Z[slp]?|S[mcko]?|C[cfon]?)\})$/u;
+
 const codePoint = (code: number): string => `\\u{${code.toString(16)}}`;
 
 /** The inside of a character class for \p{Is..} or \P{Is..}; undefined for any other token. */
@@ -47,7 +54,7 @@ const literal = (token: string): string => {
 
 /**
  * Takes the tokens of a character class, whose `[` is already gone. JavaScript has no subtraction without the
- * `v` flag: `[a-[b]]` becomes "not b, then a". An unclosed class stays unclosed, so that it is an error.
+ * `v` flag: `[a-[b]]` becomes "not b, then a". What JavaScript allows and XSD does not is a SyntaxError.
  */
 const translateClass = (tokens: string[]): string => {
   const negation = tokens[0] === "^" ? tokens.shift() : "";
@@ -59,19 +66,26 @@ const translateClass = (tokens: string[]): string => {
     if (token === "-" && tokens[0] === "[") {
       tokens.shift();
       excluded = `(?!${translateClass(tokens)})`;
-    } else if (!set && tokens[0] === "-" && !["[", "]"].includes(tokens[1])) {
+      break;
+    }
+    if (token === "[" || (token === "-" && chars && !/^(\]|-\[)/.test(tokens.slice(0, 2).join(""))))
+      throw new SyntaxError(`A ${token} at this place in a character class needs a backslash`);
+    if (!set && token !== "-" && tokens[0] === "-" && !["[", "]", "-"].includes(tokens[1])) {
       tokens.shift();
       chars += `${literal(token)}-${literal(tokens.shift() ?? "")}`;
     } else {
       chars += set ?? literal(token);
     }
   }
-  return `(?:${excluded}[${negation}${chars}${tokens.shift() ?? ""})`;
+  if (!chars || tokens.shift() !== "]") throw new SyntaxError("Empty or unclosed character class");
+  return `(?:${excluded}[${negation}${chars}])`;
 };
 
 const translateToken = (token: string, rest: string[]): string => {
   if (token === "[") return translateClass(rest);
   if (token === ".") return String.raw`[^\n\r]`;
+  // JavaScript gives `a*?` and `(?:a)` a meaning, but has none for these
+  if (token === "?") return "{0,1}";
   if (/^(?:[\^$]|\\[^A-Za-z0-9])$/u.test(token)) return literal(token);
   const set = setChars(token);
   return set ? `[${set}]` : token;
@@ -79,20 +93,14 @@ const translateToken = (token: string, rest: string[]): string => {
 
 /**
  * The regular expression for an XSD pattern (Datatypes, appendix F). It matches the whole value.
- * Throws a SyntaxError for a pattern that cannot be run.
+ * Throws a SyntaxError for a pattern that XSD does not allow.
  */
 export const patternToRegExp = (pattern: string): RegExp => {
   const tokens = pattern.match(TOKENS) ?? [];
+  const unknown = tokens.find((t) => t.startsWith("\\") && !ESCAPE.test(t) && !blockChars(t));
+  if (unknown) throw new SyntaxError(`Unknown escape ${unknown}`);
   let source = "";
   while (tokens.length > 0) source += translateToken(tokens.shift()!, tokens);
-  return new RegExp(`^(?:${source})$`, "u");
-};
-
-/** Whether the value fits the pattern. No value fits a pattern that cannot be run. */
-export const matchesPattern = (value: string, pattern: string): boolean => {
-  try {
-    return patternToRegExp(pattern).test(value);
-  } catch {
-    return false;
-  }
+  // Compiled on its own first: the group around it would make `a)(b` correct
+  return new RegExp(`^(?:${new RegExp(source, "u").source})$`, "u");
 };

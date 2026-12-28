@@ -7,7 +7,7 @@ import {
 } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
-import { matchesPattern, patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
+import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 /**
@@ -142,7 +142,7 @@ function validateListValue(text: string, schema: XSDElement, errors: ValidationE
       actual: text,
     });
   }
-  if (pattern && !matchesPattern(text, pattern)) {
+  if (pattern && !patternToRegExp(pattern).test(text)) {
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Element <${schema.name}> list value "${text}" does not match the pattern /${pattern}/.`,
@@ -200,21 +200,12 @@ function validateEnumeration(text: string, schema: XSDElement, errors: Validatio
 }
 
 function validatePattern(text: string, schema: XSDElement, errors: ValidationError[]): void {
-  if (!schema.pattern) return;
-  try {
-    if (patternToRegExp(schema.pattern).test(text)) return;
-    errors.push({
-      code: "PATTERN_MISMATCH",
-      message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,
-      element: schema.name,
-    });
-  } catch {
-    errors.push({
-      code: "PATTERN_MISMATCH",
-      message: `Element <${schema.name}> has an invalid pattern "${schema.pattern}" in the schema definition.`,
-      element: schema.name,
-    });
-  }
+  if (!schema.pattern || patternToRegExp(schema.pattern).test(text)) return;
+  errors.push({
+    code: "PATTERN_MISMATCH",
+    message: `Element <${schema.name}> must match pattern "${schema.pattern}", but found "${text}".`,
+    element: schema.name,
+  });
 }
 
 function validateLength(text: string, schema: XSDElement, errors: ValidationError[]): void {

@@ -257,15 +257,6 @@ describe("validateType step", () => {
     expect(codes("1a")).toEqual(["TYPE_MISMATCH"]);
   });
 
-  it("should surface an invalid regex pattern as an error", () => {
-    const node = createElementWithText("Code", "ABC");
-    const schema: XSDElement = { name: "Code", type: "xs:string", pattern: "[invalid(" };
-    const errors = validateType(node, schema);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].code).toBe("PATTERN_MISMATCH");
-    expect(errors[0].message).toMatch(/invalid pattern/);
-  });
-
   describe("xs:list validation", () => {
     it("should pass valid list of integers", () => {
       const node = createElementWithText("Scores", "1 2 3 42");

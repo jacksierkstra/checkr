@@ -122,6 +122,7 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, one for each mistake, and
 - ✅ Elements, attributes and attribute values that XSD 1.0 does not have, or not in that place, order or number
 - ✅ Combinations that are not allowed, such as `ref` with `name`, `default` with `fixed`, or `minOccurs` above `maxOccurs`
 - ✅ An `id` that is not a name, or that is used twice
+- ✅ A pattern that XSD does not allow, such as `[a`, `(?:a)`, `a+?` or `[\w-.]`: a literal `-` in a class goes first or last, or gets a backslash
 
 A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not
 reported yet. See [ADR-034](docs/adr/ADR-034-schema-validation.md).
@@ -149,7 +150,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 35,480 of 38,098 tests (93.1%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 36,097 of 38,098 tests (94.7%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

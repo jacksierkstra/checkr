@@ -48,7 +48,7 @@ export const parseRestrictionFacets = (restriction: Element): XSDFacets => {
       .filter((v): v is string => v !== null && v.length > 0);
     if (patterns.length > 0) {
       facets.pattern =
-        patterns.length === 1 ? patterns[0] : patterns.map((p) => `(?:${p})`).join("|");
+        patterns.length === 1 ? patterns[0] : patterns.map((p) => `(${p})`).join("|");
     }
   }
 

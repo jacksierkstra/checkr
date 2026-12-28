@@ -124,7 +124,8 @@ Three things happen to a schema before it is parsed. Each mistake is a `SCHEMA_I
 
 1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
 2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
-   values, its children, and what may not be combined.
+   values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F
+   (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
    resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
@@ -226,8 +227,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **An `xs:any` as an alternative of an `xs:choice` is not counted.** An element that only the wildcard accepts is rejected as the choice. In a choice with a nested group, or one that is nested itself, the wildcard makes the choice optional instead.
 - **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group, unless it is nested in such a sequence. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked. An element that also fits a neighbour can count for either, so some incomplete documents are accepted.
 - **The elements that an `xs:all` declares with `ref` must stand in the order of the schema.** Correct documents with another order are rejected. Elements declared in place may stand in any order.
-- **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
-- **Schemas are only checked for missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-043 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
+- **Schemas are only checked for structure, patterns, missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-045 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

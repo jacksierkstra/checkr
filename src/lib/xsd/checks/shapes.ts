@@ -133,7 +133,8 @@ const ROWS: Row[] = [
   ["length minLength maxLength fractionDigits", "value!:nonNegativeInteger fixed:boolean"],
   ["totalDigits", "value!:positiveInteger fixed:boolean"],
   ["whiteSpace", "value!:whiteSpace fixed:boolean"],
-  ["enumeration pattern", "value!:string"],
+  ["enumeration", "value!:string"],
+  ["pattern", "value!:pattern"],
 ];
 
 const NO_ID = ["appinfo", "documentation"];

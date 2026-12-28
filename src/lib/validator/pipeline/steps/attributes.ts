@@ -7,7 +7,7 @@ import {
   varietyFaults,
 } from "@lib/validator/pipeline/steps/type.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
-import { matchesPattern } from "@lib/xsd/utils/xsdPattern.js";
+import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
 import { includesNamespace } from "@lib/xsd/utils/attributeWildcard.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
@@ -66,7 +66,7 @@ function validateAttrFacets(
     });
   }
 
-  if (attr.pattern && !matchesPattern(value, attr.pattern)) {
+  if (attr.pattern && !patternToRegExp(attr.pattern).test(value)) {
     errors.push({
       code: "PATTERN_MISMATCH",
       message: `Attribute '${attrName}' in element <${elementName}> does not match pattern /${attr.pattern}/.`,

@@ -3,6 +3,7 @@ import { Shape, shapeFor } from "@lib/xsd/checks/shapes.js";
 import { directChildElements } from "@lib/xsd/pipeline/steps/ownNodes.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType, normalizeValue } from "@lib/xsd/utils/builtinTypeCheck.js";
+import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 const setOf = (names: string): RegExp => new RegExp(`^(#all|((${names})( (?!$)|$))*)$`);
 
@@ -23,8 +24,18 @@ const VALUE_TYPES = new Map<string, RegExp>([
   ["anyDerivation", setOf("extension|restriction|list|union")],
 ]);
 
+const isPattern = (value: string): boolean => {
+  try {
+    patternToRegExp(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const isValid = (value: string, type: string): boolean => {
   if (type === "attributeName") return value !== "xmlns" && isValid(value, "NCName");
+  if (type === "pattern") return isPattern(value);
   if (type === "qnames") return value.split(" ").every((name) => isValid(name, "QName"));
   return VALUE_TYPES.get(type)?.test(value) ?? isValidBuiltinType(value, `xs:${type}`);
 };
@@ -47,12 +58,13 @@ const tagOf = (node: Element): string => {
 };
 
 const checkAttributes = (node: Element, shape: Shape): ValidationError[] => {
-  const errors = Array.from(node.attributes).flatMap(({ name, namespaceURI }) => {
+  const errors = Array.from(node.attributes).flatMap(({ name, namespaceURI, value: raw }) => {
     // The schema for schemas leaves other namespaces free, and a namespace declaration is in one
     if (namespaceURI && namespaceURI !== XSD_NAMESPACE) return [];
     const type = shape.attributes.get(name)?.type;
     if (!type) return [invalid(`The attribute "${name}" is not allowed on ${tagOf(node)}.`, name)];
-    const value = valueOf(node, name) ?? "";
+    // The spaces in a pattern count
+    const value = type === "pattern" ? raw : (valueOf(node, name) ?? "");
     if (isValid(value, type)) return [];
     return [invalid(`"${value}" is not a value for "${name}" on ${tagOf(node)}.`, value)];
   });
