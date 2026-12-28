@@ -44,7 +44,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-038 | Accept an element name that a type declares more than once | done | P1 |
 | CK-039 | Match substitution group members by namespace | done | P2 |
 | CK-040 | Apply the namespace and processContents of an xs:any | done | P1 |
-| CK-041 | Normalise whitespace of a union by its member type | todo | P2 |
+| CK-041 | Normalise whitespace of a union by its member type | done | P2 |
 | CK-042 | Reject a schema with missing references or duplicate names | todo | P1 |
 | CK-043 | Reject a schema with a wrong structure | todo | P1 |
 | CK-044 | Reject a schema with an invalid pattern | todo | P2 |

@@ -3,7 +3,7 @@ id: CK-041
 title: Normalise whitespace of a union by its member type
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/validator/pipeline/steps/type.ts, src/lib/validator/pipeline/steps/attributes.ts, src/lib/validator/builtinTypeCheck.ts]
 optional_context: []
@@ -63,3 +63,25 @@ None. Found while doing CK-017.
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`normalizeByMember` in `validator/pipeline/steps/type.ts` normalises a value by the first union member type that accepts
+it. The enumeration, the pattern and `fixed` use it, on elements and attributes, for the value and for the values in the
+schema. `varietyFaults` uses the same member lookup, so there is still one check of members. Tests:
+`src/lib/core/unionWhitespace.test.ts`. W3C: two more tests pass (`stE065.v`, `stE066.v`), and the baseline is shrunk.
+
+What would surprise you:
+
+- `isEnumerated` moved from `builtinTypeCheck.ts` to `type.ts`: it needs the member check, and `type.ts` already imports
+  `builtinTypeCheck.ts`.
+- `fixed` on an element with a union type follows the same rule. Before, `" 7 "` did not equal `7` there for an `xs:int`.
+- A value that no member accepts is not normalised. An element used to trim it, so next to `TYPE_MISMATCH` it can now
+  also get `PATTERN_MISMATCH`.
+
+Left out:
+
+- A member type that the schema defines by name is still not resolved: it accepts every value, and the value is trimmed
+  whatever its `xs:whiteSpace` is. An inline member that is a list or union, or restricts an anonymous type, is trimmed
+  too. On an attribute the value used to be kept as written. See "Known Limitations" in
+  `docs/type-system.md`.
+
+Release as `fix:`; documents that failed may now pass, and the reverse.

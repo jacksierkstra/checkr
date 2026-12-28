@@ -94,8 +94,8 @@ Restrictions allow for creating new types by adding constraints to a base type. 
 ### Whitespace and empty elements
 
 Whitespace is normalised before the value and its facets are checked, on elements and attributes alike: by the
-`xs:whiteSpace` facet, else by the built-in type. A union is an exception, see "Known Limitations". `xs:string` keeps it, `xs:normalizedString` replaces, every other
-type collapses. So `" a "` does not fit an `xs:string` with the enumeration value `a`.
+`xs:whiteSpace` facet, else by the built-in type. In a union the first member type that accepts the value decides. `xs:string` keeps it,
+`xs:normalizedString` replaces, every other type collapses. So `" a "` does not fit an `xs:string` with the enumeration value `a`.
 
 An empty element with a `default` or `fixed` has that value. A `fixed` value is compared after normalising.
 
@@ -218,8 +218,7 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group, unless it is nested in such a sequence. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked. An element that also fits a neighbour can count for either, so some incomplete documents are accepted.
 - **The elements that an `xs:all` declares with `ref` must stand in the order of the schema.** Correct documents with another order are rejected. Elements declared in place may stand in any order.
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
-- **A named list item type or union member type is not checked.** Any value is accepted. The same goes for an inline union member that is a list or union itself.
+- **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
-- **The enumeration and pattern of a union ignore the whitespace rule of the member type.** An element trims the value, an attribute keeps it as written. Tracked as CK-041.
 - **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-042 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

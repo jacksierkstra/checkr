@@ -1,11 +1,11 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDAttribute } from "@lib/types/xsd.js";
+import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck.js";
 import {
   isEnumerated,
-  isValidBuiltinType,
-  normalizeValue,
-} from "@lib/validator/builtinTypeCheck.js";
-import { varietyFaults } from "@lib/validator/pipeline/steps/type.js";
+  normalizeByMember,
+  varietyFaults,
+} from "@lib/validator/pipeline/steps/type.js";
 import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 import { matchesPattern } from "@lib/validator/utils/xsdPattern.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
@@ -178,7 +178,7 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
       value === null && attr.use !== "required" && attr.default !== undefined
         ? attr.default
         : value;
-    const effectiveValue = rawValue === null ? null : normalizeValue(rawValue, attr);
+    const effectiveValue = rawValue === null ? null : normalizeByMember(rawValue, attr);
 
     // An empty value is present: only an absent attribute is missing
     if (attr.use === "required" && value === null) {
@@ -193,7 +193,7 @@ export const validateAttributes: NodeValidationStep = (node, schema) => {
     if (
       attr.fixed !== undefined &&
       effectiveValue !== null &&
-      effectiveValue !== normalizeValue(attr.fixed, attr)
+      effectiveValue !== normalizeByMember(attr.fixed, attr)
     ) {
       attrErrors.push({
         code: "ATTRIBUTE_INVALID",

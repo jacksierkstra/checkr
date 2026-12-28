@@ -174,10 +174,3 @@ export function normalizeValue(raw: string, schema: ValueType): string {
       return raw.trim();
   }
 }
-
-/** Whether a normalised value is in the enumeration, when there is one. */
-export function isEnumerated(value: string, schema: ValueType): boolean {
-  const { enumeration } = schema;
-  if (!enumeration?.length) return true;
-  return enumeration.some((allowed) => normalizeValue(allowed, schema) === value);
-}

@@ -1,12 +1,12 @@
 import { NodeValidationStep } from "@lib/types/validation.js";
-import { normalizeValue } from "@lib/validator/builtinTypeCheck.js";
+import { normalizeByMember } from "@lib/validator/pipeline/steps/type.js";
 import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
 
 export const validateElementFixed: NodeValidationStep = (node, schema) => {
   if (schema.fixed === undefined || isNil(node)) return [];
 
   const text = elementValue(node, schema);
-  if (normalizeValue(text, schema) !== normalizeValue(schema.fixed, schema)) {
+  if (normalizeByMember(text, schema) !== normalizeByMember(schema.fixed, schema)) {
     return [
       {
         code: "TYPE_MISMATCH",

@@ -1,7 +1,6 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { NumericValue, XSDElement, XSDFacets, XSDVariety } from "@lib/types/xsd.js";
+import { NumericValue, XSDAttribute, XSDElement, XSDFacets, XSDVariety } from "@lib/types/xsd.js";
 import {
-  isEnumerated,
   isNumericType,
   isValidBuiltinType,
   normalizeValue,
@@ -49,6 +48,34 @@ const listItems = (value: string): string[] => value.split(/[ \t\n\r]+/).filter(
 const fits = (value: string, type: XSDFacets & { type?: string }): boolean =>
   validateScalar(value, { name: "", ...type }).length === 0;
 
+const unionMembers = (schema: XSDVariety): (XSDFacets & { type?: string })[] => [
+  ...(schema.unionMemberTypes ?? []).map((type) => ({ type })),
+  ...(schema.unionInlineMembers ?? []),
+];
+
+/** The first member type of a union that accepts the value. */
+const acceptingMember = (raw: string, schema: XSDVariety) =>
+  unionMembers(schema).find((member) => fits(raw, member));
+
+/**
+ * The value with its whitespace normalised. In a union the member type that accepts the value decides
+ * (Datatypes 1.0, 4.3.6); a value that no member accepts is left as it is.
+ */
+export function normalizeByMember(raw: string, schema: XSDElement | XSDAttribute): string {
+  if (!isUnion(schema)) return normalizeValue(raw, schema);
+  const member = acceptingMember(raw, schema);
+  if (!member) return raw;
+  // A member without a type is a list or union itself, or restricts an anonymous type: its rule is unknown
+  return member.type || member.whiteSpace ? normalizeValue(raw, member) : raw.trim();
+}
+
+/** Whether a normalised value is in the enumeration, when there is one. */
+export function isEnumerated(value: string, schema: XSDElement | XSDAttribute): boolean {
+  const { enumeration } = schema;
+  if (!enumeration?.length) return true;
+  return enumeration.some((allowed) => normalizeByMember(allowed, schema) === value);
+}
+
 /**
  * What is wrong with the items of a list, or with a value that must fit at least one member type of a
  * union, named or inline. The only check of these: elements and attributes both use it.
@@ -60,13 +87,10 @@ export function varietyFaults(raw: string, schema: XSDVariety): string[] {
       .filter((item) => !fits(item, { type, ...listItemFacets }))
       .map((item) => `list item '${item}' is invalid for type ${type}.`);
   }
-  if (!isUnion(schema)) return [];
-  const members = [
-    ...(schema.unionMemberTypes ?? []).map((member) => ({ type: member })),
-    ...(schema.unionInlineMembers ?? []),
-  ];
-  if (members.some((member) => fits(raw, member))) return [];
-  const memberDesc = members.map((member) => member.type ?? "anonymous").join(", ");
+  if (!isUnion(schema) || acceptingMember(raw, schema)) return [];
+  const memberDesc = unionMembers(schema)
+    .map((member) => member.type ?? "anonymous")
+    .join(", ");
   return [`value "${raw.trim()}" does not match any of the union member types [${memberDesc}].`];
 }
 
@@ -133,7 +157,7 @@ function isUnion(schema: XSDVariety): boolean {
 
 /** The value must fit the facets of the union itself, and a member type. */
 function validateUnion(raw: string, schema: XSDElement): ValidationError[] {
-  const value = raw.trim();
+  const value = normalizeByMember(raw, schema);
   const errors: ValidationError[] = [];
   validateEnumeration(value, schema, errors);
   validatePattern(value, schema, errors);
