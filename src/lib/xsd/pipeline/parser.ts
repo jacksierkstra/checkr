@@ -1,6 +1,7 @@
 import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
-import { XSDParser } from "@lib/xsd/parser.js";
+import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
+import { checkNames } from "@lib/xsd/checks/names.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
@@ -42,6 +43,9 @@ export class XSDPipelineParserImpl implements XSDParser {
     if (!doc.documentElement) {
       throw new Error("Invalid XML: No document element found.");
     }
+
+    const schemaErrors = checkNames(doc.documentElement);
+    if (schemaErrors.length > 0) throw new SchemaInvalidError(schemaErrors);
 
     normalizeBuiltinNames(doc);
     const schemaNodes = extractor.extractTopLevelSchemaNodes(doc.documentElement);

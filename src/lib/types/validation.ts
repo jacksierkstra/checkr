@@ -18,7 +18,8 @@ export type ValidationErrorCode =
   | "DUPLICATE_ID"
   | "UNRESOLVED_IDREF"
   | "DERIVATION_BLOCKED"
-  | "PARSE_ERROR";
+  | "PARSE_ERROR"
+  | "SCHEMA_INVALID";
 
 export interface ValidationError {
   code: ValidationErrorCode;

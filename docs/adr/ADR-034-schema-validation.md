@@ -82,6 +82,6 @@ Option C: checkr rejects every schema that XSD 1.0 calls invalid, within the lim
 - **Negative:** Much more code, in a library that is meant to be lightweight. Each step reports what it adds to `dist`.
 - **Negative:** The schema is checked on every call of `validate()`, as it is parsed on every call. Each step reports the
   effect on the benchmark.
-- **Negative:** The W3C tests that accept a missing reference newly fail, five at most. The owner approved adding those
-  to the baseline.
+- **Negative:** The W3C tests that accept a missing reference newly fail: five schemas, and the seven documents that
+  use them. The owner approved adding those twelve to the baseline.
 - **Follow-up:** CK-042 to CK-049.

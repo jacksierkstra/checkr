@@ -305,6 +305,7 @@ describe("validateIdentityConstraints", () => {
         <xs:element name="head" type="xs:string"/>
         <xs:element name="member" substitutionGroup="head"/>
         <xs:element name="simple"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:element>
+        <xs:element name="other"><xs:key name="elsewhere"><xs:selector xpath="i"/><xs:field xpath="*"/></xs:key></xs:element>
         <xs:element name="r">
           <xs:complexType><xs:sequence>
             <xs:element name="i" maxOccurs="unbounded">
@@ -327,7 +328,7 @@ describe("validateIdentityConstraints", () => {
       for (const content of [`<i><${name}/></i>`, `<i><${name}>1</${name}></i>`]) {
         expect(validate("key", k, content)).toEqual(["TYPE_MISMATCH"]);
         expect(validate("unique", k, content)).toEqual(["TYPE_MISMATCH"]);
-        expect(validate('keyref refer="none"', k, content)).toEqual(["TYPE_MISMATCH"]);
+        expect(validate('keyref refer="elsewhere"', k, content)).toEqual(["TYPE_MISMATCH"]);
       }
       expect(validate("unique", k, twice(name))).toEqual(["TYPE_MISMATCH", "TYPE_MISMATCH"]);
     });

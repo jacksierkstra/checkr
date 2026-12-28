@@ -22,10 +22,12 @@ const SUITE_DIR = path.join(ROOT, ".cache/xsdtests");
 const BASELINE = path.join(HERE, "baseline.json");
 const MAX_LISTED = 50;
 
+const SCHEMA_REJECTED = ["PARSE_ERROR", "SCHEMA_INVALID"];
+
 /** Whether checkr takes the schema. `<x/>` is well-formed, so a PARSE_ERROR is about the schema. */
 function schemaOutcome(schema, validate) {
   try {
-    return validate("<x/>", schema.xsd).errors.some((e) => e.code === "PARSE_ERROR") ? "invalid" : "valid";
+    return validate("<x/>", schema.xsd).errors.some((e) => SCHEMA_REJECTED.includes(e.code)) ? "invalid" : "valid";
   } catch (error) {
     return { crash: String(error.message) };
   }

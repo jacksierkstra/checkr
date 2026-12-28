@@ -2,6 +2,16 @@ import { XMLDocument } from "@lib/types/xml.js";
 
 export const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
+/** The types of XSD 1.0, by local name. */
+export const BUILTIN_TYPE_NAMES = new Set(
+  (
+    "anyType anySimpleType string boolean decimal float double duration dateTime time date gYearMonth gYear " +
+    "gMonthDay gDay gMonth hexBinary base64Binary anyURI QName NOTATION normalizedString token language NMTOKEN " +
+    "NMTOKENS Name NCName ID IDREF IDREFS ENTITY ENTITIES integer nonPositiveInteger negativeInteger long int short " +
+    "byte nonNegativeInteger unsignedLong unsignedInt unsignedShort unsignedByte positiveInteger"
+  ).split(" "),
+);
+
 /** The attributes of a schema that name a type. */
 const TYPE_ATTRIBUTES = ["type", "base", "itemType", "memberTypes"];
 

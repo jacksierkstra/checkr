@@ -8,6 +8,8 @@ Root rules: `../AGENTS.md`. Adding an XSD feature: follow `docs/adding-an-xsd-fe
 
 - **Parse errors** (malformed XML or XSD) are caught and returned with `code: "PARSE_ERROR"`. Callers
   never need a `try/catch` for bad input.
+- **Schema mistakes** (`src/lib/xsd/checks/`) return one `code: "SCHEMA_INVALID"` error each (ADR-034). A check
+  returns `ValidationError[]`; only `XSDPipelineParserImpl` throws them, as a `SchemaInvalidError`.
 - **Programmer errors** (a `TypeError`, an unexpected `null` in a step or resolver) are never caught.
   Swallowing them would hide a library bug behind `valid: false`.
 

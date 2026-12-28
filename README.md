@@ -115,6 +115,14 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 ### Annotation elements
 `xs:annotation`, `xs:documentation`, and `xs:appinfo` are silently ignored — they are purely informational and carry no validation semantics.
 
+### Mistakes in the schema
+A mistake in the schema gives `SCHEMA_INVALID` errors, one for each mistake, and the document is not validated. Checked today:
+- ✅ References to a type, element, attribute, group, attribute group or key that does not exist
+- ✅ Two global declarations of one kind, or two identity constraints, with the same name
+
+A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not
+reported yet. See [ADR-034](docs/adr/ADR-034-schema-validation.md).
+
 ### Out of scope
 - 🚧 **`xs:import`, `xs:include`, `xs:redefine`** — single-document schemas only; multi-document composition is not supported. See [ADR-009](docs/adr/ADR-009-deferred-xsd-features.md).
 
@@ -135,7 +143,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 33,895 of 38,098 tests (89.0%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 33,990 of 38,098 tests (89.2%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

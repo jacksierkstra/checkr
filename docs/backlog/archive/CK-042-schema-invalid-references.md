@@ -3,7 +3,7 @@ id: CK-042
 title: Reject a schema with missing references or duplicate names
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [docs/adr/ADR-034-schema-validation.md, src/lib/xsd/pipeline/parser.ts, src/lib/validator/validator.ts, src/lib/types/validation.ts, scripts/conformance/run.mjs]
 optional_context: []
@@ -51,6 +51,9 @@ an unknown `base` and a `ref` to a missing element turn the check off, and the d
   adding these to `scripts/conformance/baseline.json` on 2026-12-28, when a missing reference is the cause: `missing001.xsd`
   (in `missing001` and `missing002`), `missing003.xsd`, `missing006.xsd` and `vc014.xsd`. Add them by hand, because
   `--shrink` only removes. Stop and ask for any other test.
+- Corrected during the work: a rejected schema also fails the tests of the documents that use it. The owner approved those
+  seven on 2026-12-28 too: `missing001.v1.xml` (in `missing001` and `missing002`), `missing001.n1.xml` (in `missing002`),
+  `missing003.v1.xml`, `missing006.v1.xml`, `vc014.v1.xml` and `vc014.n1.xml`.
 
 ## Dependencies
 
@@ -64,3 +67,20 @@ None. Fixes tests in the W3C baseline: run `npm run conformance -- --shrink` (he
 - `node scripts/agent-check.mjs benchmark`
 
 ## Decision/Outcome
+
+`checkNames` in `src/lib/xsd/checks/names.ts` runs on the schema before it is parsed, and returns one `SCHEMA_INVALID` error
+for each mistake. `XSDPipelineParserImpl` throws them as a `SchemaInvalidError`, which `ValidatorImpl` turns into the result.
+Later steps add their check next to it. Tests: `src/lib/core/schemaNames.test.ts`.
+
+- W3C: 107 tests fixed and 12 newly failing, all approved (see Risks); 33,895 to 33,990 of 38,098 pass.
+- JavaScript in `dist`: 465,669 to 478,927 bytes (+13.3 kB).
+- Benchmark: a single cold run stays about 7 ms. Repeated calls take about 0.206 ms instead of 0.195 ms.
+
+What would surprise you:
+
+- With an `xs:include` or `xs:redefine`, a missing name in the target namespace is not reported: the other document may
+  declare it. The same goes for a namespace that an `xs:import` names, also when that is no namespace.
+- A reference with a prefix that is not declared is an error. Two notations with the same name are too.
+- When a schema is rejected, every W3C test of a document that uses it fails as well. Count those before asking for approval.
+
+Release as `feat!:`: a schema with a missing reference or a duplicate name used to be accepted, and is now rejected.

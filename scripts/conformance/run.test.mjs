@@ -82,6 +82,7 @@ const verdict = (kind, expected, validate, schemaExpected = "valid") =>
 test("judge: schema tests look only at whether the schema was taken", () => {
   assert.equal(verdict("schema", "valid", () => INVALID), null);
   assert.equal(verdict("schema", "invalid", () => REJECTED), null);
+  assert.equal(verdict("schema", "invalid", () => ({ valid: false, errors: [{ code: "SCHEMA_INVALID" }] })), null);
   assert.equal(verdict("schema", "invalid", () => OK), "invalid schema accepted");
   assert.equal(verdict("schema", "valid", () => REJECTED), "valid schema rejected");
 });

@@ -26,7 +26,7 @@ import { validateIdentityConstraints } from "@lib/validator/pipeline/steps/ident
 import { validateIdSemantics } from "@lib/validator/pipeline/steps/idSemantics.js";
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import { XMLParser } from "@lib/xml/parser.js";
-import { XSDParser } from "@lib/xsd/parser.js";
+import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
 import {
   declarationsByPosition,
   isDivided,
@@ -266,6 +266,7 @@ export class ValidatorImpl implements Validator {
     try {
       schema = this.xsdParser.parse(xsd);
     } catch (error) {
+      if (error instanceof SchemaInvalidError) return { valid: false, errors: error.errors };
       return {
         valid: false,
         errors: [

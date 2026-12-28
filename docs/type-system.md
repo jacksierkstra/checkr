@@ -120,7 +120,10 @@ The type reference resolver includes several optimizations:
 
 ## Error Handling
 
-When a type reference cannot be resolved, the validator skips resolution silently and continues. Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
+`checkNames` runs on the schema before it is parsed. A reference to something that does not exist, and a name that is declared
+twice, is a `SCHEMA_INVALID` error, and the document is not validated. A reference into a namespace that needs an `xs:import`
+is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may resolve: those are not loaded (ADR-009).
+Resolution skips such a reference, so what it refers to is not checked. Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
 
 ## Usage Example
 
@@ -220,5 +223,5 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A pattern that cannot be run rejects every value** with `PATTERN_MISMATCH`, instead of rejecting the schema. That includes `\p{Is...}` with a block that XSD 1.0 does not name.
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
-- **Schemas are not validated.** An invalid schema is usually accepted. Tracked as CK-042 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
+- **Schemas are only checked for missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-043 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).
