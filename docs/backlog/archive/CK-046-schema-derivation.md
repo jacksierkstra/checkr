@@ -89,8 +89,6 @@ What would surprise you:
 - The resolvers no longer look at `final`, and `DERIVATION_BLOCKED` now only comes from `block`.
 - Tests with an invalid schema were corrected. Removed: an attribute with an inline type that a restriction repeats without a type, and
   a wrong `default` in a document. No correct schema can have those.
-- Left over: `nestedElement.ts` still reads `final` on a local element into `XSDElement.final`, which nothing uses; CK-043 already
-  rejects it there. Removing it shrinks the maintainability baseline, which this brief does not ask for.
 - Not done: the union of two `xs:anyAttribute` that XSD 1.0 cannot express (W3C `wildZ013`), a union with only an annotation in it
   (`stE012`, a structure rule), and an `xs:all` in an extension (`ctH013`), which is for CK-047.
 
