@@ -130,6 +130,9 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ A member of a substitution group whose type does not derive from that of the head
 - ✅ An attribute that a type has twice, a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
 - ✅ A `default` or `fixed` that its type does not accept, or on an `xs:ID`
+- ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or a declared element next to an `xs:any` that also accepts it
+- ✅ Two elements with one name and different types in one content model
+- ✅ An `xs:all` that is not the whole content of a type, or that a group reference repeats
 
 The checks run in steps, and a step only runs when the ones before it found nothing. So there can be more mistakes than are reported.
 A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not

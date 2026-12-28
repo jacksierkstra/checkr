@@ -12,6 +12,10 @@ type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup";
 export const tokensOf = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
 
+/** The local name of what a node declares or refers to. */
+export const localNameOf = (node: Element): string =>
+  (tokensOf(node, "name")[0] ?? tokensOf(node, "ref")[0]).replace(/^.*:/, "");
+
 export const isTrue = (node: Element, attribute: string): boolean =>
   /^\s*(true|1)\s*$/.test(node.getAttribute(attribute) ?? "");
 
@@ -71,14 +75,15 @@ export class Definitions {
     return isElement ? "xs:anyType" : "xs:anySimpleType";
   }
 
-  /** The namespace of the attribute that an xs:attribute declares or refers to. */
-  namespaceOf(attribute: Element): string {
-    if (attribute.hasAttribute("ref")) {
-      const [, prefix = ""] = tokensOf(attribute, "ref")[0].split(":").reverse();
-      return prefix === "xml" ? XML_NAMESPACE : (attribute.lookupNamespaceURI(prefix) ?? "");
+  /** The namespace of what an xs:attribute or xs:element declares or refers to. */
+  namespaceOf(node: Element): string {
+    if (node.hasAttribute("ref")) {
+      const [, prefix = ""] = tokensOf(node, "ref")[0].split(":").reverse();
+      return prefix === "xml" ? XML_NAMESPACE : (node.lookupNamespaceURI(prefix) ?? "");
     }
-    const [form] = [...tokensOf(attribute, "form"), ...tokensOf(this.root, "attributeFormDefault")];
-    const isQualified = attribute.parentNode === this.root || form === "qualified";
+    const formDefault = `${node.localName}FormDefault`;
+    const [form] = [...tokensOf(node, "form"), ...tokensOf(this.root, formDefault)];
+    const isQualified = node.parentNode === this.root || form === "qualified";
     return isQualified ? this.targetNamespace : "";
   }
 

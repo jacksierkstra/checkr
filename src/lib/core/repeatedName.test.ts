@@ -60,8 +60,9 @@ describe("a name that a type declares more than once", () => {
   });
 
   it("counts a name over two groups", () => {
-    expect(codes("f f f f", OPTIONAL_F + OPTIONAL_F)).toEqual([]);
-    expect(codes("f f f f f", OPTIONAL_F + OPTIONAL_F)).toEqual([OCCURRENCE]);
+    const twice = `<xs:sequence minOccurs="2" maxOccurs="2">${F}</xs:sequence>`;
+    expect(codes("f f f f", twice + twice)).toEqual([]);
+    expect(codes("f f f f f", twice + twice)).toEqual([OCCURRENCE]);
     const many = `<xs:sequence minOccurs="0" maxOccurs="unbounded">${F}</xs:sequence>`;
     expect(codes("f f f f f", F + many)).toEqual([]);
     const never = `<xs:sequence minOccurs="0" maxOccurs="0">${el("f", 'maxOccurs="unbounded"')}</xs:sequence>`;

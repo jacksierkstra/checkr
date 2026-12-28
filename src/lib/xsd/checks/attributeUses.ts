@@ -4,6 +4,7 @@ import {
   Type,
   childrenOf,
   derivationOf,
+  localNameOf,
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
@@ -40,9 +41,6 @@ const wildcardOf = (node: Element): AttributeWildcard => ({
     "strict") as keyof typeof STRENGTH,
   anyAttributeNamespace: namespaceConstraintOf(node),
 });
-
-const localNameOf = (use: Element): string =>
-  (tokensOf(use, "name")[0] ?? tokensOf(use, "ref")[0]).replace(/^.*:/, "");
 
 const processedAs = ({ anyAttributeProcessContents = "strict" }: AttributeWildcard): number =>
   STRENGTH[anyAttributeProcessContents];

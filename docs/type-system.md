@@ -143,8 +143,13 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 8. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
    there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`.
+9. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
+   (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type, and an `xs:all` is the whole content. A member of a
+   substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
+   (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
+   inherits. An `xs:any` with `notNamespace` or `notQName` is not compared.
 
-Steps 4 to 8 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
+Steps 4 to 9 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.
 
 Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
@@ -246,5 +251,6 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **The elements that an `xs:all` declares with `ref` must stand in the order of the schema.** Correct documents with another order are rejected. Elements declared in place may stand in any order.
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
-- **Schemas are only checked for structure, patterns, facets, missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-046 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
+- **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
+- **Schemas are not checked for a restriction that does not fit the content model of its base, nor for all rules on identity constraints and notations.** Such an invalid schema is usually accepted. Tracked as CK-048 and CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

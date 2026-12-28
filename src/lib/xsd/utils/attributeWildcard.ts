@@ -35,7 +35,7 @@ export const includesNamespace = (constraint: string | undefined, ns?: string | 
   });
 
 /** Structures 1.0, 3.10.6. One schema has one target namespace, so two ##other are always the same. */
-const intersect = (a?: string, b?: string): string | undefined => {
+export const intersect = (a?: string, b?: string): string | undefined => {
   if (a === undefined || a === b) return b;
   if (b === undefined) return a;
   const [list, other] = a.startsWith("##other:") ? [b, a] : [a, b];

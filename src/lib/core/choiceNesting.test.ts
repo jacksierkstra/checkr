@@ -16,7 +16,7 @@ const C_D = el("c") + el("d");
 const codes = (children: string, content: string, globals = ""): (string | undefined)[] => {
   const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">${globals}
     <xs:element name="r"><xs:complexType>${content}</xs:complexType></xs:element></xs:schema>`;
-  const xml = `<r>${children.replace(/\w+/g, "<$&/>")}</r>`;
+  const xml = `<r xmlns:o="urn:o">${children.replace(/[\w:]+/g, "<$&/>")}</r>`;
   return new Checkr().validate(xml, xsd).errors.map((error) => error.code);
 };
 
@@ -74,11 +74,12 @@ describe("a group nested in a choice", () => {
 
   it("accepts what an xs:any in it matches", () => {
     const content = choice(
-      A + sequence(el("c") + choice(`${el("d")}<xs:any processContents="skip"/>`)),
+      A +
+        sequence(el("c") + choice(`${el("d")}<xs:any namespace="urn:o" processContents="skip"/>`)),
     );
     expect(codes("c d", content)).toEqual([]);
-    expect(codes("c z", content)).toEqual([]);
-    expect(codes("z", content)).toEqual([CHOICE]);
+    expect(codes("c o:z", content)).toEqual([]);
+    expect(codes("o:z", content)).toEqual([CHOICE]);
   });
 
   it("still checks the values in a repeated sequence", () => {

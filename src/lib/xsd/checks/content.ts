@@ -35,20 +35,27 @@ const isEmptiable = (particle: Element, definitions: Definitions): boolean => {
   }
 };
 
-/** What an xs:complexType, or the derivation in it, adds itself. */
-export const ownContent = (complexType: Element, definitions: Definitions): Content => {
-  const holder = derivationOf(complexType) ?? complexType;
-  const mixedOn = [holder.parentNode as Element, complexType].find((n) => n.hasAttribute("mixed"));
-  const particle = childrenOf(holder).find(({ localName }) => PARTICLES.includes(localName));
+/** The particle that an xs:complexType, or the derivation in it, adds itself; undefined when that holds nothing. */
+export const ownParticle = (complexType: Element, definitions: Definitions) => {
+  const particle = childrenOf(derivationOf(complexType) ?? complexType).find(({ localName }) =>
+    PARTICLES.includes(localName),
+  );
   const isAbsent =
     !particle ||
     occursNever(particle) ||
     (particle.localName !== "group" &&
       childrenOf(particle).length === 0 &&
       (particle.localName !== "choice" || isEmptiable(particle, definitions)));
+  return isAbsent ? undefined : particle;
+};
 
-  const kind = mixedOn && isTrue(mixedOn, "mixed") ? "mixed" : isAbsent ? "empty" : "elements";
-  return { kind, isEmptiable: isAbsent || isEmptiable(particle, definitions) };
+/** What an xs:complexType, or the derivation in it, adds itself. */
+export const ownContent = (complexType: Element, definitions: Definitions): Content => {
+  const holder = derivationOf(complexType) ?? complexType;
+  const mixedOn = [holder.parentNode as Element, complexType].find((n) => n.hasAttribute("mixed"));
+  const particle = ownParticle(complexType, definitions);
+  const kind = mixedOn && isTrue(mixedOn, "mixed") ? "mixed" : particle ? "elements" : "empty";
+  return { kind, isEmptiable: !particle || isEmptiable(particle, definitions) };
 };
 
 /** The content of a type with all that it inherits. */

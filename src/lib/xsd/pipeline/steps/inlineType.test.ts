@@ -119,7 +119,11 @@ describe("inline xs:complexType on a nested element", () => {
       '<xs:choice maxOccurs="unbounded"><xs:element name="y"/></xs:choice>',
       "<c><y/><y/></c>",
     ],
-    ["xs:any", sequence('<xs:any processContents="lax"/>'), "<c><q/></c>"],
+    [
+      "xs:any",
+      sequence('<xs:any namespace="urn:q" processContents="lax"/>'),
+      '<c><q xmlns="urn:q"/></c>',
+    ],
     ["xs:anyAttribute", '<xs:anyAttribute processContents="lax"/>', '<c q="1"/>'],
   ])("accepts an extension with %s", (_what, body, right) => {
     const c = element("c", derive("complexContent", "extension", "Base", body));
