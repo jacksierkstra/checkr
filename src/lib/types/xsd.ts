@@ -6,7 +6,6 @@ export interface XSDSchema {
   elementFormDefault?: "qualified" | "unqualified";
   attributeFormDefault?: "qualified" | "unqualified";
   blockDefault?: string;
-  finalDefault?: string;
   elements: XSDElement[];
   types: { [typeName: string]: XSDElement }; // Global xs:complexType and xs:simpleType definitions
   /** Global xs:group definitions, each with its content in `children` and `choices`, and as one `content` */
@@ -46,7 +45,6 @@ export interface XSDElement extends XSDVariety {
   children?: XSDElement[];
   form?: "qualified" | "unqualified";
   block?: string;
-  final?: string;
   enumeration?: string[];
   choices?: XSDChoice[];
   /** Only set on an xs:group definition: `children` and `choices` in their order, as a sequence */
@@ -98,8 +96,6 @@ export interface XSDElement extends XSDVariety {
   default?: string;
   /** Fixed value constraint — element content must equal this if present */
   fixed?: string;
-  /** Marks a derivation that is blocked by block/final rules */
-  derivationBlocked?: "extension" | "restriction" | "substitution";
   /** True when an element declares its type in place, simple or complex: no other type derives from it */
   hasAnonymousType?: boolean;
   // Numeric constraints that can be applied directly to elements

@@ -17,7 +17,6 @@ import { validateOccurrence } from "@lib/validator/pipeline/steps/occurence.js";
 import { validateRequiredChildren } from "@lib/validator/pipeline/steps/requiredChildren.js";
 import { validateType } from "@lib/validator/pipeline/steps/type.js";
 import { validateAbstract } from "@lib/validator/pipeline/steps/abstract.js";
-import { validateDerivationBlocked } from "@lib/validator/pipeline/steps/derivationBlocked.js";
 import { validateRootElements } from "@lib/validator/pipeline/steps/rootElements.js";
 import { validateUnexpectedElements } from "@lib/validator/pipeline/steps/unexpectedElements.js";
 import { validateSequenceOrder } from "@lib/validator/pipeline/steps/sequenceOrder.js";
@@ -72,7 +71,6 @@ export class ValidatorImpl implements Validator {
     // Node-level pipeline (type checks, attribute checks, etc.)
     this.nodePipeline = new NodeValidationPipelineImpl()
       .addStep(validateAbstract)
-      .addStep(validateDerivationBlocked)
       .addStep(validateType)
       .addStep(validateElementFixed)
       .addStep(validateMixedContent)

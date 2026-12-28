@@ -66,7 +66,7 @@ export class GroupResolver implements IGroupResolver {
     const resolved: XSDElement = { ...element };
 
     if (resolved.attributes) {
-      resolved.attributes = this.resolveAttributes(resolved.attributes, new Set());
+      resolved.attributes = this.resolveAttributes(resolved.attributes);
     }
     const { children, choices, wildcards } = this.expandContent(element);
     if (resolved.children) resolved.children = children;
@@ -76,19 +76,17 @@ export class GroupResolver implements IGroupResolver {
   }
 
   resolveAttributeWildcard(element: XSDElement): XSDElement {
-    return { ...element, ...intersectWildcards(this.attributeWildcards(element, new Set())) };
+    return { ...element, ...intersectWildcards(this.attributeWildcards(element)) };
   }
 
   /** The wildcard of the owner itself, then those of its groups in document order. */
-  private attributeWildcards(owner: XSDElement, seen: Set<XSDElement>): XSDElement[] {
-    if (seen.has(owner)) return [];
-    seen.add(owner);
+  private attributeWildcards(owner: XSDElement): XSDElement[] {
     const groups = (owner.attributes ?? []).flatMap(
       ({ attributeGroupRef = "" }) => this.schema.attributeGroups?.[attributeGroupRef] ?? [],
     );
     return [
       ...(owner.allowAnyAttribute === undefined ? [] : [owner]),
-      ...groups.flatMap((group) => this.attributeWildcards(group, seen)),
+      ...groups.flatMap((group) => this.attributeWildcards(group)),
     ];
   }
 
@@ -172,7 +170,10 @@ export class GroupResolver implements IGroupResolver {
     return groupRef ? this.schema.groups?.[groupRef] : undefined;
   }
 
-  /** ADR-026: a group that references itself with no element in between rejects the schema */
+  /**
+   * A group that contains itself is rejected before, unless the reference has `maxOccurs="0"`. That is correct, but the
+   * expansion does not support it.
+   */
   private inside<T>({ name }: XSDElement, expand: () => T): T {
     if (this.expanding.has(name)) {
       throw new Error(`Circular group reference: "${name}" contains itself.`);
@@ -183,23 +184,21 @@ export class GroupResolver implements IGroupResolver {
     return expanded;
   }
 
-  private resolveAttributes(attributes: XSDAttribute[], stack: Set<string>): XSDAttribute[] {
+  private resolveAttributes(attributes: XSDAttribute[]): XSDAttribute[] {
     return attributes.flatMap((attr) => {
       if (!attr.attributeGroupRef) {
         return [attr];
       }
 
       const group = this.schema.attributeGroups?.[attr.attributeGroupRef];
-      if (!group || stack.has(attr.attributeGroupRef)) {
+      if (!group) {
         return [attr];
       }
 
-      stack.add(attr.attributeGroupRef);
       // A prohibited attribute in a group has no effect: it is not part of the group (Structures 1.0, 3.6.2)
-      const expanded = this.resolveAttributes(group.attributes ?? [], stack).filter(
+      const expanded = this.resolveAttributes(group.attributes ?? []).filter(
         (member) => member.use !== "prohibited",
       );
-      stack.delete(attr.attributeGroupRef);
       return expanded.length > 0 ? expanded : [attr];
     });
   }

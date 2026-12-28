@@ -22,11 +22,11 @@ const GLOBALS = [
   define("AB", any("urn:a urn:b")),
   define("BC", any("urn:b urn:c")),
   define("Other", any("##other")),
-  define("Loop", group("Loop") + any("urn:a")),
   define("Skip", '<xs:anyAttribute processContents="skip"/>'),
   define("Strict", '<xs:anyAttribute processContents="strict"/>'),
   `<xs:complexType name="Plain">${A}</xs:complexType>`,
   `<xs:complexType name="OnlyA">${group("A")}</xs:complexType>`,
+  `<xs:complexType name="OnlyAB">${group("AB")}</xs:complexType>`,
   `<xs:complexType name="Nothing">${group("A")}${group("B")}</xs:complexType>`,
   `<xs:complexType name="Text">${derived("simple", "extension", "xs:string", group("A"))}</xs:complexType>`,
 ].join("");
@@ -57,7 +57,6 @@ describe.each([
   it.each([
     ["comes from a group", group("Open"), 'a="1" z="1"', VALID],
     ["comes from a nested group", group("Nested"), 'a="1" z="1"', VALID],
-    ["survives a group that references itself", group("Loop"), 'a:x="1"', VALID],
     ["takes a list", any("urn:a urn:b"), 'a:x="1" b:x="1"', VALID],
     ["rejects what is not in the list", any("urn:a urn:b"), 'c:x="1"', INVALID],
     ["takes ##local in a list", any("##local urn:a"), 'z="1" a:x="1"', VALID],
@@ -96,7 +95,13 @@ describe.each([
       'b:x="1"',
       INVALID,
     ],
-    ["a restriction has that of a group", restriction("t:Plain", group("A")), 'a:x="1"', VALID],
+    ["a restriction has that of a group", restriction("t:OnlyAB", group("A")), 'a:x="1"', VALID],
+    [
+      "a restriction narrows that of its base",
+      restriction("t:OnlyAB", group("A")),
+      'b:x="1"',
+      INVALID,
+    ],
     ["a restriction drops that of its base", restriction("t:OnlyA", ""), 'a:x="1"', INVALID],
   ])("%s", (_case, type, attributes, expected) => {
     expect(codes(attributes, declare(type))).toEqual(expected);

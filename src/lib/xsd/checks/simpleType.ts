@@ -118,7 +118,7 @@ const fitsVariety = (text: string, type: SimpleType): boolean => {
 };
 
 /** Whether two values of the type are the same one. A value of a type that is not known is only equal as text. */
-const isSame = (type: SimpleType | undefined, first: string, second: string): boolean => {
+export const isSame = (type: SimpleType | undefined, first: string, second: string): boolean => {
   if (!type) return first === second;
   const [a, b] = [normalizeFor(first, type), normalizeFor(second, type)];
   if (type.variety === "atomic") return compareValues(a, b, type.primitive) === 0;

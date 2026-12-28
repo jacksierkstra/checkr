@@ -100,6 +100,6 @@ describe("a choice in a group", () => {
     ["directly", group("G", choice(C_OR_D + ref()))],
     ["through another group", group("G", choice(ref("", "H"))) + group("H", choice(ref()))],
   ])("rejects a group that references itself %s", (_, groups) => {
-    expect(codes("<r><c/></r>", sequence(ref()), groups)).toEqual(["PARSE_ERROR"]);
+    expect(codes("<r><c/></r>", sequence(ref()), groups)).toContain("SCHEMA_INVALID");
   });
 });

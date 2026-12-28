@@ -116,7 +116,7 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 `xs:annotation`, `xs:documentation`, and `xs:appinfo` are silently ignored — they are purely informational and carry no validation semantics.
 
 ### Mistakes in the schema
-A mistake in the schema gives `SCHEMA_INVALID` errors, one for each mistake, and the document is not validated. Checked today:
+A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not validated. Checked today:
 - ✅ References to a type, element, attribute, group, attribute group or key that does not exist
 - ✅ Two global declarations of one kind, or two identity constraints, with the same name
 - ✅ Elements, attributes and attribute values that XSD 1.0 does not have, or not in that place, order or number
@@ -125,8 +125,13 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, one for each mistake, and
 - ✅ A pattern that XSD does not allow, such as `[a`, `(?:a)`, `a+?` or `[\w-.]`: a literal `-` in a class goes first or last, or gets a backslash
 - ✅ A facet that the base type does not have, or with a value that is not one of the base type, such as `fractionDigits` on an `xs:string`
 - ✅ Facets that contradict each other or the base type: `minInclusive` above `maxInclusive`, a `maxLength` above that of the base, a change to a `fixed` one
+- ✅ A type that derives from itself, a circular substitution group, and a group or attribute group that contains itself with no element in between
+- ✅ A type that its base does not allow: a base of the wrong kind, one that is `final`, a list of lists, a restriction that is mixed when its base is not, or an extension that is mixed when its base is not or the other way around
+- ✅ A member of a substitution group whose type does not derive from that of the head
+- ✅ An attribute that a type has twice, a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
+- ✅ A `default` or `fixed` that its type does not accept, or on an `xs:ID`
 
-Mistakes in facets are only reported when the schema has none of the others.
+The checks run in steps, and a step only runs when the ones before it found nothing. So there can be more mistakes than are reported.
 A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not
 reported yet. See [ADR-034](docs/adr/ADR-034-schema-validation.md).
 
@@ -153,7 +158,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 36,565 of 38,098 tests (96.0%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 36,711 of 38,098 tests (96.4%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

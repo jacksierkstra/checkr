@@ -1,0 +1,105 @@
+import { schemaNodes } from "@lib/xsd/checks/names.js";
+import { directChildElements, directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
+
+/** The node that defines a type, the name of a built-in one, or undefined for a type that is not loaded (ADR-009). */
+export type Type = Element | string | undefined;
+
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+
+type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup";
+
+export const tokensOf = (node: Element, attribute: string): string[] =>
+  node.getAttribute(attribute)?.match(/\S+/g) ?? [];
+
+export const isTrue = (node: Element, attribute: string): boolean =>
+  /^\s*(true|1)\s*$/.test(node.getAttribute(attribute) ?? "");
+
+/** Without a particle, what the node holds is not part of the schema. */
+export const occursNever = (node: Element): boolean =>
+  Number(node.getAttribute("maxOccurs") ?? 1) === 0;
+
+export const childrenOf = (node: Element): Element[] =>
+  directChildElements(node).filter(({ localName }) => localName !== "annotation");
+
+/** The xs:extension or xs:restriction of a complex type, when it has one. */
+export const derivationOf = (complexType: Element): Element | undefined => {
+  const [content] = childrenOf(complexType);
+  return /^(simple|complex)Content$/.test(content?.localName) ? childrenOf(content)[0] : undefined;
+};
+
+/** Finds what the names in a schema refer to. The names must exist, and those of built-in types start with `xs:`. */
+export class Definitions {
+  readonly nodes: Element[];
+  readonly targetNamespace: string;
+  private globals = new Map<string, Element>();
+
+  constructor(readonly root: Element) {
+    this.nodes = schemaNodes(root);
+    this.targetNamespace = root.getAttribute("targetNamespace")?.trim() ?? "";
+    for (const node of directChildElements(root)) {
+      const kind = node.localName.replace(/^(simple|complex)Type$/, "type");
+      this.globals.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
+    }
+  }
+
+  /** The global declaration that an attribute of a node refers to; undefined when it is not loaded. */
+  find(kind: Kind, node: Element, attribute = "ref"): Element | undefined {
+    const [qname] = tokensOf(node, attribute);
+    return qname ? this.lookUp(kind, qname, node) : undefined;
+  }
+
+  /** The types that an attribute of a node names, then those that its xs:simpleType children define. */
+  typesIn(node: Element, attribute: string): Type[] {
+    const named = tokensOf(node, attribute).map((qname) =>
+      qname.startsWith("xs:") ? qname : this.lookUp("type", qname, node),
+    );
+    return [...named, ...directXsdChildren(node, "simpleType")];
+  }
+
+  /** The type of an element or attribute declaration, or of the one that it refers to. */
+  typeOf(declaration: Element | undefined): Type {
+    if (!declaration) return undefined;
+    const isElement = declaration.localName === "element";
+    if (declaration.hasAttribute("ref"))
+      return this.typeOf(this.find(isElement ? "element" : "attribute", declaration));
+    if (declaration.hasAttribute("type")) return this.typesIn(declaration, "type")[0];
+    const inline = childrenOf(declaration).find(({ localName }) => localName.endsWith("Type"));
+    if (inline) return inline;
+    if (declaration.hasAttribute("substitutionGroup"))
+      return this.typeOf(this.find("element", declaration, "substitutionGroup"));
+    return isElement ? "xs:anyType" : "xs:anySimpleType";
+  }
+
+  /** The namespace of the attribute that an xs:attribute declares or refers to. */
+  namespaceOf(attribute: Element): string {
+    if (attribute.hasAttribute("ref")) {
+      const [, prefix = ""] = tokensOf(attribute, "ref")[0].split(":").reverse();
+      return prefix === "xml" ? XML_NAMESPACE : (attribute.lookupNamespaceURI(prefix) ?? "");
+    }
+    const [form] = [...tokensOf(attribute, "form"), ...tokensOf(this.root, "attributeFormDefault")];
+    const isQualified = attribute.parentNode === this.root || form === "qualified";
+    return isQualified ? this.targetNamespace : "";
+  }
+
+  /** The type that a type derives from. A list, a union and a primitive type derive from xs:anySimpleType. */
+  baseOf(type: Type): Type {
+    if (type === undefined || type === "xs:anyType") return undefined;
+    if (typeof type === "string") return BUILTIN_BASES[type] ?? "xs:anySimpleType";
+    if (type.localName === "complexType") {
+      const derivation = derivationOf(type);
+      return derivation ? this.typesIn(derivation, "base")[0] : "xs:anyType";
+    }
+    const [variety] = childrenOf(type);
+    return variety.localName === "restriction"
+      ? this.typesIn(variety, "base")[0]
+      : "xs:anySimpleType";
+  }
+
+  private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
+    const [localName, prefix = ""] = qname.split(":").reverse();
+    if (prefix === "xml" || (node.lookupNamespaceURI(prefix) ?? "") !== this.targetNamespace)
+      return undefined;
+    return this.globals.get(`${kind} ${localName}`);
+  }
+}

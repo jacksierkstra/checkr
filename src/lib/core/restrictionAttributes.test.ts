@@ -32,7 +32,6 @@ const validate = (xml: string, body: string) =>
 const codes = (xml: string, body: string) => validate(xml, body).map((error) => error.code);
 
 const REQUIRED_B = '<xs:attribute name="b" type="xs:int" use="required"/>';
-const TYPELESS_B = '<xs:attribute name="b" use="required"/>';
 const PROHIBITED_B = '<xs:attribute name="b" use="prohibited"/>';
 const REF_G = '<xs:attribute ref="g"/>';
 const REQUIRED_G = '<xs:attribute ref="g" use="required"/>';
@@ -49,7 +48,7 @@ describe.each([
     ["an inherited attribute", REQUIRED_B, '<r b="1" q="1"/>', []],
     ["a missing inherited attribute", REQUIRED_B, '<r b="1"/>', ["ATTRIBUTE_MISSING"]],
     ["a missing attribute made required", REQUIRED_B, '<r q="1"/>', ["ATTRIBUTE_MISSING"]],
-    ["the base type of one without a type", TYPELESS_B, '<r q="1" b="x"/>', ["ATTRIBUTE_INVALID"]],
+    ["the type of a declared attribute", REQUIRED_B, '<r q="1" b="x"/>', ["ATTRIBUTE_INVALID"]],
     ["a valid ref", REF_G, '<r q="1" g="1"/>', []],
     ["an invalid ref", REF_G, '<r q="1" g="x"/>', ["ATTRIBUTE_INVALID"]],
     ["a missing required ref", REQUIRED_G, '<r q="1"/>', ["ATTRIBUTE_MISSING"]],

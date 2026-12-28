@@ -1,0 +1,188 @@
+import { ValidationError } from "@lib/types/validation.js";
+import { contentOf, ownContent } from "@lib/xsd/checks/content.js";
+import {
+  Definitions,
+  Type,
+  childrenOf,
+  derivationOf,
+  tokensOf,
+} from "@lib/xsd/checks/definitions.js";
+import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+
+/** The attribute that names what a simple type derives from, by the way it does. */
+const BASE_ATTRIBUTES: Record<string, string> = {
+  restriction: "base",
+  list: "itemType",
+  union: "memberTypes",
+};
+
+const nameOf = (type: Type): string =>
+  (typeof type === "string" ? type : type?.getAttribute("name")) ?? "an anonymous type";
+
+/** Whether a type is simple; a type that is not loaded may be. */
+export const isSimple = (type: Type): boolean =>
+  typeof type === "object" ? type.localName === "simpleType" : type !== "xs:anyType";
+
+/** The ways to derive from a declaration that its `final`, or else the `finalDefault` of the schema, forbids. */
+const finalOf = (node: Element, { root }: Definitions): string[] => {
+  const final = node.hasAttribute("final")
+    ? tokensOf(node, "final")
+    : tokensOf(root, "finalDefault");
+  return final.includes("#all") ? ["extension", "restriction", "list", "union"] : final;
+};
+
+/** The xs:list or xs:union that a simple type is, or restricts. */
+const varietyOf = (type: Type, definitions: Definitions): Element | undefined => {
+  if (typeof type !== "object" || type.localName !== "simpleType") return undefined;
+  const [variety] = childrenOf(type);
+  return variety.localName === "restriction"
+    ? varietyOf(definitions.baseOf(type), definitions)
+    : variety;
+};
+
+/** The member types of a union, and theirs. A union may contain itself. */
+const membersOf = (type: Type, definitions: Definitions, seen = new Set<Type>()): Set<Type> => {
+  const variety = varietyOf(type, definitions);
+  if (variety?.localName !== "union" || seen.has(type)) return seen;
+  seen.add(type);
+  for (const member of definitions.typesIn(variety, "memberTypes")) {
+    membersOf(member, definitions, seen);
+    seen.add(member);
+  }
+  return seen;
+};
+
+const isList = (type: Type, definitions: Definitions): boolean =>
+  varietyOf(type, definitions)?.localName === "list" ||
+  (typeof type === "string" && /^xs:(NMTOKENS|IDREFS|ENTITIES)$/.test(type));
+
+/**
+ * Whether a type is the other one or derives from it, by none of the `excluded` methods (Structures 1.0, 3.4.6 and
+ * 3.14.6). What is not loaded counts as fitting.
+ */
+export const isDerivedFrom = (
+  type: Type,
+  base: Type,
+  definitions: Definitions,
+  excluded: string[] = [],
+): boolean => {
+  const targets = new Set([base, ...membersOf(base, definitions)]);
+  if (targets.has(undefined)) return true;
+  for (let step = type; step !== "xs:anyType"; step = definitions.baseOf(step)) {
+    if (step === undefined || targets.has(step)) return true;
+    const derivation =
+      typeof step === "object" && step.localName === "complexType" ? derivationOf(step) : undefined;
+    if (excluded.includes(derivation?.localName ?? "restriction")) return false;
+  }
+  return base === "xs:anyType";
+};
+
+/** The simple type of the value of a type with simple content. */
+const valueTypeOf = (type: Type, definitions: Definitions): Type => {
+  if (typeof type !== "object" || type.localName === "simpleType") return type;
+  const inline = directXsdChildren(derivationOf(type)!, "simpleType")[0];
+  return inline ?? valueTypeOf(definitions.baseOf(type), definitions);
+};
+
+/** Reports a base, item or member type that is not simple, or whose `final` forbids the derivation. */
+const checkSimple = (node: Element, definitions: Definitions): ValidationError[] => {
+  const method = node.localName;
+  const attribute = BASE_ATTRIBUTES[method];
+  return definitions.typesIn(node, attribute).flatMap((type) => {
+    const name = nameOf(type);
+    if (!isSimple(type) || (method === "restriction" && type === "xs:anySimpleType"))
+      return [invalid(`"${name}" cannot be the ${attribute} of a simple type.`, name)];
+    if (typeof type === "object" && finalOf(type, definitions).includes(method))
+      return [invalid(`"${name}" is final: no ${method} can derive from it.`, name)];
+    const parts = [type, ...membersOf(type, definitions)];
+    if (method === "list" && parts.some((part) => isList(part, definitions)))
+      return [invalid(`"${name}" is a list: a list cannot have it as its itemType.`, name)];
+    return [];
+  });
+};
+
+/** Why the simple content of a type does not fit its base; undefined when it does. */
+const simpleContentFault = (complexType: Element, definitions: Definitions): string | undefined => {
+  const derivation = derivationOf(complexType)!;
+  const base = definitions.baseOf(complexType);
+  const content = contentOf(base, definitions);
+  if (!content) return undefined;
+  if (derivation.localName === "extension")
+    return content.kind === "simple" ? undefined : "has no simple content";
+
+  if (isSimple(base)) return "is a simple type, which only an extension can have as its base";
+  const [inline] = directXsdChildren(derivation, "simpleType");
+  if (content.kind === "simple") {
+    const isNarrower =
+      !inline || isDerivedFrom(inline, valueTypeOf(base, definitions), definitions);
+    return isNarrower ? undefined : "has a value that the xs:simpleType does not derive from";
+  }
+  return inline && content.kind === "mixed" && content.isEmptiable
+    ? undefined
+    : "has no simple content";
+};
+
+/** The same for complex content. Whether the particles of a restriction fit is not checked. */
+const complexContentFault = (complexType: Element, definitions: Definitions) => {
+  const base = definitions.baseOf(complexType);
+  if (isSimple(base) && base !== undefined) return "is a simple type";
+  const content = contentOf(base, definitions);
+  const own = ownContent(complexType, definitions);
+  if (!content || base === "xs:anyType") return undefined;
+
+  if (derivationOf(complexType)!.localName === "extension") {
+    if (own.kind === "empty" || content.kind === "empty" || own.kind === content.kind)
+      return undefined;
+    return content.kind === "simple" ? "has simple content" : "must be mixed in the same way";
+  }
+  if (content.kind === "simple") return "has simple content";
+  if (own.kind === "mixed" && content.kind !== "mixed") return "is not mixed";
+  return own.kind === "empty" && !content.isEmptiable ? "has required elements" : undefined;
+};
+
+const checkComplex = (complexType: Element, definitions: Definitions): ValidationError[] => {
+  const derivation = derivationOf(complexType);
+  if (!derivation) return [];
+  const base = definitions.baseOf(complexType);
+  const method = derivation.localName;
+  const isFinal = typeof base === "object" && finalOf(base, definitions).includes(method);
+  const isSimpleContent = childrenOf(complexType)[0].localName === "simpleContent";
+  const faultOf = isSimpleContent ? simpleContentFault : complexContentFault;
+  const fault = isFinal
+    ? `is final: no ${method} can derive from it`
+    : faultOf(complexType, definitions);
+  if (!fault) return [];
+  const name = nameOf(base);
+  return [invalid(`The base "${name}" of ${tagOf(derivation)} ${fault}.`, name)];
+};
+
+/** Reports a member of a substitution group whose type does not derive from that of the head. */
+const checkSubstitution = (element: Element, definitions: Definitions): ValidationError[] => {
+  const head = definitions.find("element", element, "substitutionGroup");
+  if (!head) return [];
+  const [type, headType] = [element, head].map((node) => definitions.typeOf(node));
+  if (isDerivedFrom(type, headType, definitions, finalOf(head, definitions))) return [];
+  const name = element.getAttribute("name") ?? "";
+  return [
+    invalid(
+      `The type of ${tagOf(element)} does not derive from that of ${tagOf(head)}, or that is final.`,
+      name,
+    ),
+  ];
+};
+
+/** Reports each type that cannot derive from its base, and each element that cannot be in its substitution group. */
+export const checkDerivations = (definitions: Definitions): ValidationError[] =>
+  definitions.nodes.flatMap((node) => {
+    switch (node.localName) {
+      case "simpleType":
+        return checkSimple(childrenOf(node)[0], definitions);
+      case "complexType":
+        return checkComplex(node, definitions);
+      case "element":
+        return checkSubstitution(node, definitions);
+      default:
+        return [];
+    }
+  });

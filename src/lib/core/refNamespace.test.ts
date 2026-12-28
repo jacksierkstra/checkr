@@ -103,9 +103,9 @@ describe.each(FORMS)(
 describe("a fixed value next to an attribute ref", () => {
   const F = (fixed: string) => inline(`<xs:attribute ref="p:f" ${fixed}/>`);
 
-  it("wins over that of the global attribute, which applies without it", () => {
-    expect(codes(doc('p:f="12"'), F('fixed="12"'))).toEqual([]);
-    expect(codes(doc('p:f="7"'), F('fixed="12"'))).toEqual(["ATTRIBUTE_INVALID"]);
+  it("repeats that of the global attribute, which applies without it", () => {
+    expect(codes(doc('p:f="7"'), F('fixed="7"'))).toEqual([]);
+    expect(codes(doc('p:f="12"'), F('fixed="7"'))).toEqual(["ATTRIBUTE_INVALID"]);
     expect(codes(doc('p:f="7"'), F(""))).toEqual([]);
     expect(codes(doc('p:f="12"'), F(""))).toEqual(["ATTRIBUTE_INVALID"]);
   });

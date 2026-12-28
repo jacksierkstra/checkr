@@ -154,17 +154,14 @@ describe.each(FORMS)("the list or union of an attribute, as %s", (_form, declare
   });
 });
 
-describe.each([
-  ["an inline", inlineAttribute],
-  ["a named", () => OF_TYPE_T],
-])("an attribute with %s type that a restriction declares again", (_form, attributeOf) => {
+describe("an attribute that a restriction declares again", () => {
   it.each([
     ["list", restrictInline(INT_ITEMS, MAX_2), ["10 20"], ["1 x"]],
     ["union", MEMBERS, ["true"], ["x"]],
     ["built-in type", restrict("xs:int", ""), [" 1 "], ["x"]],
   ])("keeps its %s", (_name, body, valid, invalid) => {
-    const schema = `${namedType(body)}<xs:complexType name="B">${attributeOf(body)}</xs:complexType>${element(
-      '<xs:complexContent><xs:restriction base="B"><xs:attribute name="v" use="required"/></xs:restriction></xs:complexContent>',
+    const schema = `${namedType(body)}<xs:complexType name="B">${OF_TYPE_T}</xs:complexType>${element(
+      '<xs:complexContent><xs:restriction base="B"><xs:attribute name="v" type="T" use="required"/></xs:restriction></xs:complexContent>',
     )}`;
     for (const value of valid) expect(codes(`<r v="${value}"/>`, schema)).toEqual([]);
     for (const value of invalid) {

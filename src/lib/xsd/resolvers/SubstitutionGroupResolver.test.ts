@@ -5,22 +5,23 @@ const checkr = new Checkr();
 describe("xs:substitutionGroup support", () => {
   const schema = `
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-      <xs:element name="address">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="street" type="xs:string"/>
-            <xs:element name="city" type="xs:string"/>
-          </xs:sequence>
-        </xs:complexType>
-      </xs:element>
+      <xs:element name="address" type="Address"/>
+      <xs:complexType name="Address">
+        <xs:sequence>
+          <xs:element name="street" type="xs:string"/>
+          <xs:element name="city" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
 
       <xs:element name="usAddress" substitutionGroup="address">
         <xs:complexType>
-          <xs:sequence>
-            <xs:element name="street" type="xs:string"/>
-            <xs:element name="city" type="xs:string"/>
-            <xs:element name="state" type="xs:string"/>
-          </xs:sequence>
+          <xs:complexContent>
+            <xs:extension base="Address">
+              <xs:sequence>
+                <xs:element name="state" type="xs:string"/>
+              </xs:sequence>
+            </xs:extension>
+          </xs:complexContent>
         </xs:complexType>
       </xs:element>
 

@@ -35,7 +35,6 @@
     "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/parser.ts | Method 'parse' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/steps/attributes.ts | Method 'parseAttributeContainer' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/steps/facetParser.ts | Arrow function has too many lines (#). Maximum allowed is #.": 1,
-    "lint-metrics | max-lines-per-function | src/lib/xsd/pipeline/steps/nestedElement.ts | Method 'parseElement' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-lines-per-function | src/lib/xsd/resolvers/modules/TypeRestrictor.ts | Method 'resolveRestriction' has too many lines (#). Maximum allowed is #.": 1,
     "lint-metrics | max-params | src/lib/validator/pipeline/steps/attributes.ts | Function 'validateAttrType' has too many parameters (#). Maximum allowed is #.": 1,
     "lint-metrics | max-params | src/lib/xsd/resolvers/modules/ElementResolver.ts | Constructor has too many parameters (#). Maximum allowed is #.": 1,

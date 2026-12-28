@@ -33,7 +33,7 @@ describe("the facets of one step", () => {
     ["xs:string", "length=3 minLength=2", "2"],
     ["xs:string", "maxLength=3 maxLength=3", "3"],
     ["xs:boolean", "enumeration=true", "enumeration"],
-    ["xs:anySimpleType", "minInclusive=1", "minInclusive"],
+    ["xs:anySimpleType", "minInclusive=1", "xs:anySimpleType"],
     ["xs:int", "maxInclusive=many", "many"],
     ["xs:byte", "maxInclusive=128", "128"],
     ["xs:byte", "enumeration=1 enumeration=x", "x"],

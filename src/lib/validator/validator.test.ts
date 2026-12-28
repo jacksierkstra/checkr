@@ -415,14 +415,9 @@ describe("Validator", () => {
     ).toBe(true);
   });
 
-  it("should block final and substitution derivations", () => {
+  it("should block substitution", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:complexType name="BaseType" final="extension">
-          <xs:sequence>
-            <xs:element name="baseChild" type="xs:string"/>
-          </xs:sequence>
-        </xs:complexType>
         <xs:element name="head" type="xs:string" block="substitution"/>
         <xs:element name="member" substitutionGroup="head" type="xs:string"/>
         <xs:element name="wrapper">
@@ -432,20 +427,8 @@ describe("Validator", () => {
             </xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="blocked">
-          <xs:complexType>
-            <xs:complexContent>
-              <xs:extension base="BaseType"/>
-            </xs:complexContent>
-          </xs:complexType>
-        </xs:element>
       </xs:schema>
     `;
-    const blockedExt = validator.validate(
-      `<blocked><baseChild>A</baseChild><extra>B</extra></blocked>`,
-      xsd,
-    );
-    expect(blockedExt.errors.some((e) => e.code === "DERIVATION_BLOCKED")).toBe(true);
     const blockedSub = validator.validate(`<wrapper><member>A</member></wrapper>`, xsd);
     expect(blockedSub.errors.some((e) => e.code === "DERIVATION_BLOCKED")).toBe(true);
   });

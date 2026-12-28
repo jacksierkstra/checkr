@@ -1,9 +1,16 @@
+import { ValidationError } from "@lib/types/validation.js";
+import { XMLDocument } from "@lib/types/xml.js";
 import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
-import { checkFacets } from "@lib/xsd/checks/facets.js";
+import { checkAttributes } from "@lib/xsd/checks/attributeUses.js";
+import { checkCycles } from "@lib/xsd/checks/cycles.js";
+import { Definitions } from "@lib/xsd/checks/definitions.js";
+import { checkDerivations } from "@lib/xsd/checks/derivation.js";
+import { SimpleTypes, checkFacets } from "@lib/xsd/checks/facets.js";
 import { checkNames } from "@lib/xsd/checks/names.js";
 import { checkStructure } from "@lib/xsd/checks/structure.js";
+import { checkDeclarations } from "@lib/xsd/checks/values.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
@@ -48,16 +55,7 @@ export class XSDPipelineParserImpl implements XSDParser {
     }
 
     removeExcludedNodes(doc);
-    const schemaErrors = [
-      ...checkStructure(doc.documentElement),
-      ...checkNames(doc.documentElement),
-    ];
-    if (schemaErrors.length > 0) throw new SchemaInvalidError(schemaErrors);
-
-    normalizeBuiltinNames(doc);
-    const facetErrors = checkFacets(doc.documentElement);
-    if (facetErrors.length > 0) throw new SchemaInvalidError(facetErrors);
-
+    this.check(doc);
     const schemaNodes = extractor.extractTopLevelSchemaNodes(doc.documentElement);
 
     // Separate global elements and global complexTypes.
@@ -135,7 +133,6 @@ export class XSDPipelineParserImpl implements XSDParser {
       (doc.documentElement.getAttribute("attributeFormDefault") as "qualified" | "unqualified") ||
       "unqualified";
     const blockDefault = doc.documentElement.getAttribute("blockDefault") || undefined;
-    const finalDefault = doc.documentElement.getAttribute("finalDefault") || undefined;
     const namespacedElements = targetNamespace
       ? this.assembler.applyNamespace(validElements, targetNamespace)
       : validElements;
@@ -145,7 +142,6 @@ export class XSDPipelineParserImpl implements XSDParser {
       elementFormDefault,
       attributeFormDefault,
       blockDefault,
-      finalDefault,
       elements: namespacedElements,
       types: typesMap,
       groups: groupsMap,
@@ -186,6 +182,25 @@ export class XSDPipelineParserImpl implements XSDParser {
     };
   }
 
+  /** Throws the mistakes in the schema (ADR-034). Each group of checks relies on it that those before found nothing. */
+  private check(doc: XMLDocument): void {
+    const root = doc.documentElement;
+    const run = (...found: ValidationError[][]): void => {
+      const errors = found.flat();
+      if (errors.length > 0) throw new SchemaInvalidError(errors);
+    };
+    run(checkStructure(root), checkNames(root));
+
+    normalizeBuiltinNames(doc);
+    const definitions = new Definitions(root);
+    const simpleTypes = new SimpleTypes(definitions);
+    run(checkCycles(definitions));
+    run(checkDerivations(definitions));
+    run(checkFacets(definitions, simpleTypes));
+    run(checkDeclarations(definitions, simpleTypes));
+    run(checkAttributes(definitions, simpleTypes));
+  }
+
   private applyNamespaces(elements: XSDElement[], schema: XSDSchema): XSDElement[] {
     return elements.map((element) => this.applyNamespaceToElement(element, schema, true));
   }
@@ -210,9 +225,6 @@ export class XSDPipelineParserImpl implements XSDParser {
     const resolved: XSDElement = { ...element };
     if (resolved.block === undefined && schema.blockDefault) {
       resolved.block = schema.blockDefault;
-    }
-    if (resolved.final === undefined && schema.finalDefault) {
-      resolved.final = schema.finalDefault;
     }
     const effectiveForm =
       resolved.form ?? (isTopLevel ? "qualified" : (schema.elementFormDefault ?? "unqualified"));

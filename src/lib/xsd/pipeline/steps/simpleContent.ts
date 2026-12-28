@@ -72,25 +72,12 @@ export class ParseSimpleContentStep implements PipelineStep<Element, Partial<XSD
     const base = restriction.getAttribute("base");
     if (!base) return {};
 
-    const result: Partial<XSDElement> = { ...parseRestrictionFacets(restriction) };
-
-    if (base.startsWith("xs:")) {
-      result.type = base;
-    } else {
-      // Named base type — store as restriction so TypeRestrictor can resolve attributes + facets
-      result.restriction = { base, ...parseRestrictionFacets(restriction) };
-    }
-
-    // Extract attributes defined in the restriction (stored in restriction.attributes for merging)
-    const attrsResult = this.attributeParser.execute(restriction);
-    if (attrsResult.attributes && attrsResult.attributes.length > 0) {
-      if (result.restriction) {
-        result.restriction.attributes = attrsResult.attributes;
-      } else {
-        result.attributes = attrsResult.attributes;
-      }
-    }
-
-    return result;
+    // TypeRestrictor adds the facets and attributes to those of the base, which is always a named complex type
+    const facets = parseRestrictionFacets(restriction);
+    const { attributes = [] } = this.attributeParser.execute(restriction);
+    return {
+      ...facets,
+      restriction: { base, ...facets, ...(attributes.length > 0 ? { attributes } : {}) },
+    };
   }
 }

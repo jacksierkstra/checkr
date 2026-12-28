@@ -58,12 +58,12 @@ describe("ParseSimpleContentStep", () => {
     expect(result.attributes![1].fixed).toBe("1.0");
   });
 
-  it("parses simpleContent restriction with xs: base type", () => {
+  it("parses simpleContent restriction attributes", () => {
     const el = parse(`
       <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="code">
         <xs:complexType>
           <xs:simpleContent>
-            <xs:restriction base="xs:string">
+            <xs:restriction base="CodeType">
               <xs:attribute name="lang" type="xs:string" use="required"/>
             </xs:restriction>
           </xs:simpleContent>
@@ -71,9 +71,9 @@ describe("ParseSimpleContentStep", () => {
       </xs:element>
     `);
     const result = step.execute(el);
-    expect(result.type).toBe("xs:string");
-    expect(result.attributes).toHaveLength(1);
-    expect(result.attributes![0].name).toBe("lang");
+    expect(result.restriction?.base).toBe("CodeType");
+    expect(result.restriction?.attributes).toHaveLength(1);
+    expect(result.restriction?.attributes![0].name).toBe("lang");
   });
 
   it("parses simpleContent restriction facets", () => {
@@ -81,7 +81,7 @@ describe("ParseSimpleContentStep", () => {
       <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="code">
         <xs:complexType>
           <xs:simpleContent>
-            <xs:restriction base="xs:string">
+            <xs:restriction base="CodeType">
               <xs:enumeration value="A"/>
               <xs:pattern value="[A-Z]"/>
               <xs:length value="1"/>

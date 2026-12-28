@@ -1,7 +1,7 @@
 import { XSDElement } from "@lib/types/xsd.js";
 
 /** The `anyAttribute*` fields of an element: absent without a wildcard, `allowAnyAttribute: false` when it allows nothing. */
-type AttributeWildcard = Pick<
+export type AttributeWildcard = Pick<
   XSDElement,
   "allowAnyAttribute" | "anyAttributeProcessContents" | "anyAttributeNamespace"
 >;
@@ -67,4 +67,16 @@ export const extendWildcard = (own: AttributeWildcard, base: AttributeWildcard) 
     anyAttributeProcessContents,
     anyAttributeNamespace: both ? union : anyAttributeNamespace,
   };
+};
+
+/** Whether a wildcard allows no namespace that the other does not. */
+export const isWithin = (own: AttributeWildcard, base: AttributeWildcard, targetNs: string) => {
+  const allowed = base.anyAttributeNamespace;
+  if (allowed === undefined) return true;
+  const everyNamespace = `##other:${targetNs} ##local ${targetNs}`;
+  return tokensOf(own.anyAttributeNamespace ?? everyNamespace).every(
+    (token) =>
+      tokensOf(allowed).includes(token) ||
+      (!token.startsWith("##") && includesNamespace(allowed, token)),
+  );
 };

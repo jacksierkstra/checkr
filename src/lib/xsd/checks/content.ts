@@ -1,0 +1,68 @@
+import {
+  Definitions,
+  Type,
+  childrenOf,
+  derivationOf,
+  isTrue,
+  occursNever,
+} from "@lib/xsd/checks/definitions.js";
+
+/** The content of a type (Structures 1.0, 3.4.2). Content of a type that is not loaded is undefined. */
+export interface Content {
+  kind: "empty" | "simple" | "elements" | "mixed";
+  /** Whether an element without children fits. */
+  isEmptiable: boolean;
+}
+
+const PARTICLES = ["group", "all", "choice", "sequence"];
+
+const isEmptiable = (particle: Element, definitions: Definitions): boolean => {
+  if (Number(particle.getAttribute("minOccurs") ?? 1) === 0) return true;
+  const children = childrenOf(particle);
+  const isPartEmptiable = (part: Element) => isEmptiable(part, definitions);
+  switch (particle.localName) {
+    case "group": {
+      const group = definitions.find("group", particle);
+      return !group || childrenOf(group).every(isPartEmptiable);
+    }
+    case "choice":
+      return children.length === 0 || children.some(isPartEmptiable);
+    case "all":
+    case "sequence":
+      return children.every(isPartEmptiable);
+    default:
+      return false;
+  }
+};
+
+/** What an xs:complexType, or the derivation in it, adds itself. */
+export const ownContent = (complexType: Element, definitions: Definitions): Content => {
+  const holder = derivationOf(complexType) ?? complexType;
+  const mixedOn = [holder.parentNode as Element, complexType].find((n) => n.hasAttribute("mixed"));
+  const particle = childrenOf(holder).find(({ localName }) => PARTICLES.includes(localName));
+  const isAbsent =
+    !particle ||
+    occursNever(particle) ||
+    (particle.localName !== "group" &&
+      childrenOf(particle).length === 0 &&
+      (particle.localName !== "choice" || isEmptiable(particle, definitions)));
+
+  const kind = mixedOn && isTrue(mixedOn, "mixed") ? "mixed" : isAbsent ? "empty" : "elements";
+  return { kind, isEmptiable: isAbsent || isEmptiable(particle, definitions) };
+};
+
+/** The content of a type with all that it inherits. */
+export const contentOf = (type: Type, definitions: Definitions): Content | undefined => {
+  if (type === undefined) return undefined;
+  if (type === "xs:anyType") return { kind: "mixed", isEmptiable: true };
+  if (typeof type === "string" || type.localName === "simpleType")
+    return { kind: "simple", isEmptiable: false };
+  if (childrenOf(type)[0]?.localName === "simpleContent")
+    return { kind: "simple", isEmptiable: false };
+
+  const own = ownContent(type, definitions);
+  if (derivationOf(type)?.localName !== "extension") return own;
+  const base = contentOf(definitions.baseOf(type), definitions);
+  if (!base || own.kind === "empty") return base;
+  return { kind: own.kind, isEmptiable: own.isEmptiable && base.isEmptiable };
+};

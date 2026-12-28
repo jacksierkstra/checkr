@@ -6,6 +6,7 @@ const NAMED_TYPES = `
   <xs:complexType name="Priced"><xs:simpleContent><xs:extension base="xs:decimal">
     <xs:attribute name="currency" type="xs:string"/>
   </xs:extension></xs:simpleContent></xs:complexType>
+  <xs:complexType name="Label"><xs:simpleContent><xs:extension base="xs:string"/></xs:simpleContent></xs:complexType>
   <xs:attributeGroup name="G"><xs:attribute name="a" type="xs:int" use="required"/></xs:attributeGroup>
   <xs:element name="z" type="xs:int"/>`;
 
@@ -51,7 +52,7 @@ describe("inline xs:complexType on a nested element", () => {
     { what: "a wrong simpleContent extension value", ...simpleValue },
     {
       what: "a wrong simpleContent restriction value",
-      type: derive("simpleContent", "restriction", "xs:string", '<xs:maxLength value="2"/>'),
+      type: derive("simpleContent", "restriction", "Label", '<xs:maxLength value="2"/>'),
       right: "<c>ab</c>",
       wrong: "<c>abc</c>",
     },
@@ -159,8 +160,8 @@ describe("inline xs:complexType on a nested element", () => {
       "r",
       derive("complexContent", "extension", "Base", sequence(ref("Loop"))),
     );
-    expect(errorCodes("<r><y/></r>", groups + plain)).toEqual(["PARSE_ERROR"]);
-    expect(errorCodes("<r><y/></r>", groups + derived)).toEqual(["PARSE_ERROR"]);
+    expect(errorCodes("<r><y/></r>", groups + plain)).toContain("SCHEMA_INVALID");
+    expect(errorCodes("<r><y/></r>", groups + derived)).toContain("SCHEMA_INVALID");
   });
 
   it("accepts a group that contains itself through an element with an extension", () => {

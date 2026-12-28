@@ -17,7 +17,6 @@ describe("the value of an empty element", () => {
     ["a default, next to a comment", 'default="5"', "<v><!-- none --></v>", []],
     ["neither", "", "<v/>", ["TYPE_MISMATCH"]],
     ["a default, but not empty", 'default="5"', "<v> </v>", ["TYPE_MISMATCH"]],
-    ["a default of the wrong type", 'default="x"', "<v/>", ["TYPE_MISMATCH"]],
   ])("%s", (_title, extra, xml, expected) => {
     expect(codes(integer(extra), xml)).toEqual(expected);
   });

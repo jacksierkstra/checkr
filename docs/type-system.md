@@ -120,7 +120,8 @@ The type reference resolver includes several optimizations:
 
 ## Error Handling
 
-Four things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
+These things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
+From step 4 on, a step only runs when the ones before it found nothing, because it relies on that.
 
 1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
 2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
@@ -129,10 +130,22 @@ Four things happen to a schema before it is parsed. Each mistake is a `SCHEMA_IN
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
    resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
-4. `checkFacets` runs when the others found nothing. It compares each facet in a restriction with the base type and with the other
+4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
+   contains itself with no element in between. A union may contain itself.
+5. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
+   `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
+   from that of the head. Whether the particles of a restriction fit those of the base is not checked.
+6. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
    all that they inherit, and `compareValues` the order of their values. An order that is not certain, such as `P1M` and `P30D`, is no
-   error. Facets on a type that is not loaded are not checked.
+   error.
+7. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
+8. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
+   there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
+   whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`.
+
+Steps 4 to 8 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
+not loaded is not checked.
 
 Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
 
@@ -211,13 +224,13 @@ An element or attribute can carry `unionMemberTypes` (a list of named types from
 
 ### `xs:simpleContent` restriction
 
-When an element uses `xs:simpleContent > xs:restriction`, the facets declared in the restriction (pattern, enumeration, length, range, whiteSpace) are extracted and merged with inherited attributes from the base type.
+When an element uses `xs:simpleContent > xs:restriction`, the facets declared in the restriction (pattern, enumeration, length, range, whiteSpace) are extracted and merged with inherited attributes from the base type. The base is a complex type: XSD does not allow a simple one here.
 
 ## Known Limitations
 
-- **Most recursive schemas are rejected** with a `PARSE_ERROR`: an element, type or group that contains itself. Only recursion inside a derived type can be accepted, and there the repeated element is not checked. A global element whose named derived type contains a child of that same type is still rejected. A group that references itself with no element in between is an invalid schema, so it is always rejected.
+- **Most recursive schemas are rejected** with a `PARSE_ERROR`: an element, type or group that contains itself. Only recursion inside a derived type can be accepted, and there the repeated element is not checked. A global element whose named derived type contains a child of that same type is still rejected. A group that references itself with no element in between is an invalid schema, so it is rejected with `SCHEMA_INVALID`.
 - **`xs:element ref` does not work in the extension of a named type.** Correct documents are rejected; in an inline type it works.
-- **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked.
+- **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked. A restriction of a named type checks its pattern, enumeration and length facets, but not its range and digit facets, nor the built-in type.
 - **Identity constraints reject some correct documents.** An absent attribute with a `default` counts as missing, so an `xs:key` on it is an error.
 - **Identity constraints compare some values as text.** `2026-01-01T00:00:00Z` and `2026-01-01T01:00:00+01:00` count as different, as do two spellings of any other date, time or duration, of a list, or of an `xs:QName`. A list, a union, and a value whose type is not known, such as one that a wildcard accepts, count as an `xs:string`: they never equal a value of another type.
 - **Identity constraints follow declared children only.** Those on or below a substitution group member or an element matched by `xs:any` are not checked, and an `xs:keyref` higher up does not find their keys.

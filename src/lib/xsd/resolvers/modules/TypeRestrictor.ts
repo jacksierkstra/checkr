@@ -1,5 +1,5 @@
 import { XSDAttribute, XSDElement } from "@lib/types/xsd.js";
-import { declaredFields, facetFields, simpleTypeFields } from "./declaredFields.js";
+import { declaredFields, facetFields } from "./declaredFields.js";
 import {
   ITypeRestrictor,
   ITypeRegistry,
@@ -7,20 +7,6 @@ import {
   IElementResolver,
   IGroupResolver,
 } from "./interfaces.js";
-
-/**
- * An attribute without a type is parsed as xs:string. In a restriction, the type of the base attribute
- * still applies: a valid restriction cannot widen it.
- */
-const withBaseType = (attr: XSDAttribute, base?: XSDAttribute): XSDAttribute =>
-  base && attr.type === "xs:string"
-    ? {
-        ...attr,
-        type: base.type,
-        ...simpleTypeFields(base),
-        ...facetFields(attr),
-      }
-    : attr;
 
 /**
  * Handles resolution of type restrictions
@@ -68,14 +54,6 @@ export class TypeRestrictor implements ITypeRestrictor {
     }
 
     const baseTypeDef = this.registry.getTypeDefinition(baseTypeName);
-
-    if (this.blocksRestriction(baseTypeDef?.final)) {
-      return {
-        ...element,
-        derivationBlocked: "restriction",
-        restriction: undefined,
-      };
-    }
 
     if (!baseTypeDef) {
       // Base type not found, apply restriction facets directly
@@ -151,14 +129,8 @@ export class TypeRestrictor implements ITypeRestrictor {
     for (const attr of expanded?.attributes ?? declared) {
       // A group without attributes stays a reference, which must not hide an attribute with its name
       if (attr.attributeGroupRef && byName.has(attr.name)) continue;
-      byName.set(attr.name, withBaseType(attr, byName.get(attr.name)));
+      byName.set(attr.name, attr);
     }
     return [...byName.values()];
-  }
-
-  private blocksRestriction(final?: string): boolean {
-    if (!final) return false;
-    const tokens = final.split(/\s+/).filter(Boolean);
-    return tokens.includes("#all") || tokens.includes("restriction");
   }
 }

@@ -1,5 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { schemaNodes } from "@lib/xsd/checks/names.js";
+import { Definitions, Type, childrenOf, isTrue } from "@lib/xsd/checks/definitions.js";
 import {
   SimpleType,
   accepts,
@@ -9,7 +9,7 @@ import {
   unionOf,
 } from "@lib/xsd/checks/simpleType.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { directChildElements, directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directChildElements } from "@lib/xsd/pipeline/steps/ownNodes.js";
 import { FACET_NAMES } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { compareValues } from "@lib/xsd/utils/compareValues.js";
@@ -142,8 +142,10 @@ const applyFacet = (node: Element, step: Step): ValidationError[] => {
   const fault = relationFault(name, value, step);
   if (fault) return report(fault);
   own.add(name);
-  const isFixed = /^\s*(true|1)\s*$/.test(node.getAttribute("fixed") ?? "");
-  type.facets.set(name, { value, fixed: isFixed || Boolean(type.facets.get(name)?.fixed) });
+  type.facets.set(name, {
+    value,
+    fixed: isTrue(node, "fixed") || Boolean(type.facets.get(name)?.fixed),
+  });
   return [];
 };
 
@@ -164,70 +166,68 @@ const restrict = (base: SimpleType, restriction: Element) => {
   return { type, errors: facets.flatMap((node) => applyFacet(node, step)) };
 };
 
-/** Reports each facet that does not fit its base type or another facet. Needs a schema without other mistakes. */
-export const checkFacets = (root: Element): ValidationError[] => {
-  const targetNamespace = root.getAttribute("targetNamespace") ?? "";
-  const globalTypes = new Map(
-    directChildElements(root)
-      .filter(({ localName }) => localName === "simpleType" || localName === "complexType")
-      .map((node) => [node.getAttribute("name")?.trim(), node]),
-  );
-  const errors: ValidationError[] = [];
-  const types = new Map<Element, SimpleType | undefined>();
+/** The simple types of a schema with all that they inherit, read when they are asked for. */
+export class SimpleTypes {
+  /** What is wrong with the facets of the types that were read. */
+  readonly errors: ValidationError[] = [];
+  private types = new Map<Element, SimpleType | undefined>();
 
-  /** Undefined for a type that is not loaded, or that has no simple content. */
-  const typeNamed = (qname: string, node: Element): SimpleType | undefined => {
-    if (qname === "xs:anyType") return undefined;
-    if (qname.startsWith("xs:")) return builtinType(qname);
-    const [localName, prefix = ""] = qname.split(":").reverse();
-    const definition = globalTypes.get(localName);
-    const isLocal = (node.lookupNamespaceURI(prefix) ?? "") === targetNamespace;
-    return definition && isLocal ? typeOf(definition) : undefined;
-  };
+  constructor(private definitions: Definitions) {}
 
-  const typesIn = (node: Element, attribute: string): (SimpleType | undefined)[] => [
-    ...(node.getAttribute(attribute)?.match(/\S+/g) ?? []).map((name) => typeNamed(name, node)),
-    ...directXsdChildren(node, "simpleType").map(typeOf),
-  ];
+  /** The type of a value; undefined for a type that is not loaded, or that has no simple content. */
+  typeOf(type: Type): SimpleType | undefined {
+    if (type === undefined || type === "xs:anyType") return undefined;
+    return typeof type === "string" ? builtinType(type) : this.typeIn(type);
+  }
 
-  const readType = (node: Element): SimpleType | undefined => {
+  /** The type that a simpleType or complexType defines, or that one of the elements in it does. */
+  typeIn(node: Element): SimpleType | undefined {
+    if (!this.types.has(node)) {
+      this.types.set(node, undefined); // For a union that contains itself
+      this.types.set(node, this.read(node));
+    }
+    return this.types.get(node);
+  }
+
+  private typesIn(node: Element, attribute: string): (SimpleType | undefined)[] {
+    return this.definitions.typesIn(node, attribute).map((type) => this.typeOf(type));
+  }
+
+  private read(node: Element): SimpleType | undefined {
     switch (node.localName) {
       case "simpleType":
       case "complexType":
       case "simpleContent": {
-        const content = directChildElements(node).find((c) => c.localName !== "annotation");
-        return content && typeOf(content);
+        const [content] = childrenOf(node);
+        return content && this.typeIn(content);
       }
       case "list":
-        return listOf(typesIn(node, "itemType")[0]);
+        return listOf(this.typesIn(node, "itemType")[0]);
       case "union":
-        return unionOf(typesIn(node, "memberTypes"));
+        return unionOf(this.typesIn(node, "memberTypes"));
       case "extension":
-        return typesIn(node, "base")[0];
+        return this.typesIn(node, "base")[0];
       case "restriction": {
         // In simple content an inline type narrows the base, and takes its place
-        const base = typesIn(node, "base").pop();
+        const base = this.typesIn(node, "base").pop();
         if (!base) return undefined;
-        const { type, errors: found } = restrict(base, node);
-        errors.push(...found);
+        const { type, errors } = restrict(base, node);
+        this.errors.push(...errors);
         return type;
       }
       default:
         return undefined;
     }
-  };
+  }
+}
 
-  /** The type that a simpleType or complexType defines, or that one of the elements in it does. */
-  const typeOf = (node: Element): SimpleType | undefined => {
-    if (!types.has(node)) {
-      types.set(node, undefined); // For a type that is made of itself
-      types.set(node, readType(node));
-    }
-    return types.get(node);
-  };
-
-  schemaNodes(root)
+/** Reports each facet that does not fit its base type or another facet. */
+export const checkFacets = (
+  { nodes }: Definitions,
+  simpleTypes: SimpleTypes,
+): ValidationError[] => {
+  nodes
     .filter(({ localName }) => localName === "restriction")
-    .forEach(typeOf);
-  return errors;
+    .forEach((node) => simpleTypes.typeIn(node));
+  return simpleTypes.errors;
 };

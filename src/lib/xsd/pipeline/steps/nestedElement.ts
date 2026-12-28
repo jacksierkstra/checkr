@@ -213,11 +213,6 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
       xsdElement.block = block;
     }
 
-    const final = el.getAttribute("final");
-    if (final !== null) {
-      xsdElement.final = final;
-    }
-
     const abstract = el.getAttribute("abstract");
     if (abstract === "true") {
       xsdElement.abstract = true;

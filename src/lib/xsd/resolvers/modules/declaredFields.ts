@@ -5,7 +5,6 @@ import { FACET_FIELDS } from "@lib/xsd/pipeline/steps/facetParser.js";
 const DECLARATION_FIELDS = [
   "form",
   "block",
-  "final",
   "nillable",
   "default",
   "fixed",

@@ -263,7 +263,7 @@ describe("XSDParser", () => {
         <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
             <xs:element name="Item">
                 <xs:complexType>
-                    <xs:attribute name=" attr1 " type=" xs:integer " fixed=" fixed value " />
+                    <xs:attribute name=" attr1 " type=" xs:integer " fixed=" 1 " />
                 </xs:complexType>
             </xs:element>
         </xs:schema>
@@ -272,7 +272,7 @@ describe("XSDParser", () => {
       const itemElement = schema.elements.find((el) => el.name === "Item");
       const attr1 = itemElement?.attributes?.find((attr) => attr.name === " attr1 ");
       expect(attr1?.type).toBe(" xs:integer ");
-      expect(attr1?.fixed).toBe(" fixed value ");
+      expect(attr1?.fixed).toBe(" 1 ");
     });
   });
 
