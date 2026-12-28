@@ -1,6 +1,7 @@
 import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
+import { checkFacets } from "@lib/xsd/checks/facets.js";
 import { checkNames } from "@lib/xsd/checks/names.js";
 import { checkStructure } from "@lib/xsd/checks/structure.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
@@ -54,6 +55,9 @@ export class XSDPipelineParserImpl implements XSDParser {
     if (schemaErrors.length > 0) throw new SchemaInvalidError(schemaErrors);
 
     normalizeBuiltinNames(doc);
+    const facetErrors = checkFacets(doc.documentElement);
+    if (facetErrors.length > 0) throw new SchemaInvalidError(facetErrors);
+
     const schemaNodes = extractor.extractTopLevelSchemaNodes(doc.documentElement);
 
     // Separate global elements and global complexTypes.

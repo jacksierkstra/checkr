@@ -56,20 +56,25 @@ const isAnything: LexicalCheck = () => true;
 // XSD spec §3.2.4–3.2.5: numeric values plus IEEE 754 specials INF, -INF, NaN
 const isFloat = matches(/^(?:-?INF|NaN|[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)$/);
 
+/** The lowest and highest value of the integer types. */
+export const INTEGER_BOUNDS = new Map<string, [min?: string, max?: string]>([
+  ["xs:integer", []],
+  ["xs:long", ["-9223372036854775808", "9223372036854775807"]],
+  ["xs:int", ["-2147483648", "2147483647"]],
+  ["xs:short", ["-32768", "32767"]],
+  ["xs:byte", ["-128", "127"]],
+  ["xs:unsignedLong", ["0", "18446744073709551615"]],
+  ["xs:unsignedInt", ["0", "4294967295"]],
+  ["xs:unsignedShort", ["0", "65535"]],
+  ["xs:unsignedByte", ["0", "255"]],
+  ["xs:nonNegativeInteger", ["0"]],
+  ["xs:positiveInteger", ["1"]],
+  ["xs:negativeInteger", [undefined, "-1"]],
+  ["xs:nonPositiveInteger", [undefined, "0"]],
+]);
+
 const NUMERIC_TYPES = new Map<string, LexicalCheck>([
-  ["xs:integer", integer()],
-  ["xs:long", integer("-9223372036854775808", "9223372036854775807")],
-  ["xs:int", integer("-2147483648", "2147483647")],
-  ["xs:short", integer("-32768", "32767")],
-  ["xs:byte", integer("-128", "127")],
-  ["xs:unsignedLong", integer("0", "18446744073709551615")],
-  ["xs:unsignedInt", integer("0", "4294967295")],
-  ["xs:unsignedShort", integer("0", "65535")],
-  ["xs:unsignedByte", integer("0", "255")],
-  ["xs:nonNegativeInteger", integer("0")],
-  ["xs:positiveInteger", integer("1")],
-  ["xs:negativeInteger", integer(undefined, "-1")],
-  ["xs:nonPositiveInteger", integer(undefined, "0")],
+  ...[...INTEGER_BOUNDS].map(([name, bounds]) => [name, integer(...bounds)] as const),
   // XSD spec §3.2.3: optional leading sign, integer and/or fractional part, no scientific notation
   ["xs:decimal", matches(/^[+-]?(\d+\.?\d*|\.\d+)$/)],
   ["xs:float", isFloat],
@@ -153,7 +158,8 @@ interface ValueType extends XSDFacets {
   listItemType?: string;
 }
 
-function whiteSpaceOf(schema: ValueType): WhiteSpace | undefined {
+/** The whitespace rule of a type; undefined when the type is not known. */
+export function whiteSpaceOf(schema: ValueType): WhiteSpace | undefined {
   if (schema.listItemType) return "collapse";
   if (schema.whiteSpace) return schema.whiteSpace;
   const type = schema.measuredAs ?? schema.type ?? "xs:anyType";

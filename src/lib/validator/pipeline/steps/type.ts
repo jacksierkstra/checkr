@@ -6,7 +6,7 @@ import {
   normalizeValue,
 } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
-import { valueLength } from "@lib/validator/utils/valueLength.js";
+import { valueLength } from "@lib/xsd/utils/valueLength.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 

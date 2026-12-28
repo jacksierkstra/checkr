@@ -38,7 +38,7 @@ describe("inline types apply only to the node that declares them", () => {
 
   it("keeps an attribute's facets off simple content", () => {
     const xsd = `<xs:element name="r"><xs:complexType><xs:simpleContent>
-      <xs:restriction base="xs:int"><xs:maxLength value="3"/>
+      <xs:restriction base="xs:int"><xs:maxInclusive value="999"/>
         <xs:attribute name="a"><xs:simpleType>
           <xs:restriction base="xs:string"><xs:minLength value="4"/></xs:restriction>
         </xs:simpleType></xs:attribute>

@@ -45,14 +45,14 @@ const valueOf = (node: Element, attribute: string): string | undefined => {
   return raw === undefined ? undefined : normalizeValue(raw, { type: "xs:token" });
 };
 
-const invalid = (message: string, actual: string): ValidationError => ({
+export const invalid = (message: string, actual: string): ValidationError => ({
   code: "SCHEMA_INVALID",
   message,
   actual,
 });
 
 /** The start tag of a node in a message, with the attribute that tells it from others. */
-const tagOf = (node: Element): string => {
+export const tagOf = (node: Element): string => {
   const key = ["name", "ref"].find((attribute) => node.hasAttribute(attribute));
   return key ? `<${node.nodeName} ${key}="${node.getAttribute(key)}">` : `<${node.nodeName}>`;
 };

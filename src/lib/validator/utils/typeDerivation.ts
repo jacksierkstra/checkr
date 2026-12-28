@@ -1,31 +1,5 @@
 import { XSDDerivation, XSDSchema } from "@lib/types/xsd.js";
-
-/** The built-in types that derive from another one than xs:anySimpleType (Datatypes 1.0, 3). */
-const BUILTIN_BASES: Record<string, string> = {
-  "xs:anySimpleType": "xs:anyType",
-  "xs:normalizedString": "xs:string",
-  "xs:token": "xs:normalizedString",
-  "xs:language": "xs:token",
-  "xs:NMTOKEN": "xs:token",
-  "xs:Name": "xs:token",
-  "xs:NCName": "xs:Name",
-  "xs:ID": "xs:NCName",
-  "xs:IDREF": "xs:NCName",
-  "xs:ENTITY": "xs:NCName",
-  "xs:integer": "xs:decimal",
-  "xs:nonPositiveInteger": "xs:integer",
-  "xs:negativeInteger": "xs:nonPositiveInteger",
-  "xs:long": "xs:integer",
-  "xs:int": "xs:long",
-  "xs:short": "xs:int",
-  "xs:byte": "xs:short",
-  "xs:nonNegativeInteger": "xs:integer",
-  "xs:positiveInteger": "xs:nonNegativeInteger",
-  "xs:unsignedLong": "xs:nonNegativeInteger",
-  "xs:unsignedInt": "xs:unsignedLong",
-  "xs:unsignedShort": "xs:unsignedInt",
-  "xs:unsignedByte": "xs:unsignedShort",
-};
+import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
 
 type Types = XSDSchema["types"];
 

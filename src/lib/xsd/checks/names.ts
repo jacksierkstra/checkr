@@ -59,7 +59,7 @@ const namesIn = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
 
 /** The XSD elements below `node`, without the content of annotations: that is free text. */
-const schemaNodes = (node: Element): Element[] =>
+export const schemaNodes = (node: Element): Element[] =>
   directChildElements(node)
     .filter((child) => child.namespaceURI === XSD_NAMESPACE && child.localName !== "annotation")
     .flatMap((child) => [child, ...schemaNodes(child)]);

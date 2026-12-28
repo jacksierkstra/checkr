@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { valueLength } from "@lib/validator/utils/valueLength.js";
+import { valueLength } from "@lib/xsd/utils/valueLength.js";
 
 describe("valueLength", () => {
   it.each([

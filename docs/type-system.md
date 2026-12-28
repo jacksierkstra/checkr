@@ -120,7 +120,7 @@ The type reference resolver includes several optimizations:
 
 ## Error Handling
 
-Three things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
+Four things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
 
 1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
 2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
@@ -129,6 +129,10 @@ Three things happen to a schema before it is parsed. Each mistake is a `SCHEMA_I
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
    resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
+4. `checkFacets` runs when the others found nothing. It compares each facet in a restriction with the base type and with the other
+   facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
+   all that they inherit, and `compareValues` the order of their values. An order that is not certain, such as `P1M` and `P30D`, is no
+   error. Facets on a type that is not loaded are not checked.
 
 Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
 
@@ -229,5 +233,5 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **The elements that an `xs:all` declares with `ref` must stand in the order of the schema.** Correct documents with another order are rejected. Elements declared in place may stand in any order.
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
-- **Schemas are only checked for structure, patterns, missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-045 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
+- **Schemas are only checked for structure, patterns, facets, missing references and duplicate names.** Another invalid schema is usually accepted. Tracked as CK-046 to CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).
