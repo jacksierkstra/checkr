@@ -65,7 +65,7 @@ export const schemaNodes = (node: Element): Element[] =>
     .flatMap((child) => [child, ...schemaNodes(child)]);
 
 /** The namespaces of which this document has every declaration. Other documents are not loaded (ADR-009). */
-const knownNamespaces = (root: Element, targetNamespace: string): Set<string> => {
+export const knownNamespaces = (root: Element, targetNamespace: string): Set<string> => {
   const known = new Set([targetNamespace, "", XSD_NAMESPACE]);
   for (const node of directChildElements(root)) {
     if (node.namespaceURI !== XSD_NAMESPACE) continue;

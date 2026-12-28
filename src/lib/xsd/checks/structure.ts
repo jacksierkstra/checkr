@@ -94,6 +94,9 @@ const checkCombinations = (node: Element, shape: Shape, children: string[]): Val
   if (node.localName === "union" && !valueOf(node, "memberTypes") && children.length === 0)
     errors.push(invalid(`${tagOf(node)} has no member types.`, "union"));
 
+  if (node.localName === "notation" && !has("public") && !has("system"))
+    errors.push(invalid(`${tagOf(node)} needs "public" or "system".`, "notation"));
+
   const use = valueOf(node, "use") ?? "optional";
   if (node.hasAttribute("default") && use !== "optional")
     errors.push(invalid(`"default" needs use="optional" on ${tagOf(node)}.`, use));

@@ -52,4 +52,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-046 | Reject a schema with an invalid derivation or default value | done | P2 |
 | CK-047 | Reject a schema with an ambiguous content model | done | P2 |
 | CK-048 | Reject a schema with an invalid restriction of a content model | done | P3 |
-| CK-049 | Reject a schema with an invalid identity constraint or notation | todo | P3 |
+| CK-049 | Reject a schema with an invalid identity constraint or notation | done | P3 |

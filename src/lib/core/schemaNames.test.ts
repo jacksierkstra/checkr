@@ -15,8 +15,14 @@ const mistakes = (body: string, attributes?: string, xml?: string): unknown[] =>
 
 const complexType = (content: string): string =>
   `<xs:complexType name="t">${content}</xs:complexType>`;
-const constraint = (kind: string, attributes: string): string =>
-  `<xs:${kind} ${attributes}><xs:selector xpath="i"/><xs:field xpath="@a"/></xs:${kind}>`;
+const constraint = (kind: string, attributes: string, fields = ["@a"], selector = "i"): string =>
+  `<xs:${kind} ${attributes}><xs:selector xpath="${selector}"/>${fields
+    .map((xpath) => `<xs:field xpath="${xpath}"/>`)
+    .join("")}</xs:${kind}>`;
+const element = (content: string): string => `<xs:element name="e">${content}</xs:element>`;
+const withSelector = (xpath: string): string =>
+  element(constraint("unique", 'name="u"', ["@a"], xpath));
+const withField = (xpath: string): string => element(constraint("key", 'name="k"', [xpath]));
 
 const TARGET = 'targetNamespace="urn:t" xmlns:t="urn:t"';
 
@@ -117,5 +123,115 @@ describe("names that a schema declares twice", () => {
     expect(mistakes(`${complexType(local)}<xs:element name="t">${unique}</xs:element>`)).toEqual(
       [],
     );
+  });
+});
+
+describe("the xpath of a selector or field", () => {
+  const OUTSIDE = [
+    "",
+    "a[1]",
+    "/a",
+    "//a",
+    "a//b",
+    "a/",
+    ".//",
+    "a|",
+    "..",
+    "a b",
+    "1a",
+    "p:a",
+    "parent::a",
+    "text()",
+    "@a/b",
+  ];
+
+  it.each(OUTSIDE)("reports %j in a selector", (xpath) => {
+    expect(mistakes(withSelector(xpath))).toEqual([xpath]);
+  });
+
+  it.each(OUTSIDE)("reports %j in a field", (xpath) => {
+    expect(mistakes(withField(xpath))).toEqual([xpath]);
+  });
+
+  it.each(["@a", "i/@a", "attribute::a"])("reports %j in a selector only", (xpath) => {
+    expect(mistakes(withSelector(xpath))).toEqual([xpath]);
+    expect(mistakes(withField(xpath))).toEqual([]);
+  });
+
+  it.each([".", "*", "a", " a / b ", "./a", ".//a", ". // a", ".//.", "a | .//b", "child::a"])(
+    "accepts %j",
+    (xpath) => {
+      expect(mistakes(withSelector(xpath))).toEqual([]);
+      expect(mistakes(withField(xpath))).toEqual([]);
+    },
+  );
+
+  it("accepts a prefix that is declared", () => {
+    const paths = withField("p:a/p:*/@xml:lang");
+    expect(mistakes(paths, 'xmlns:p="urn:p"')).toEqual([]);
+  });
+});
+
+describe("the fields of a keyref", () => {
+  const pair = (kind: string, keyFields: string[], refFields: string[]): string =>
+    element(
+      constraint("keyref", 'name="ref" refer="k"', refFields) +
+        constraint(kind, 'name="k"', keyFields),
+    );
+
+  it.each(["key", "unique"])("reports another number of them than its %s has", (kind) => {
+    expect(mistakes(pair(kind, ["@a"], ["@a", "@b"]))).toEqual(["ref"]);
+    expect(mistakes(pair(kind, ["@a", "@b"], ["@a"]))).toEqual(["ref"]);
+    expect(mistakes(pair(kind, ["@a", "@b"], ["@c", "@d"]))).toEqual([]);
+  });
+
+  it("does not compare with a key that is not loaded", () => {
+    const body = element(constraint("keyref", 'name="k" refer="o:k"', ["@a", "@b"]));
+    expect(mistakes(body, 'xmlns:o="urn:o"')).toEqual([]);
+  });
+});
+
+describe("notations", () => {
+  const PNG = '<xs:notation name="png" public="image/png"/>';
+  const restriction = (facets: string, name = ""): string =>
+    `<xs:simpleType ${name}><xs:restriction base="xs:NOTATION">${facets}</xs:restriction></xs:simpleType>`;
+  const enumerated = restriction('<xs:enumeration value="png"/>', 'name="s"');
+  const open = restriction("", 'name="s"');
+
+  it.each([
+    ["an element", '<xs:element name="e" type="xs:NOTATION"/>'],
+    ["an attribute", '<xs:attribute name="a" type="xs:NOTATION"/>'],
+    ["an item type", '<xs:simpleType name="l"><xs:list itemType="xs:NOTATION"/></xs:simpleType>'],
+    [
+      "simple content",
+      '<xs:complexType name="c"><xs:simpleContent><xs:extension base="xs:NOTATION"/></xs:simpleContent></xs:complexType><xs:element name="e" type="c"/>',
+    ],
+    ["a type in place", element(restriction(""))],
+    ["a named type", `${open}<xs:element name="e" type="s"/>`],
+  ])("reports xs:NOTATION without an enumeration in %s", (_, body) => {
+    expect(mistakes(PNG + body)).toEqual(["xs:NOTATION"]);
+  });
+
+  it("accepts xs:NOTATION with an enumeration, and as a member type", () => {
+    expect(mistakes(`${PNG}${enumerated}<xs:attribute name="a" type="s"/>`)).toEqual([]);
+    const union = '<xs:simpleType name="u"><xs:union memberTypes="xs:NOTATION"/></xs:simpleType>';
+    expect(mistakes(union)).toEqual([]);
+  });
+
+  it("reports an enumeration of a notation that the schema does not declare", () => {
+    expect(mistakes(enumerated)).toEqual(["png"]);
+    expect(mistakes(PNG + enumerated, 'targetNamespace="urn:t"')).toEqual(["png"]);
+    expect(mistakes(restriction('<xs:enumeration value="o:png"/>', 'name="s"'))).toEqual(["o:png"]);
+  });
+
+  it("accepts an enumeration of a notation that another document may declare", () => {
+    const other = restriction('<xs:enumeration value="o:png"/>', 'name="s"');
+    expect(mistakes(other, 'xmlns:o="urn:o"')).toEqual([]);
+    expect(mistakes(`<xs:include schemaLocation="a.xsd"/>${enumerated}`)).toEqual([]);
+  });
+
+  it("reports a notation without public and system", () => {
+    expect(mistakes('<xs:notation name="n"/>')).toEqual(["notation"]);
+    expect(mistakes('<xs:notation name="n" system="viewer.exe"/>')).toEqual([]);
   });
 });

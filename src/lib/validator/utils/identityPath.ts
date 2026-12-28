@@ -1,9 +1,7 @@
 import { directChildElements } from "@lib/validator/utils/schemaMatch.js";
+import { DESCENDANTS, IDENTITY_STEP } from "@lib/xsd/utils/identityStep.js";
 
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
-
-// Axis, prefix and local name of one step: `a`, `p:a`, `*`, `p:*`, `@a`, `child::a`, `attribute::a`.
-const STEP = /^(?:(@|child\s*::|attribute\s*::)\s*)?(?:([^\s:/@*()[\]]+):)?([^\s:/@*()[\]]+|\*)$/;
 
 type NamedNode = Element | Attr;
 
@@ -13,7 +11,7 @@ function followStep(
   namespaces: Record<string, string>,
 ): NamedNode[] {
   if (step === ".") return [context];
-  const [, axis = "child", prefix, name] = STEP.exec(step) ?? [];
+  const [, axis = "child", prefix, name] = IDENTITY_STEP.exec(step) ?? [];
   // An undeclared prefix is an error in the schema: it selects nothing.
   if (!name || (prefix && !namespaces[prefix])) return [];
 
@@ -34,7 +32,7 @@ function followPath(
   path: string,
   namespaces: Record<string, string>,
 ): NamedNode[] {
-  const relative = path.replace(/^\.\s*\/\//, "");
+  const relative = path.replace(DESCENDANTS, "");
   const start =
     relative === path
       ? [context]

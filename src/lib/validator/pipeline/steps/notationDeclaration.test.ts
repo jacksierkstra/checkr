@@ -11,17 +11,30 @@ describe("xs:notation declaration", () => {
       <xs:notation name="png" public="image/png"/>
       <xs:element name="image">
         <xs:complexType>
-          <xs:attribute name="format" type="xs:NOTATION"/>
+          <xs:attribute name="format">
+            <xs:simpleType>
+              <xs:restriction base="xs:NOTATION">
+                <xs:enumeration value="jpeg"/>
+                <xs:enumeration value="png"/>
+              </xs:restriction>
+            </xs:simpleType>
+          </xs:attribute>
         </xs:complexType>
       </xs:element>
     </xs:schema>
   `;
 
   const schemaWithoutNotations = `
-    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:o="urn:other">
       <xs:element name="image">
         <xs:complexType>
-          <xs:attribute name="format" type="xs:NOTATION"/>
+          <xs:attribute name="format">
+            <xs:simpleType>
+              <xs:restriction base="xs:NOTATION">
+                <xs:enumeration value="o:gif"/>
+              </xs:restriction>
+            </xs:simpleType>
+          </xs:attribute>
         </xs:complexType>
       </xs:element>
     </xs:schema>
@@ -48,8 +61,8 @@ describe("xs:notation declaration", () => {
   });
 
   describe("when no notations are declared", () => {
-    it("allows any QName value (no notation list to check against)", () => {
-      expect(validate(`<image format="gif"/>`, schemaWithoutNotations).valid).toBe(true);
+    it("allows a notation of a namespace that is not loaded", () => {
+      expect(validate(`<image format="o:gif"/>`, schemaWithoutNotations).valid).toBe(true);
     });
 
     it("rejects an invalid QName value", () => {

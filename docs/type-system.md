@@ -132,27 +132,31 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. A union may contain itself.
-5. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
+5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
+   and an `xs:keyref` with another number of fields than its key.
+6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
-   from that of the head. Step 10 compares the content.
-6. `checkFacets` compares each facet in a restriction with the base type and with the other
+   from that of the head. Step 12 compares the content.
+7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
    all that they inherit, and `compareValues` the order of their values. An order that is not certain, such as `P1M` and `P30D`, is no
    error.
-7. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
-8. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
-   there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
-   whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`.
-9. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
-   (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type, and an `xs:all` is the whole content. A member of a
-   substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
-   (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
-   inherits. An `xs:any` with `notNamespace` or `notQName` is not compared.
-10. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
+8. `checkNotations` finds an `xs:NOTATION` without an enumeration as the type of an element, attribute, list item or simple content,
+   and an enumeration of a notation that the schema does not declare.
+9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
+10. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
+    there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
+    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`.
+11. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
+    (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type, and an `xs:all` is the whole content. A member of a
+    substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
+    (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
+    inherits. An `xs:any` with `notNamespace` or `notQName` is not compared.
+12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
     when it is optional or repeated itself, such as `a?` for `(a | b)?`. See [ADR-034](./adr/ADR-034-schema-validation.md).
 
-Steps 4 to 10 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
+Steps 4 to 12 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.
 
 Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
@@ -255,5 +259,5 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
-- **Schemas are not checked for all rules on identity constraints and notations.** Such an invalid schema is usually accepted. Tracked as CK-049, see [ADR-034](./adr/ADR-034-schema-validation.md).
+- **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid. See [ADR-034](./adr/ADR-034-schema-validation.md).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

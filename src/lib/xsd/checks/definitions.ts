@@ -7,7 +7,7 @@ export type Type = Element | string | undefined;
 
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
-type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup";
+type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup" | "notation" | "key";
 
 export const tokensOf = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
@@ -36,18 +36,23 @@ export const derivationOf = (complexType: Element): Element | undefined => {
 export class Definitions {
   readonly nodes: Element[];
   readonly targetNamespace: string;
-  private globals = new Map<string, Element>();
+  /** The global declarations and the keys, by kind and name. */
+  private declared = new Map<string, Element>();
 
   constructor(readonly root: Element) {
     this.nodes = schemaNodes(root);
     this.targetNamespace = root.getAttribute("targetNamespace")?.trim() ?? "";
     for (const node of directChildElements(root)) {
       const kind = node.localName.replace(/^(simple|complex)Type$/, "type");
-      this.globals.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
+      this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
+    }
+    for (const node of this.nodes) {
+      if (node.localName === "key" || node.localName === "unique")
+        this.declared.set(`key ${node.getAttribute("name")?.trim()}`, node);
     }
   }
 
-  /** The global declaration that an attribute of a node refers to; undefined when it is not loaded. */
+  /** The declaration that an attribute of a node refers to; undefined when it is not loaded. */
   find(kind: Kind, node: Element, attribute = "ref"): Element | undefined {
     const [qname] = tokensOf(node, attribute);
     return qname ? this.lookUp(kind, qname, node) : undefined;
@@ -113,6 +118,6 @@ export class Definitions {
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml" || (node.lookupNamespaceURI(prefix) ?? "") !== this.targetNamespace)
       return undefined;
-    return this.globals.get(`${kind} ${localName}`);
+    return this.declared.get(`${kind} ${localName}`);
   }
 }

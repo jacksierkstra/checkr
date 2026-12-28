@@ -134,10 +134,13 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ Two elements with one name and different types in one content model
 - ✅ An `xs:all` that is not the whole content of a type, or that a group reference repeats
 - ✅ A restriction of a content model that allows what its base does not, such as a required element that becomes optional
+- ✅ An `xpath` of a selector or field that XSD does not allow, such as `a[1]` or `//a`, or with a prefix that is not declared
+- ✅ An `xs:keyref` with another number of fields than its key
+- ✅ An `xs:notation` with neither `public` nor `system`, an `xs:NOTATION` used without an enumeration, and an enumeration of a notation that does not exist
 
 The checks run in steps, and a step only runs when the ones before it found nothing. So there can be more mistakes than are reported.
-A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not
-reported yet. See [ADR-034](docs/adr/ADR-034-schema-validation.md).
+A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. A few other
+mistakes are not found, see the [known limitations](docs/type-system.md#known-limitations). Decision: [ADR-034](docs/adr/ADR-034-schema-validation.md).
 
 An element with a condition such as `vc:minVersion="1.1"` that XSD 1.0 does not meet is left out. `notNamespace` and `notQName`
 of XSD 1.1 are accepted on a wildcard, but not applied.

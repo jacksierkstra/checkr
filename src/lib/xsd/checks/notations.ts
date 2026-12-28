@@ -1,0 +1,56 @@
+import { ValidationError } from "@lib/types/validation.js";
+import { Definitions, childrenOf } from "@lib/xsd/checks/definitions.js";
+import { SimpleTypes } from "@lib/xsd/checks/facets.js";
+import { knownNamespaces } from "@lib/xsd/checks/names.js";
+import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+
+const NOTATION = "xs:NOTATION";
+
+/**
+ * The attribute with which each element uses a type. A union is not here: the W3C suite calls a schema valid that has
+ * xs:NOTATION as a member type (`particlesZ007`).
+ */
+const TYPE_USES = new Map([
+  ["element", "type"],
+  ["attribute", "type"],
+  ["list", "itemType"],
+  ["extension", "base"],
+]);
+
+/** Reports each use of xs:NOTATION without an enumeration, and each value in one that is no notation (Datatypes 1.0, 3.2.19). */
+export const checkNotations = (
+  definitions: Definitions,
+  simpleTypes: SimpleTypes,
+): ValidationError[] => {
+  const known = knownNamespaces(definitions.root, definitions.targetNamespace);
+
+  const checkUse = (node: Element, attribute: string): ValidationError[] =>
+    definitions
+      .typesIn(node, attribute)
+      // Simple content is reported on its xs:extension
+      .filter((type) => typeof type === "string" || type?.localName === "simpleType")
+      .map((type) => simpleTypes.typeOf(type))
+      .filter((type) => type?.primitive === NOTATION && !type.enumeration)
+      .map(() => invalid(`The ${NOTATION} of ${tagOf(node)} needs an enumeration.`, NOTATION));
+
+  const isMissing = (enumeration: Element): boolean => {
+    const [, prefix = ""] = (enumeration.getAttribute("value") ?? "").trim().split(":").reverse();
+    const namespace = enumeration.lookupNamespaceURI(prefix) ?? "";
+    if (prefix && !namespace) return prefix !== "xml";
+    return known.has(namespace) && !definitions.find("notation", enumeration, "value");
+  };
+
+  const checkValues = (restriction: Element): ValidationError[] =>
+    simpleTypes.typeIn(restriction)?.primitive === NOTATION
+      ? childrenOf(restriction)
+          .filter((facet) => facet.localName === "enumeration" && isMissing(facet))
+          .map((facet) => facet.getAttribute("value") ?? "")
+          .map((value) => invalid(`The schema does not declare the notation "${value}".`, value))
+      : [];
+
+  return definitions.nodes.flatMap((node) => {
+    if (node.localName === "restriction") return checkValues(node);
+    const attribute = TYPE_USES.get(node.localName);
+    return attribute ? checkUse(node, attribute) : [];
+  });
+};

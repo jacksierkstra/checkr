@@ -823,7 +823,6 @@
    "atomic-time-minInclusive-9/NISTXML-SV-II-atomic-time-minInclusive-6-5"
   ],
   "sunMeta/suntest.testSet": [
-   "idc004a.e/idc004a.e",
    "idc006.nogen/idc006.nogen",
    "idc006.nogen/idc006.nogen.n00",
    "idc006.nogen/idc006.nogen.n01",
@@ -890,10 +889,6 @@
   "sunMeta/MGroup.testSet": [
    "particles00205m1/Negative",
    "particles00305m1/Negative"
-  ],
-  "sunMeta/Notation.testSet": [
-   "name00101m2/name00101m2",
-   "publicid00201m1/publicId00201m1"
   ],
   "sunMeta/SType.testSet": [
    "st_facets00118m/ST_facets00118m1_n",
@@ -1047,19 +1042,11 @@
    "elemZ027_c/elemZ027_c"
   ],
   "msMeta/IdentityConstraint_w3c.xml": [
-   "idD012/idD012",
-   "idD014/idD014",
-   "idE012/idE012",
-   "idE014/idE014",
    "idF005/idF005.i",
    "idF016/idF016.i",
    "idF017/idF017.i",
    "idG011/idG011.i",
    "idG012/idG012.i",
-   "idH013/idH013",
-   "idH014/idH014",
-   "idI010/idI010",
-   "idJ011/idJ011",
    "idL077/idL077.v",
    "idL080/idL080.i",
    "idL081/idL081.i",
@@ -1076,7 +1063,6 @@
    "mgZ004/mgZ004.v"
   ],
   "msMeta/Notations_w3c.xml": [
-   "notatB001/notatB001",
    "notatH002v/notatH002v.i",
    "notatH003/notatH003.i"
   ],
