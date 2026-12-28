@@ -28,8 +28,10 @@ const inconsistentElements = (model: Particle, substitutions: Substitutions): Pa
 };
 
 /** Reports each content model that breaks a rule of Structures 1.0, 3.8.6. */
-export const checkContentModels = (definitions: Definitions): ValidationError[] => {
-  const substitutions = new Substitutions(definitions);
+export const checkContentModels = (
+  definitions: Definitions,
+  substitutions: Substitutions,
+): ValidationError[] => {
   // One error for each node: a type has the content of its base and of groups as well
   const errors = new Map<Element, ValidationError>();
   const report = ({ kind, node }: Particle, reason: string): void => {

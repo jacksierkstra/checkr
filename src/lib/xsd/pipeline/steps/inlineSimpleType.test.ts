@@ -20,8 +20,8 @@ const element = (type: string, attributes = ""): string =>
 const root = (content: string): string =>
   `<xs:element name="r"><xs:complexType>${content}</xs:complexType></xs:element>`;
 const sequence = (content: string): string => `<xs:sequence>${content}</xs:sequence>`;
-const derived = (kind: string, content: string): string =>
-  `<xs:complexType name="Base"><xs:sequence/></xs:complexType>${root(
+const derived = (kind: string, content: string, base = ""): string =>
+  `<xs:complexType name="Base"><xs:sequence>${base}</xs:sequence></xs:complexType>${root(
     `<xs:complexContent><xs:${kind} base="Base">${content}</xs:${kind}></xs:complexContent>`,
   )}`;
 
@@ -42,7 +42,10 @@ describe("inline xs:simpleType on a nested element", () => {
     ],
     ["a complexContent extension", derived("extension", sequence(c))],
     ["a choice in an extension", derived("extension", `<xs:choice>${c}</xs:choice>`)],
-    ["a complexContent restriction", derived("restriction", sequence(c))],
+    [
+      "a complexContent restriction",
+      derived("restriction", sequence(c), '<xs:any processContents="lax"/>'),
+    ],
   ])("is checked in %s", (_where, declarations) => {
     const globalCodes = errorCodes("<c>abcdef</c>", c);
     expect(globalCodes).toContain("RANGE_VIOLATION");

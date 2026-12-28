@@ -3,6 +3,7 @@ import { Checkr } from "@lib/core/main.js";
 
 const NAMED_TYPES = `
   <xs:complexType name="Base"><xs:sequence><xs:element name="b" type="xs:string" minOccurs="0"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Open"><xs:sequence><xs:any processContents="lax"/></xs:sequence></xs:complexType>
   <xs:complexType name="Priced"><xs:simpleContent><xs:extension base="xs:decimal">
     <xs:attribute name="currency" type="xs:string"/>
   </xs:extension></xs:simpleContent></xs:complexType>
@@ -60,7 +61,7 @@ describe("inline xs:complexType on a nested element", () => {
     {
       what: "a missing child in a restriction",
       ...child,
-      type: derive("complexContent", "restriction", "Base", REQUIRED_D),
+      type: derive("complexContent", "restriction", "Open", REQUIRED_D),
     },
   ])("rejects $what, one and two levels deep", ({ type, right, wrong }) => {
     const c = element("c", type);
@@ -77,10 +78,13 @@ describe("inline xs:complexType on a nested element", () => {
     expect(errorCodes(`<r><m>${right}</m></r>`, twice)).toEqual([]);
   });
 
-  it.each(["extension", "restriction"])("is checked in a complexContent %s", (kind) => {
+  it.each([
+    ["extension", "Base"],
+    ["restriction", "Open"],
+  ])("is checked in a complexContent %s", (kind, base) => {
     for (const { type, right, wrong } of [attribute, simpleValue, child]) {
       const c = element("c", type);
-      const xsd = element("r", derive("complexContent", kind, "Base", sequence(c)));
+      const xsd = element("r", derive("complexContent", kind, base, sequence(c)));
       expect(errorCodes(`<r>${wrong}</r>`, xsd)).toEqual(errorCodes(wrong, c));
       expect(errorCodes(`<r>${right}</r>`, xsd)).toEqual([]);
     }

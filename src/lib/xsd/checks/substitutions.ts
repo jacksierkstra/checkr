@@ -1,8 +1,9 @@
-import { Definitions, Type, localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
+import { Definitions, Type, localNameOf } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 
 /** An element that a declaration in a content model accepts. The type is undefined when it is not loaded. */
 interface Match {
+  node: Element;
   namespace: string;
   type: Type;
 }
@@ -30,7 +31,7 @@ export class Substitutions {
         [element, ...(head ? this.substitutesOf(head) : [])].map((node) => {
           const namespace = this.definitions.namespaceOf(node);
           const type = this.definitions.typeOf(node);
-          return [`${namespace} ${localNameOf(node)}`, { namespace, type }];
+          return [`${namespace} ${localNameOf(node)}`, { node, namespace, type }];
         }),
       );
       this.matches.set(element, matches);
@@ -48,11 +49,9 @@ export class Substitutions {
     if (members.length === 0) return members;
     const type = this.definitions.typeOf(head);
     const blocked = [head, ...(typeof type === "object" ? [type] : [])].flatMap((node) =>
-      node.hasAttribute("block")
-        ? tokensOf(node, "block")
-        : tokensOf(this.definitions.root, "blockDefault"),
+      this.definitions.blockOf(node),
     );
-    if (blocked.includes("#all") || blocked.includes("substitution")) return [];
+    if (blocked.includes("substitution")) return [];
     return members.filter((node) =>
       isDerivedFrom(this.definitions.typeOf(node), type, this.definitions, blocked),
     );

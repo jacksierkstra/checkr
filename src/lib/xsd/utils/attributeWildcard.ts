@@ -6,6 +6,9 @@ export type AttributeWildcard = Pick<
   "allowAnyAttribute" | "anyAttributeProcessContents" | "anyAttributeNamespace"
 >;
 
+/** How strictly a wildcard checks what it allows, by its `processContents`. */
+export const PROCESS_STRENGTH = { skip: 0, lax: 1, strict: 2 };
+
 const tokensOf = (constraint: string): string[] => constraint.split(/\s+/).filter(Boolean);
 
 /** The constraint without tokens that depend on the target namespace of the schema. */

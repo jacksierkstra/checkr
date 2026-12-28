@@ -69,13 +69,14 @@ describe("an xs:any", () => {
   });
 
   it("adds to that of the base in an extension, and replaces it in a restriction", () => {
-    const base = `<xs:complexType name="B">${sequence(any('namespace="urn:a"'))}</xs:complexType>`;
+    const base = (namespaces: string) =>
+      `<xs:complexType name="B">${sequence(any(`namespace="${namespaces}"`))}</xs:complexType>`;
     const derived = (derivation: string) =>
       `<xs:complexContent><xs:${derivation} base="B">${sequence(any('namespace="urn:b"'))}</xs:${derivation}></xs:complexContent>`;
-    expect(codes("<a:x/><b:x/>", derived("extension"), base)).toEqual([]);
-    expect(codes("<c:x/>", derived("extension"), base)).toEqual([UNEXPECTED]);
-    expect(codes("<b:x/>", derived("restriction"), base)).toEqual([]);
-    expect(codes("<a:x/>", derived("restriction"), base)).toEqual([UNEXPECTED]);
+    expect(codes("<a:x/><b:x/>", derived("extension"), base("urn:a"))).toEqual([]);
+    expect(codes("<c:x/>", derived("extension"), base("urn:a"))).toEqual([UNEXPECTED]);
+    expect(codes("<b:x/>", derived("restriction"), base("urn:a urn:b"))).toEqual([]);
+    expect(codes("<a:x/>", derived("restriction"), base("urn:a urn:b"))).toEqual([UNEXPECTED]);
   });
 
   it("validates an undeclared child against its xsi:type", () => {

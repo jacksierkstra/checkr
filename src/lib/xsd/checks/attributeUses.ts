@@ -9,10 +9,11 @@ import {
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
-import { isSame } from "@lib/xsd/checks/simpleType.js";
+import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import {
   AttributeWildcard,
+  PROCESS_STRENGTH,
   extendWildcard,
   includesNamespace,
   intersectWildcards,
@@ -31,19 +32,17 @@ interface Attributes {
   isKnown: boolean;
 }
 
-const STRENGTH = { skip: 0, lax: 1, strict: 2 };
-
 const isRequired = (use: Element): boolean => tokensOf(use, "use")[0] === "required";
 
 const wildcardOf = (node: Element): AttributeWildcard => ({
   allowAnyAttribute: true,
   anyAttributeProcessContents: (tokensOf(node, "processContents")[0] ??
-    "strict") as keyof typeof STRENGTH,
+    "strict") as keyof typeof PROCESS_STRENGTH,
   anyAttributeNamespace: namespaceConstraintOf(node),
 });
 
 const processedAs = ({ anyAttributeProcessContents = "strict" }: AttributeWildcard): number =>
-  STRENGTH[anyAttributeProcessContents];
+  PROCESS_STRENGTH[anyAttributeProcessContents];
 
 class AttributeChecker {
   /** One error for each node: a type can get the same attribute in more than one way. */
@@ -187,19 +186,8 @@ class AttributeChecker {
       : "must have the fixed value of the base type";
   }
 
-  /** The fixed value of an attribute, or else of the global one that it refers to. */
-  private fixedValueOf(use: Element): string | undefined {
-    const declaration = use.hasAttribute("default")
-      ? undefined
-      : this.definitions.find("attribute", use);
-    return (use.getAttributeNode("fixed") ?? declaration?.getAttributeNode("fixed"))?.value;
-  }
-
   private keepsFixedValue(use: Element, original: Element): boolean {
-    const [own, fixed] = [use, original].map((node) => this.fixedValueOf(node));
-    if (fixed === undefined) return true;
-    const type = this.simpleTypes.typeOf(this.definitions.typeOf(original));
-    return own !== undefined && (!type || isSame(type, own, fixed));
+    return keepsFixedValue(use, original, this.definitions, this.simpleTypes);
   }
 }
 

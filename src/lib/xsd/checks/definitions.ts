@@ -87,6 +87,14 @@ export class Definitions {
     return isQualified ? this.targetNamespace : "";
   }
 
+  /** What the `block` of an element or complex type, or else the `blockDefault` of the schema, excludes. */
+  blockOf(node: Element): string[] {
+    const block = node.hasAttribute("block")
+      ? tokensOf(node, "block")
+      : tokensOf(this.root, "blockDefault");
+    return block.includes("#all") ? ["extension", "restriction", "substitution"] : block;
+  }
+
   /** The type that a type derives from. A list, a union and a primitive type derive from xs:anySimpleType. */
   baseOf(type: Type): Type {
     if (type === undefined || type === "xs:anyType") return undefined;

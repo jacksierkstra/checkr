@@ -133,6 +133,7 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or a declared element next to an `xs:any` that also accepts it
 - ✅ Two elements with one name and different types in one content model
 - ✅ An `xs:all` that is not the whole content of a type, or that a group reference repeats
+- ✅ A restriction of a content model that allows what its base does not, such as a required element that becomes optional
 
 The checks run in steps, and a step only runs when the ones before it found nothing. So there can be more mistakes than are reported.
 A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. Other mistakes are not
@@ -161,7 +162,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 36,711 of 38,098 tests (96.4%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 36,992 of 38,098 tests (97.1%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

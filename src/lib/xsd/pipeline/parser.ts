@@ -5,6 +5,8 @@ import { XMLParser } from "@lib/xml/parser.js";
 import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
 import { checkAttributes } from "@lib/xsd/checks/attributeUses.js";
 import { checkContentModels } from "@lib/xsd/checks/contentModels.js";
+import { checkRestrictions } from "@lib/xsd/checks/restrictions.js";
+import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { checkCycles } from "@lib/xsd/checks/cycles.js";
 import { Definitions } from "@lib/xsd/checks/definitions.js";
 import { checkDerivations } from "@lib/xsd/checks/derivation.js";
@@ -200,7 +202,9 @@ export class XSDPipelineParserImpl implements XSDParser {
     run(checkFacets(definitions, simpleTypes));
     run(checkDeclarations(definitions, simpleTypes));
     run(checkAttributes(definitions, simpleTypes));
-    run(checkContentModels(definitions));
+    const substitutions = new Substitutions(definitions);
+    run(checkContentModels(definitions, substitutions));
+    run(checkRestrictions(definitions, simpleTypes, substitutions));
   }
 
   private applyNamespaces(elements: XSDElement[], schema: XSDSchema): XSDElement[] {
