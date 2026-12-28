@@ -47,6 +47,20 @@ describe("the namespace of a substitution group member", () => {
     expect(codes("<p:m>true</p:m><p:h>x</p:h>", choice(HEAD))).toEqual(["CHOICE_VIOLATION"]);
   });
 
+  it("accepts a member that names its head with a prefix", () => {
+    const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p" targetNamespace="urn:p">
+      <xs:element name="h" type="xs:anySimpleType"/>
+      <xs:element name="m" type="xs:boolean" substitutionGroup="p:h"/>
+      <xs:element name="r"><xs:complexType>${sequence('<xs:element ref="p:h"/>')}</xs:complexType></xs:element>
+    </xs:schema>`;
+    const errors = (value: string) =>
+      new Checkr()
+        .validate(`<p:r xmlns:p="urn:p"><p:m>${value}</p:m></p:r>`, xsd)
+        .errors.map((error) => error.code);
+    expect(errors("true")).toEqual([]);
+    expect(errors("12")).toEqual(["TYPE_MISMATCH"]);
+  });
+
   it.each([sequence(HEAD), choice(HEAD)])("reports a blocked member in %s", (content) => {
     const block = 'block="substitution"';
     expect(codes("<p:m>true</p:m>", content, block)).toEqual(["DERIVATION_BLOCKED"]);

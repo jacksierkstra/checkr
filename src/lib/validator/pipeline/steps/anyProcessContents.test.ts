@@ -86,8 +86,9 @@ describe("xs:any processContents", () => {
         </xs:element>
       </xs:schema>
     `;
-    it("defaults to skip behaviour — allows any element", () => {
-      expect(validate(`<root><anything>x</anything></root>`, noAttrSchema).valid).toBe(true);
+    it("defaults to strict — rejects an undeclared element", () => {
+      const { errors } = validate(`<root><anything>x</anything></root>`, noAttrSchema);
+      expect(errors.map((e) => e.code)).toEqual(["UNEXPECTED_ELEMENT"]);
     });
   });
 });

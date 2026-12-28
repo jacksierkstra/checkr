@@ -75,12 +75,8 @@ export interface XSDElement {
   inAll?: boolean;
   /** True when that xs:all is optional: it is absent as a whole, or `minOccurs` applies */
   optionalAll?: boolean;
-  /** True when the element's content model includes xs:any (wildcard child elements allowed) */
-  allowAnyChild?: boolean;
-  /** processContents value from xs:any — "strict" validates against declarations, "lax" validates if found */
-  anyProcessContents?: "strict" | "lax" | "skip";
-  /** namespace constraint from xs:any — "##any", "##local", "##other:{targetNS}", or a specific URI */
-  anyNamespace?: string;
+  /** Every xs:any in the element's content model, wherever it stands; absent without one */
+  wildcards?: XSDWildcard[];
   /**
    * True when the element's schema includes xs:anyAttribute (wildcard attributes allowed). False when a
    * restriction drops the one of its base, or when the wildcards of the type have no namespace in common:
@@ -112,6 +108,14 @@ export interface XSDElement {
   identityConstraints?: XSDIdentityConstraint[];
 }
 
+/** An xs:any */
+export interface XSDWildcard {
+  /** "strict" validates against a global declaration, "lax" does so if there is one */
+  processContents: "strict" | "lax" | "skip";
+  /** A list of "##local", "##other:{targetNS}" and URIs; absent for "##any" */
+  namespace?: string;
+}
+
 export type XSDElementName = Pick<XSDElement, "name" | "namespace">;
 
 export interface XSDDerivation {
@@ -127,6 +131,7 @@ export interface XSDExtension {
   simpleContent?: boolean;
   children?: XSDElement[];
   choices?: XSDChoice[];
+  wildcards?: XSDWildcard[];
   attributes?: XSDAttribute[];
 }
 
@@ -152,6 +157,7 @@ export interface XSDRestriction extends XSDFacets {
   children?: XSDElement[];
   /** Choices parsed from xs:complexContent > xs:restriction content model */
   choices?: XSDChoice[];
+  wildcards?: XSDWildcard[];
   /** Attributes declared in the restriction; the base attributes it does not mention are inherited */
   attributes?: XSDAttribute[];
 }

@@ -1,4 +1,4 @@
-import { XSDElement } from "@lib/types/xsd.js";
+import { XSDElement, XSDExtension } from "@lib/types/xsd.js";
 import { extendWildcard } from "@lib/xsd/utils/attributeWildcard.js";
 import { declaredFields } from "./declaredFields.js";
 import {
@@ -9,16 +9,10 @@ import {
   IElementResolver,
 } from "./interfaces.js";
 
-/** What the extension adds to its base next to children, choices and attributes. */
-const ownContentFields = (element: XSDElement, base: XSDElement): Partial<XSDElement> => {
-  const own: Partial<XSDElement> = {};
-  if (element.mixed !== undefined) own.mixed = element.mixed;
-  if (element.allowAnyChild && !base.allowAnyChild) {
-    own.allowAnyChild = true;
-    own.anyProcessContents = element.anyProcessContents;
-    own.anyNamespace = element.anyNamespace;
-  }
-  return own;
+/** The xs:any of the base and those of the extension, as a field to spread: absent without any. */
+const allWildcards = (base: XSDElement, extension: XSDExtension): Partial<XSDElement> => {
+  const wildcards = [...(base.wildcards ?? []), ...(extension.wildcards ?? [])];
+  return wildcards.length > 0 ? { wildcards } : {};
 };
 
 /**
@@ -67,6 +61,7 @@ export class TypeExtender implements ITypeExtender {
         ...element,
         children: [...(element.children || []), ...(element.extension.children || [])],
         choices: [...(element.choices || []), ...(element.extension.choices || [])],
+        ...allWildcards(element, element.extension),
         attributes: this.merger.mergeAttributes(element.attributes, element.extension.attributes),
         extension: undefined, // Clear the extension flag
       };
@@ -90,12 +85,13 @@ export class TypeExtender implements ITypeExtender {
     return {
       ...resolvedBaseElement,
       ...declaredFields(element),
-      ...ownContentFields(element, resolvedBaseElement),
+      ...(element.mixed !== undefined ? { mixed: element.mixed } : {}),
       ...wildcard,
       name: element.name,
       namespace: element.namespace,
       children: [...(resolvedBaseElement.children || []), ...(element.extension.children || [])],
       choices: [...(resolvedBaseElement.choices || []), ...(element.extension.choices || [])],
+      ...allWildcards(resolvedBaseElement, element.extension),
       attributes,
       minOccurs: element.minOccurs,
       maxOccurs: element.maxOccurs,

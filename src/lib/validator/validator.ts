@@ -34,14 +34,27 @@ import {
   repeatedNames,
 } from "@lib/validator/utils/repeatedNames.js";
 import {
+  declarationsOf,
   directChildElements,
   matchesSchemaElement,
   matchesWithSubstitutes,
+  wildcardsFor,
 } from "@lib/validator/utils/schemaMatch.js";
 
 /** The alternatives of a choice, to check one by one. The choice counts them, so their own occurrence is open. */
 const choiceMembers = (choice: XSDChoice): XSDElement[] =>
   choice.elements.map((el) => ({ ...el, minOccurs: 0, maxOccurs: "unbounded" }));
+
+/** What an xs:any validates a child against: a global element, or else the type in the xsi:type of the child. */
+const globalDeclaration = (child: Element, schema: XSDSchema): XSDElement | undefined => {
+  const element = schema.elements.find(
+    (el) => el.name === child.localName && matchesSchemaElement(child, el),
+  );
+  if (element) return element;
+  const anyType = { name: child.localName, type: "xs:anyType", complexContent: true, mixed: true };
+  const { declaration } = resolveXsiType(child, anyType, schema);
+  return declaration === anyType ? undefined : anyType;
+};
 
 export interface Validator {
   validate(xml: string, xsd: string): ValidationResult;
@@ -190,27 +203,39 @@ export class ValidatorImpl implements Validator {
       errors.push(...childrenErrors);
     }
 
-    // xs:any processContents enforcement for wildcard child elements
-    if (effectiveSchema.allowAnyChild) {
-      const pc = effectiveSchema.anyProcessContents;
-      if (pc === "strict" || pc === "lax") {
-        for (const childEl of directChildElements(node)) {
-          const childName = (childEl.localName || childEl.tagName || "").toLowerCase();
-          const globalSchema = elementsByName?.get(childName);
-          if (globalSchema) {
-            errors.push(...this.validateNode(childEl, globalSchema, schema, elementsByName));
-          } else if (pc === "strict") {
-            errors.push({
-              code: "UNEXPECTED_ELEMENT",
-              message: `Element <${childName}> must be declared in the schema (processContents="strict").`,
-              element: childName,
-            });
-          }
-        }
-      }
-    }
+    errors.push(...this.validateWildcardChildren(node, effectiveSchema, schema, elementsByName));
 
     return errors;
+  }
+
+  /** Applies the processContents of each xs:any. validateUnexpectedElements reports a child that none accepts. */
+  private validateWildcardChildren(
+    node: Element,
+    parent: XSDElement,
+    schema: XSDSchema,
+    elementsByName?: Map<string, XSDElement>,
+  ): ValidationError[] {
+    const declared = declarationsOf(parent);
+    return directChildElements(node).flatMap((child) => {
+      const wildcards = wildcardsFor(child, parent);
+      const accepts = (value: string) =>
+        wildcards.some(({ processContents }) => processContents === value);
+      if (wildcards.length === 0 || accepts("skip")) return [];
+      if (declared.some((el) => matchesWithSubstitutes(child, el))) return [];
+
+      const declaration = globalDeclaration(child, schema);
+      if (declaration) return this.validateNode(child, declaration, schema, elementsByName);
+      // Only the target namespace is known in full: an xs:import is not loaded (ADR-009)
+      const isKnown = (child.namespaceURI ?? "") === (schema.targetNamespace ?? "");
+      if (accepts("lax") || !isKnown) return [];
+      return [
+        {
+          code: "UNEXPECTED_ELEMENT",
+          message: `Element <${child.localName}> must be declared in the schema (processContents="strict").`,
+          element: child.localName,
+        },
+      ];
+    });
   }
 
   /** For a choice that may repeat: the occurrence of an alternative itself does not limit it then. */

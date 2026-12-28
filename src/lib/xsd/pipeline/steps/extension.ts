@@ -1,4 +1,4 @@
-import { XSDElement, XSDExtension } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement, XSDExtension } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "./attributes.js";
 import { ParseNestedElementsStep } from "./nestedElement.js";
@@ -57,7 +57,7 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
 
     const extensionDef: XSDExtension = { base };
 
-    const { children, choices, ...wildcard } = this.nestedElements.parseContainer(extension);
+    const { children, choices } = this.nestedElements.parseContainer(extension);
     // In a named type a ref is not supported yet: it becomes an element without a name.
     if (children.length > 0) {
       extensionDef.children =
@@ -66,27 +66,31 @@ export class ParseExtensionStep implements PipelineStep<Element, Partial<XSDElem
           : children;
     }
     if (choices.length > 0) extensionDef.choices = choices;
-    if (wildcard.allowAnyChild) Object.assign(result, wildcard);
+    const wildcards = this.nestedElements.parseWildcards(extension);
+    if (wildcards.length > 0) extensionDef.wildcards = wildcards;
 
-    const attributesResult = this.attributeParser.execute(extension);
-    if (attributesResult.attributes && attributesResult.attributes.length > 0) {
-      extensionDef.attributes = attributesResult.attributes.map((attr) => {
-        const attribute = { ...attr };
-        const attrElements = extension.getElementsByTagNameNS(this.XSD_NAMESPACE, "attribute");
-        const matchingAttr = Array.from(attrElements).find(
-          (el) => el.getAttribute("name") === attr.name,
-        );
-        if (matchingAttr) {
-          const fixed = matchingAttr.getAttribute("fixed");
-          const defaultVal = matchingAttr.getAttribute("default");
-          if (fixed) attribute.fixed = fixed;
-          if (defaultVal) attribute.default = defaultVal;
-        }
-        return attribute;
-      });
-    }
+    const attributes = this.parseAttributes(extension);
+    if (attributes.length > 0) extensionDef.attributes = attributes;
 
     return { ...result, extension: extensionDef };
+  }
+
+  private parseAttributes(extension: Element): XSDAttribute[] {
+    const { attributes = [] } = this.attributeParser.execute(extension);
+    return attributes.map((attr) => {
+      const attribute = { ...attr };
+      const attrElements = extension.getElementsByTagNameNS(this.XSD_NAMESPACE, "attribute");
+      const matchingAttr = Array.from(attrElements).find(
+        (el) => el.getAttribute("name") === attr.name,
+      );
+      if (matchingAttr) {
+        const fixed = matchingAttr.getAttribute("fixed");
+        const defaultVal = matchingAttr.getAttribute("default");
+        if (fixed) attribute.fixed = fixed;
+        if (defaultVal) attribute.default = defaultVal;
+      }
+      return attribute;
+    });
   }
 
   /** Whether an xs:element without an inline type has type xs:anyType, stated or for lack of a type. */

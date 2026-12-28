@@ -129,7 +129,7 @@ export class ElementResolver implements IElementResolver {
       const { name, namespace, form, inAll, optionalAll, minOccurs, maxOccurs } = child;
       return {
         ...{ name, namespace, form, inAll, optionalAll, minOccurs, maxOccurs },
-        ...{ mixed: true, allowAnyChild: true, allowAnyAttribute: true },
+        ...{ mixed: true, allowAnyAttribute: true },
       };
     }
     this.inProgress.add(child);

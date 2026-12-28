@@ -73,7 +73,9 @@ describe("a group nested in a choice", () => {
   });
 
   it("accepts what an xs:any in it matches", () => {
-    const content = choice(A + sequence(el("c") + choice(`${el("d")}<xs:any/>`)));
+    const content = choice(
+      A + sequence(el("c") + choice(`${el("d")}<xs:any processContents="skip"/>`)),
+    );
     expect(codes("c d", content)).toEqual([]);
     expect(codes("c z", content)).toEqual([]);
     expect(codes("z", content)).toEqual([CHOICE]);

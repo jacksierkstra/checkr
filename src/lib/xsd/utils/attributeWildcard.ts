@@ -9,13 +9,21 @@ type AttributeWildcard = Pick<
 const tokensOf = (constraint: string): string[] => constraint.split(/\s+/).filter(Boolean);
 
 /** The constraint without tokens that depend on the target namespace of the schema. */
-export const resolveNamespaceTokens = (constraint: string, targetNs: string | null): string =>
+const resolveNamespaceTokens = (constraint: string, targetNs: string | null): string =>
   tokensOf(constraint)
     .map((token) => {
       if (token === "##targetNamespace") return targetNs || "##local";
       return token === "##other" ? `##other:${targetNs ?? ""}` : token;
     })
     .join(" ");
+
+/** The namespace constraint of an xs:any or xs:anyAttribute, or undefined when it allows every namespace. */
+export const namespaceConstraintOf = (wildcard: Element): string | undefined => {
+  const constraint = wildcard.getAttribute("namespace");
+  if (constraint === null || constraint.trim() === "##any") return undefined;
+  const targetNs = wildcard.ownerDocument.documentElement.getAttribute("targetNamespace");
+  return resolveNamespaceTokens(constraint, targetNs);
+};
 
 /** True when one of the tokens of the constraint includes the namespace; no constraint includes all. */
 export const includesNamespace = (constraint: string | undefined, ns?: string | null): boolean =>

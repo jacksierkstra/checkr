@@ -54,6 +54,8 @@ export class TypeRestrictor implements ITypeRestrictor {
       if (element.restriction.children !== undefined)
         result.children = element.restriction.children;
       if (element.restriction.choices !== undefined) result.choices = element.restriction.choices;
+      if (element.restriction.wildcards !== undefined)
+        result.wildcards = element.restriction.wildcards;
       if (element.restriction.attributes !== undefined)
         result.attributes = element.restriction.attributes;
       result.restriction = undefined;
@@ -99,10 +101,11 @@ export class TypeRestrictor implements ITypeRestrictor {
     Object.assign(result, facetFields(element.restriction));
 
     // If the restriction defines its own content model, it replaces the base's
-    const { children, choices } = element.restriction;
-    if (children !== undefined || choices !== undefined) {
+    const { children, choices, wildcards } = element.restriction;
+    if (children ?? choices ?? wildcards) {
       result.children = children;
       result.choices = choices;
+      result.wildcards = wildcards;
     }
     if (element.restriction!.attributes !== undefined) {
       result.attributes = this.restrictAttributes(

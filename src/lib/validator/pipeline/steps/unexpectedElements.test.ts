@@ -59,12 +59,12 @@ describe("validateUnexpectedElements", () => {
     expect(errors.map((e) => e.element)).toEqual(["foo", "bar"]);
   });
 
-  it("returns no errors when schema has allowAnyChild (xs:any)", () => {
+  it("returns no errors when schema has a wildcard (xs:any)", () => {
     const node = parseNode(`<root><anything>1</anything><other>2</other></root>`);
     const schema: XSDElement = {
       name: "root",
       children: [{ name: "known" }],
-      allowAnyChild: true,
+      wildcards: [{ processContents: "skip" }],
     };
     expect(validateUnexpectedElements(node, schema)).toEqual([]);
   });

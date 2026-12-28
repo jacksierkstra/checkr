@@ -32,6 +32,7 @@ export class PropertyMerger implements IPropertyMerger {
       result.choices = [...element.choices];
     }
 
+    if (typeDef.wildcards) result.wildcards = typeDef.wildcards;
     if (typeDef.complexContent) result.complexContent = true;
 
     // Merge attributes with proper overriding

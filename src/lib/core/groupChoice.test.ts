@@ -9,7 +9,8 @@ const SEQUENCE = `<xs:sequence><xs:element name="a"/>${ONE}</xs:sequence>`;
 const X = '<xs:element name="x"/>';
 const NESTED = `<xs:choice>${X}${ONE}</xs:choice>`;
 const SEQUENCE_OR_X = `<xs:choice><xs:sequence>${C_OR_D}</xs:sequence>${X}</xs:choice>`;
-const WILDCARD = '<xs:sequence><xs:element name="a"/><xs:any/></xs:sequence>';
+const WILDCARD =
+  '<xs:sequence><xs:element name="a"/><xs:any processContents="skip"/></xs:sequence>';
 const OPTIONAL = `<xs:sequence><xs:sequence minOccurs="0"><xs:element name="c"/></xs:sequence></xs:sequence>`;
 
 const sequence = (content: string): string => `<xs:sequence>${content}</xs:sequence>`;

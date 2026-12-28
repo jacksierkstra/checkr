@@ -1,16 +1,26 @@
-import { XSDElement, XSDAttribute, XSDChoice, XSDModelGroup, XSDPart } from "@lib/types/xsd.js";
+import {
+  XSDElement,
+  XSDAttribute,
+  XSDChoice,
+  XSDModelGroup,
+  XSDPart,
+  XSDWildcard,
+} from "@lib/types/xsd.js";
 import { nestIn, toChoices } from "@lib/xsd/utils/modelGroup.js";
 import { intersectWildcards } from "@lib/xsd/utils/attributeWildcard.js";
 import { IGroupResolver } from "./interfaces.js";
 
 type Occurrence = Pick<XSDElement, "minOccurs" | "maxOccurs">;
 type MaxOccurs = Occurrence["maxOccurs"];
-type Wildcard = Pick<XSDElement, "allowAnyChild" | "anyProcessContents" | "anyNamespace">;
-type Content = Wildcard & { children: XSDElement[]; choices: XSDChoice[] };
+interface Content {
+  children: XSDElement[];
+  choices: XSDChoice[];
+  wildcards: XSDWildcard[];
+}
 /** What the expansion of a model group finds in it */
 interface Found {
   elements: XSDElement[];
-  wildcards: Wildcard[];
+  wildcards: XSDWildcard[];
 }
 
 /** Zero wins over unbounded: an element that may not occur cannot be repeated either. */
@@ -30,13 +40,6 @@ const repeatMember = (member: XSDElement, reference: XSDElement): XSDElement =>
   reference.minOccurs === 0 && member.inAll && !reference.inAll
     ? { ...repeat(member, { maxOccurs: reference.maxOccurs }), optionalAll: true }
     : { ...repeat(member, reference), inAll: reference.inAll || member.inAll };
-
-const wildcardOf = (parts: Wildcard[]): Wildcard => {
-  const part = parts.find(({ allowAnyChild }) => allowAnyChild);
-  if (!part) return {};
-  const { allowAnyChild, anyProcessContents, anyNamespace } = part;
-  return { allowAnyChild, anyProcessContents, anyNamespace };
-};
 
 /** An xs:all has no order, and may occur only once: its elements stay separate. */
 const isUnit = (reference: XSDElement, elements: XSDElement[]): boolean =>
@@ -65,10 +68,11 @@ export class GroupResolver implements IGroupResolver {
     if (resolved.attributes) {
       resolved.attributes = this.resolveAttributes(resolved.attributes, new Set());
     }
-    const { children, choices, ...wildcard } = this.expandContent(element);
+    const { children, choices, wildcards } = this.expandContent(element);
     if (resolved.children) resolved.children = children;
     if (resolved.choices || choices.length > 0) resolved.choices = choices;
-    return { ...resolved, ...wildcard };
+    if (wildcards.length > 0) resolved.wildcards = wildcards;
+    return resolved;
   }
 
   resolveAttributeWildcard(element: XSDElement): XSDElement {
@@ -96,13 +100,13 @@ export class GroupResolver implements IGroupResolver {
     return {
       children: parts.flatMap((part) => part.children),
       choices: parts.flatMap((part) => part.choices),
-      ...wildcardOf([owner, ...parts]),
+      wildcards: [...(owner.wildcards ?? []), ...parts.flatMap((part) => part.wildcards)],
     };
   }
 
   private expandChild(child: XSDElement): Content {
     const group = this.groupOf(child);
-    if (!group) return { children: [child], choices: [] };
+    if (!group) return { children: [child], choices: [], wildcards: [] };
 
     const known = this.expansions.get(child);
     if (known) return known;
@@ -131,7 +135,7 @@ export class GroupResolver implements IGroupResolver {
     return {
       children: [],
       choices: toChoices(group, found.elements),
-      ...wildcardOf(found.wildcards),
+      wildcards: found.wildcards,
     };
   }
 
@@ -155,7 +159,7 @@ export class GroupResolver implements IGroupResolver {
     target: XSDElement,
     found: Found,
   ): XSDModelGroup {
-    found.wildcards.push(target);
+    found.wildcards.push(...(target.wildcards ?? []));
     const { elements, parts } = target.content ?? { elements: target.children ?? [] };
     const group: XSDModelGroup = {
       ...{ minOccurs, maxOccurs, isSequence: true },

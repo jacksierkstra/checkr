@@ -3,7 +3,7 @@ id: CK-040
 title: Apply the namespace and processContents of an xs:any
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/lib/xsd/pipeline/steps/nestedElement.ts, src/lib/validator/pipeline/steps/unexpectedElements.ts, src/lib/validator/validator.ts]
 optional_context: []
@@ -70,3 +70,22 @@ None. May fix tests in the W3C baseline: run `npm run conformance -- --shrink` (
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+An element, extension and restriction now hold `wildcards`: every `xs:any` of the type, each with its `processContents`
+and `namespace`. They replace `allowAnyChild`, `anyProcessContents` and `anyNamespace`, which could hold one.
+`validateUnexpectedElements` applies the namespaces, with the matching that `xs:anyAttribute` uses, and
+`validateWildcardChildren` in `validator.ts` applies `processContents`. Tests: `src/lib/core/wildcard.test.ts`.
+
+What would surprise you:
+
+- `strict` rejects an undeclared element only in the target namespace. checkr does not have the schema of another
+  namespace (ADR-009), so an element there is accepted.
+- An undeclared element with an `xsi:type` is checked against that type.
+- A prefix in `substitutionGroup` is now dropped, which was a known limitation without a brief. Without it, the W3C test
+  `s3_10_1ii09i`, which passed before, fails.
+- Two older tests used a bare `xs:any` to accept an undeclared element. They now say `processContents="skip"`.
+
+W3C: 215 tests fixed, none newly fails. The maintainability baseline is shrunk by three findings, in `validator.ts` and
+`nestedElement.ts`.
+
+Release as `fix:`. Documents that passed may now fail.

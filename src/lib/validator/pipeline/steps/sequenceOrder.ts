@@ -2,7 +2,11 @@ import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDElement } from "@lib/types/xsd.js";
 import { canDivide } from "@lib/validator/pipeline/steps/sequenceRepetition.js";
 import { nameKey, repeatedNames } from "@lib/validator/utils/repeatedNames.js";
-import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
+import {
+  directChildElements,
+  matchesWithSubstitutes,
+  wildcardsFor,
+} from "@lib/validator/utils/schemaMatch.js";
 
 /** For a type that repeats a name: only the position of a child tells which declaration it belongs to. */
 const validateRepeatedNames = (node: Element, schema: XSDElement): ValidationError[] => {
@@ -15,7 +19,8 @@ const validateRepeatedNames = (node: Element, schema: XSDElement): ValidationErr
   );
   const inChoices = (schema.choices ?? []).flatMap((choice) => choice.elements);
   const isShared = (child: Element): boolean =>
-    schema.allowAnyChild === true || inChoices.some((el) => matchesWithSubstitutes(child, el));
+    wildcardsFor(child, schema).length > 0 ||
+    inChoices.some((el) => matchesWithSubstitutes(child, el));
 
   // validateRequiredChildren reports an empty element, unless it is nil
   if (children.length === 0 || canDivide(children, { isSequence: true, elements }, isShared)) {

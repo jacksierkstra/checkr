@@ -43,4 +43,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-037 | Validate an optional xs:all as a unit | done | P2 |
 | CK-038 | Accept an element name that a type declares more than once | done | P1 |
 | CK-039 | Match substitution group members by namespace | done | P2 |
-| CK-040 | Apply the namespace and processContents of an xs:any | todo | P1 |
+| CK-040 | Apply the namespace and processContents of an xs:any | done | P1 |

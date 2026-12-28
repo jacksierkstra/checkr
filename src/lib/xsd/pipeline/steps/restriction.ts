@@ -38,13 +38,15 @@ export class ParseRestrictionsStep implements PipelineStep<Element, Partial<XSDE
 
     const restrictionDef: XSDRestriction = { base: baseType };
 
-    const { children, choices, ...wildcard } = this.nestedElements.parseContainer(restriction);
+    const { children, choices } = this.nestedElements.parseContainer(restriction);
     if (children.length > 0) restrictionDef.children = children;
     if (choices.length > 0) restrictionDef.choices = choices;
+    const wildcards = this.nestedElements.parseWildcards(restriction);
+    if (wildcards.length > 0) restrictionDef.wildcards = wildcards;
 
     const { attributes } = this.attributeParser.execute(restriction);
     if (attributes?.length) restrictionDef.attributes = attributes;
 
-    return { restriction: restrictionDef, ...(wildcard.allowAnyChild ? wildcard : {}) };
+    return { restriction: restrictionDef };
   }
 }

@@ -1,7 +1,11 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
 import { XSDChoice, XSDPart } from "@lib/types/xsd.js";
 import { isDivided, maxOf, minOf, repeatedNames, sum } from "@lib/validator/utils/repeatedNames.js";
-import { directChildElements, matchesWithSubstitutes } from "@lib/validator/utils/schemaMatch.js";
+import {
+  directChildElements,
+  matchesWithSubstitutes,
+  wildcardsFor,
+} from "@lib/validator/utils/schemaMatch.js";
 
 /** Positions between the children: a part that starts at one of these can end at one of those */
 type Positions = Set<number>;
@@ -127,7 +131,8 @@ export const validateSequenceRepetition: NodeValidationStep = (node, schema) => 
       ];
       // The schema does not keep where the sequence or an xs:any stands, so the child can belong to either
       const isShared = (child: Element): boolean =>
-        neighbours.some((el) => matchesWithSubstitutes(child, el)) || schema.allowAnyChild === true;
+        neighbours.some((el) => matchesWithSubstitutes(child, el)) ||
+        wildcardsFor(child, schema).length > 0;
 
       const children = directChildElements(node).filter((child) =>
         sequence.elements.some((el) => matchesWithSubstitutes(child, el)),

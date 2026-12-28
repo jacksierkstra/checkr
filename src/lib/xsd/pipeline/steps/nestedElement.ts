@@ -1,19 +1,26 @@
-import { XSDElement, XSDChoice, XSDModelGroup } from "@lib/types/xsd.js";
+import { XSDElement, XSDChoice, XSDModelGroup, XSDWildcard } from "@lib/types/xsd.js";
 import { PipelineStep } from "@lib/xsd/pipeline/pipeline.js";
+import { namespaceConstraintOf } from "@lib/xsd/utils/attributeWildcard.js";
 import { nestIn, toChoices } from "@lib/xsd/utils/modelGroup.js";
 import { ParseIdentityConstraintsStep } from "./identityConstraints.js";
 
 const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 const MODEL_GROUPS = ["sequence", "choice", "all"];
 
-type Content = Pick<XSDElement, "anyProcessContents" | "anyNamespace"> & {
+interface Content {
   children: XSDElement[];
   choices: XSDChoice[];
-  allowAnyChild: boolean;
-};
+}
 
-const hasAny = ({ parts }: XSDModelGroup): boolean =>
-  parts.some((part) => part === "any" || (typeof part === "object" && hasAny(part)));
+const parseWildcard = (any: Element): XSDWildcard => {
+  const processContents = any.getAttribute("processContents");
+  const namespace = namespaceConstraintOf(any);
+  return {
+    processContents:
+      processContents === "lax" || processContents === "skip" ? processContents : "strict",
+    ...(namespace === undefined ? {} : { namespace }),
+  };
+};
 
 export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XSDElement>> {
   private identityConstraints = new ParseIdentityConstraintsStep();
@@ -24,33 +31,34 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
     if (this.isXsdElement(el, "group") && !el.getAttribute("ref")) {
       const elements: XSDElement[] = [];
       const group = this.parseModelGroup(el, elements);
-      return { ...this.parsed(this.parseContainer(el)), content: { ...group, elements } };
+      return { ...this.parsed(el), content: { ...group, elements } };
     }
-    if (this.isXsdElement(el, "complexType")) return this.parsed(this.parseContainer(el));
+    if (this.isXsdElement(el, "complexType")) return this.parsed(el);
 
     // An element holds at most one complexType
     const complexType = this.xsdChildren(el).find((child) => child.localName === "complexType");
-    return complexType
-      ? this.parsed(this.parseContainer(complexType))
-      : { children: [], choices: [] };
+    return complexType ? this.parsed(complexType) : { children: [], choices: [] };
   }
 
-  private parsed({ children, choices, ...wildcard }: Content): Partial<XSDElement> {
-    return { children, choices, ...(wildcard.allowAnyChild ? wildcard : {}) };
+  private parsed(container: Element): Partial<XSDElement> {
+    const wildcards = this.parseWildcards(container);
+    return { ...this.parseContainer(container), ...(wildcards.length > 0 ? { wildcards } : {}) };
+  }
+
+  /** Every xs:any in a complexType, extension, restriction or group, also those in nested model groups. */
+  parseWildcards(container: Element): XSDWildcard[] {
+    return this.xsdChildren(container).flatMap((child) => {
+      if (child.localName === "any") return [parseWildcard(child)];
+      return MODEL_GROUPS.includes(child.localName) ? this.parseWildcards(child) : [];
+    });
   }
 
   /** The content model of a complexType, extension, restriction or group; plain sequences are flattened. */
   parseContainer(el: Element, isInAll: boolean = false): Content {
-    const content: Content = { children: [], choices: [], allowAnyChild: false };
+    const content: Content = { children: [], choices: [] };
 
     for (const child of this.xsdChildren(el)) {
-      if (child.localName === "any") {
-        content.allowAnyChild = true;
-        const pc = child.getAttribute("processContents");
-        if (pc === "strict" || pc === "lax" || pc === "skip") content.anyProcessContents = pc;
-        const ns = child.getAttribute("namespace");
-        if (ns && ns !== "##any") content.anyNamespace = ns;
-      } else if (this.isPlain(child)) {
+      if (this.isPlain(child)) {
         const nested = this.parseContainer(child, isInAll || child.localName === "all");
         const isOptionalAll = child.localName === "all" && child.getAttribute("minOccurs") === "0";
         content.children.push(
@@ -59,12 +67,10 @@ export class ParseNestedElementsStep implements PipelineStep<Element, Partial<XS
           ),
         );
         content.choices.push(...nested.choices);
-        if (nested.allowAnyChild) content.allowAnyChild = true;
       } else if (MODEL_GROUPS.includes(child.localName)) {
         const elements: XSDElement[] = [];
         const group = this.parseModelGroup(child, elements, isInAll);
         content.choices.push(...toChoices(group, elements));
-        if (hasAny(group)) content.allowAnyChild = true;
       } else {
         content.children.push(...this.parseMember(child, isInAll));
       }

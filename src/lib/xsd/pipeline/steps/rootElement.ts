@@ -10,7 +10,8 @@ export class ParseRootElementStep implements PipelineStep<Element, Partial<XSDEl
     const nillable = el.getAttribute("nillable") === "true" ? true : undefined;
     const defaultVal = el.getAttribute("default");
     const fixedVal = el.getAttribute("fixed");
-    const substitutionGroup = el.getAttribute("substitutionGroup") || undefined;
+    const substitutionGroup =
+      el.getAttribute("substitutionGroup")?.replace(/^.*:/, "") || undefined;
     const form = el.getAttribute("form");
     const block = el.getAttribute("block");
     const final = el.getAttribute("final");
