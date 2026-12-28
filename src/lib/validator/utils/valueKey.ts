@@ -1,5 +1,5 @@
 import { XSDDerivation, XSDFacets, XSDSchema } from "@lib/types/xsd.js";
-import { isValidBuiltinType, normalizeValue } from "@lib/validator/builtinTypeCheck.js";
+import { isValidBuiltinType, normalizeValue } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { typeAncestry } from "@lib/validator/utils/typeDerivation.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 

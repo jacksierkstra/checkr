@@ -1,5 +1,5 @@
 import { XSDFacets } from "@lib/types/xsd.js";
-import { patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
+import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 type LexicalCheck = (value: string) => boolean;
 

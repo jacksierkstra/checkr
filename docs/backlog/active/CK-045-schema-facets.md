@@ -5,7 +5,7 @@ area: xsd
 priority: P2
 status: todo
 depends_on: [CK-042]
-required_context: [docs/adr/ADR-034-schema-validation.md, src/lib/validator/builtinTypeCheck.ts, src/lib/xsd/pipeline/steps/facetParser.ts]
+required_context: [docs/adr/ADR-034-schema-validation.md, src/lib/xsd/utils/builtinTypeCheck.ts, src/lib/xsd/pipeline/steps/facetParser.ts]
 optional_context: []
 estimate: L
 touches_harness: true

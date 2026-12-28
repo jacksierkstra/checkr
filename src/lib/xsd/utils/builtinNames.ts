@@ -12,6 +12,14 @@ export const BUILTIN_TYPE_NAMES = new Set(
   ).split(" "),
 );
 
+/** The facets of XSD 1.0. */
+export const FACET_NAMES = new Set(
+  (
+    "minExclusive minInclusive maxExclusive maxInclusive totalDigits fractionDigits " +
+    "length minLength maxLength enumeration whiteSpace pattern"
+  ).split(" "),
+);
+
 /** The attributes of a schema that name a type. */
 const TYPE_ATTRIBUTES = ["type", "base", "itemType", "memberTypes"];
 

@@ -46,7 +46,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-040 | Apply the namespace and processContents of an xs:any | done | P1 |
 | CK-041 | Normalise whitespace of a union by its member type | done | P2 |
 | CK-042 | Reject a schema with missing references or duplicate names | done | P1 |
-| CK-043 | Reject a schema with a wrong structure | todo | P1 |
+| CK-043 | Reject a schema with a wrong structure | done | P1 |
 | CK-044 | Reject a schema with an invalid pattern | todo | P2 |
 | CK-045 | Reject a schema with facets that do not fit | todo | P2 |
 | CK-046 | Reject a schema with an invalid derivation or default value | todo | P2 |

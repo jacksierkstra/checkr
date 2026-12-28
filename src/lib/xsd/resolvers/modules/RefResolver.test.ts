@@ -129,14 +129,14 @@ describe("xs:attribute ref= support", () => {
     expect(validate(xml, schemaWithAttrRef).valid).toBe(true);
   });
 
-  it("inherits required use from global attribute declaration", () => {
+  it("applies the use of the reference", () => {
     const schemaRequired = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:attribute name="id" type="xs:integer" use="required"/>
+        <xs:attribute name="id" type="xs:integer"/>
 
         <xs:element name="item">
           <xs:complexType>
-            <xs:attribute ref="id"/>
+            <xs:attribute ref="id" use="required"/>
           </xs:complexType>
         </xs:element>
       </xs:schema>

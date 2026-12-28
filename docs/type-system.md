@@ -120,10 +120,16 @@ The type reference resolver includes several optimizations:
 
 ## Error Handling
 
-`checkNames` runs on the schema before it is parsed. A reference to something that does not exist, and a name that is declared
-twice, is a `SCHEMA_INVALID` error, and the document is not validated. A reference into a namespace that needs an `xs:import`
-is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may resolve: those are not loaded (ADR-009).
-Resolution skips such a reference, so what it refers to is not checked. Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
+Three things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
+
+1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
+2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
+   values, its children, and what may not be combined.
+3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
+   namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
+   resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
+
+Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
 
 ## Usage Example
 

@@ -2,6 +2,7 @@ import { XSDElement, XSDAttribute, XSDSchema } from "@lib/types/xsd.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
 import { checkNames } from "@lib/xsd/checks/names.js";
+import { checkStructure } from "@lib/xsd/checks/structure.js";
 import { ElementAssembler } from "@lib/xsd/pipeline/elementAssembler.js";
 import { Pipeline, PipelineImpl } from "@lib/xsd/pipeline/pipeline.js";
 import { ParseAttributesStep } from "@lib/xsd/pipeline/steps/attributes.js";
@@ -16,6 +17,7 @@ import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeRefe
 import { SubstitutionGroupResolver } from "@lib/xsd/resolvers/SubstitutionGroupResolver.js";
 import { LIST_TYPE, builtinBase } from "@lib/xsd/utils/builtinBase.js";
 import { normalizeBuiltinNames } from "@lib/xsd/utils/builtinNames.js";
+import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
 import { DocumentExtractor } from "@lib/xsd/utils/documentExtractor.js";
 
 export class XSDPipelineParserImpl implements XSDParser {
@@ -44,7 +46,11 @@ export class XSDPipelineParserImpl implements XSDParser {
       throw new Error("Invalid XML: No document element found.");
     }
 
-    const schemaErrors = checkNames(doc.documentElement);
+    removeExcludedNodes(doc);
+    const schemaErrors = [
+      ...checkStructure(doc.documentElement),
+      ...checkNames(doc.documentElement),
+    ];
     if (schemaErrors.length > 0) throw new SchemaInvalidError(schemaErrors);
 
     normalizeBuiltinNames(doc);

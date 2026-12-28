@@ -12,7 +12,6 @@
     "duplication | jscpd/clone | lib/validator/pipeline/steps/type.test.ts | lib/validator/pipeline/steps/type.test.ts": 3,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/unexpectedElements.test.ts | lib/validator/pipeline/steps/unexpectedElements.test.ts": 1,
     "duplication | jscpd/clone | lib/validator/pipeline/steps/xsiType.test.ts | lib/validator/pipeline/steps/xsiType.test.ts": 4,
-    "duplication | jscpd/clone | lib/xsd/parser.test.ts | lib/xsd/parser.test.ts": 1,
     "duplication | jscpd/clone | lib/xsd/pipeline/steps/attributes.test.ts | lib/xsd/pipeline/steps/attributes.test.ts": 7,
     "duplication | jscpd/clone | lib/xsd/pipeline/steps/enumeration.test.ts | lib/xsd/pipeline/steps/enumeration.test.ts": 3,
     "duplication | jscpd/clone | lib/xsd/pipeline/steps/enumeration.test.ts | lib/xsd/pipeline/steps/restriction.test.ts": 3,

@@ -1,4 +1,4 @@
-import { UNICODE_BLOCKS } from "@lib/validator/utils/unicodeBlocks.js";
+import { UNICODE_BLOCKS } from "@lib/xsd/utils/unicodeBlocks.js";
 
 // XML 1.0 (fifth edition), productions 4 and 4a, as the inside of a character class
 const NAME_START = String.raw`:A-Z_a-z\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{2FF}\u{370}-\u{37D}\u{37F}-\u{1FFF}\u{200C}\u{200D}\u{2070}-\u{218F}\u{2C00}-\u{2FEF}\u{3001}-\u{D7FF}\u{F900}-\u{FDCF}\u{FDF0}-\u{FFFD}\u{10000}-\u{EFFFF}`;

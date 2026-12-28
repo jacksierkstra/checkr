@@ -4,7 +4,7 @@ const CHOICE = "CHOICE_VIOLATION";
 const REQUIRED = "MISSING_REQUIRED_ELEMENT";
 const C_OR_D = '<xs:element name="c"/><xs:element name="d"/>';
 const ONE = `<xs:choice>${C_OR_D}</xs:choice>`;
-const MANY = `<xs:choice maxOccurs="unbounded">${C_OR_D}</xs:choice>`;
+const MANY = `<xs:sequence><xs:choice maxOccurs="unbounded">${C_OR_D}</xs:choice></xs:sequence>`;
 const SEQUENCE = `<xs:sequence><xs:element name="a"/>${ONE}</xs:sequence>`;
 const X = '<xs:element name="x"/>';
 const NESTED = `<xs:choice>${X}${ONE}</xs:choice>`;

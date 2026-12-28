@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Checkr } from "@lib/core/main.js";
 
 const schema = (body: string, attributes = ""): string =>
-  `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" ${attributes}><xs:element name="r"/>${body}</xs:schema>`;
+  `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" ${attributes}>${body}<xs:element name="r"/></xs:schema>`;
 
 const validate = (body: string, attributes?: string, xml = "<r/>") =>
   new Checkr().validate(xml, schema(body, attributes));

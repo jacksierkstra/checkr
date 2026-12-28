@@ -9,7 +9,7 @@ describe("xs:any namespace constraint", () => {
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
       <xs:element name="root">
         <xs:complexType>
-          <xs:any namespace="##local" processContents="skip"/>
+          <xs:sequence><xs:any namespace="##local" processContents="skip"/></xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:schema>
@@ -19,7 +19,7 @@ describe("xs:any namespace constraint", () => {
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
       <xs:element name="root">
         <xs:complexType>
-          <xs:any namespace="http://example.com" processContents="skip"/>
+          <xs:sequence><xs:any namespace="http://example.com" processContents="skip"/></xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:schema>

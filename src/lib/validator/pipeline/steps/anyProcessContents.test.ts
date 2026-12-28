@@ -10,7 +10,7 @@ describe("xs:any processContents", () => {
       <xs:element name="known" type="xs:string"/>
       <xs:element name="root">
         <xs:complexType>
-          <xs:any processContents="strict"/>
+          <xs:sequence><xs:any processContents="strict"/></xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:schema>
@@ -21,7 +21,7 @@ describe("xs:any processContents", () => {
       <xs:element name="known" type="xs:integer"/>
       <xs:element name="root">
         <xs:complexType>
-          <xs:any processContents="lax"/>
+          <xs:sequence><xs:any processContents="lax"/></xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:schema>
@@ -31,7 +31,7 @@ describe("xs:any processContents", () => {
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
       <xs:element name="root">
         <xs:complexType>
-          <xs:any processContents="skip"/>
+          <xs:sequence><xs:any processContents="skip"/></xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:schema>
@@ -81,7 +81,7 @@ describe("xs:any processContents", () => {
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
         <xs:element name="root">
           <xs:complexType>
-            <xs:any/>
+            <xs:sequence><xs:any/></xs:sequence>
           </xs:complexType>
         </xs:element>
       </xs:schema>

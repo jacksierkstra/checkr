@@ -1,7 +1,7 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
 import { XMLDocument } from "@lib/types/xml.js";
-import { isValidBuiltinType, normalizeValue } from "@lib/validator/builtinTypeCheck.js";
+import { isValidBuiltinType, normalizeValue } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { elementValue } from "@lib/validator/utils/elementValue.js";
 import { resolveXsiType } from "@lib/validator/pipeline/steps/xsiType.js";
 import {

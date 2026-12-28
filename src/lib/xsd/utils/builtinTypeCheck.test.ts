@@ -1,5 +1,5 @@
 import { Checkr } from "@lib/core/main";
-import { isValidBuiltinType } from "@lib/validator/builtinTypeCheck";
+import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck";
 
 describe("isValidBuiltinType", () => {
   it.each([

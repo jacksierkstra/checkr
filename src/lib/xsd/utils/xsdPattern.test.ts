@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Checkr } from "@lib/core/main.js";
-import { matchesPattern, patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
+import { matchesPattern, patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 describe("patternToRegExp", () => {
   it.each([

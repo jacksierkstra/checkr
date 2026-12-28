@@ -22,7 +22,7 @@ const GLOBALS = [
   define("AB", any("urn:a urn:b")),
   define("BC", any("urn:b urn:c")),
   define("Other", any("##other")),
-  define("Loop", any("urn:a") + group("Loop")),
+  define("Loop", group("Loop") + any("urn:a")),
   define("Skip", '<xs:anyAttribute processContents="skip"/>'),
   define("Strict", '<xs:anyAttribute processContents="strict"/>'),
   `<xs:complexType name="Plain">${A}</xs:complexType>`,

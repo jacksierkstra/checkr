@@ -14,7 +14,7 @@ describe("Validator", () => {
   it("should validate XML according to XSD schema - success case", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="Person" type="xs:string" minOccurs="1" maxOccurs="1"/>
+        <xs:element name="Person" type="xs:string"/>
       </xs:schema>
     `;
     const xml = `<Person>John Doe</Person>`;
@@ -23,22 +23,22 @@ describe("Validator", () => {
     expect(result.errors).toHaveLength(0);
   });
 
-  it("should fail validation when required element is missing", () => {
+  it("should reject a root element that is not declared", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="Person" type="xs:string" minOccurs="1" maxOccurs="1"/>
+        <xs:element name="Person" type="xs:string"/>
       </xs:schema>
     `;
     const xml = `<NotPerson>Jane Doe</NotPerson>`;
     const result = validator.validate(xml, xsd);
     expect(result.valid).toBe(false);
-    expect(result.errors[0].message).toMatch(/Person/);
+    expect(result.errors[0].code).toBe("UNEXPECTED_ELEMENT");
   });
 
   it("should validate xs:integer type correctly", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="Age" type="xs:integer" minOccurs="1" maxOccurs="1"/>
+        <xs:element name="Age" type="xs:integer"/>
       </xs:schema>
     `;
     const xmlValid = `<Age>30</Age>`;
@@ -54,7 +54,7 @@ describe("Validator", () => {
   it("should validate xs:date type correctly", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="BirthDate" type="xs:date" minOccurs="1" maxOccurs="1"/>
+        <xs:element name="BirthDate" type="xs:date"/>
       </xs:schema>
     `;
     const xmlValid = `<BirthDate>1990-05-20</BirthDate>`;
@@ -70,7 +70,7 @@ describe("Validator", () => {
   it("should validate enumerated values correctly", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="Status" type="xs:string">
+        <xs:element name="Status">
           <xs:simpleType>
             <xs:restriction base="xs:string">
               <xs:enumeration value="Pending"/>
@@ -95,7 +95,9 @@ describe("Validator", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
         <xs:element name="Item">
-          <xs:attribute name="category" type="xs:string" fixed="electronics"/>
+          <xs:complexType>
+            <xs:attribute name="category" type="xs:string" fixed="electronics"/>
+          </xs:complexType>
         </xs:element>
       </xs:schema>
     `;
@@ -205,7 +207,7 @@ describe("Validator", () => {
   });
 
   it("validateAsync returns a Promise resolving to the same result as validate", async () => {
-    const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Person" type="xs:string" minOccurs="1" maxOccurs="1"/></xs:schema>`;
+    const xsd = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Person" type="xs:string"/></xs:schema>`;
     const xml = `<Person>John Doe</Person>`;
     const syncResult = validator.validate(xml, xsd);
     const asyncResult = await validator.validateAsync(xml, xsd);
@@ -297,7 +299,7 @@ describe("Validator", () => {
   it("should not over-count nested elements with same name as root (fix-occurrence-per-parent)", () => {
     const xsd = `
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-        <xs:element name="person" minOccurs="1" maxOccurs="1">
+        <xs:element name="person">
           <xs:complexType>
             <xs:sequence>
               <xs:element name="name" type="xs:string" minOccurs="1" maxOccurs="1"/>

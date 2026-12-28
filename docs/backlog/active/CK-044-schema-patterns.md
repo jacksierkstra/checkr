@@ -5,7 +5,7 @@ area: xsd
 priority: P2
 status: todo
 depends_on: [CK-042]
-required_context: [docs/adr/ADR-034-schema-validation.md, src/lib/validator/utils/xsdPattern.ts]
+required_context: [docs/adr/ADR-034-schema-validation.md, src/lib/xsd/utils/xsdPattern.ts]
 optional_context: []
 estimate: M
 touches_harness: true

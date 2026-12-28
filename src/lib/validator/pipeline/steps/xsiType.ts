@@ -1,6 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XSDElement, XSDSchema } from "@lib/types/xsd.js";
-import { isBuiltinType } from "@lib/validator/builtinTypeCheck.js";
+import { isBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { TypeStep, stepsTo, typeAncestry } from "@lib/validator/utils/typeDerivation.js";
 import { ModularTypeReferenceResolver } from "@lib/xsd/resolvers/ModularTypeReferenceResolver.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";

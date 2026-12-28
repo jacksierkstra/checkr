@@ -4,10 +4,10 @@ import {
   isNumericType,
   isValidBuiltinType,
   normalizeValue,
-} from "@lib/validator/builtinTypeCheck.js";
+} from "@lib/xsd/utils/builtinTypeCheck.js";
 import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
 import { valueLength } from "@lib/validator/utils/valueLength.js";
-import { matchesPattern, patternToRegExp } from "@lib/validator/utils/xsdPattern.js";
+import { matchesPattern, patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 /**

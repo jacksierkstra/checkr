@@ -1,0 +1,164 @@
+import { FACET_NAMES } from "@lib/xsd/utils/builtinNames.js";
+
+/** What the schema for schemas (Structures 1.0, appendix A) says about one XSD element. */
+export interface Shape {
+  /** The attributes without a namespace, by name. */
+  attributes: Map<string, { type: string; required: boolean }>;
+  /** The content as it is written in the table below. */
+  content: string;
+  /** Matches the names of the children, each followed by a comma. */
+  order: RegExp;
+  /** The names of the attributes and children of which there must be exactly one. */
+  oneOf: string[];
+  /** Attributes and children that may not be there together with the attribute that is the key. */
+  conflicts: [attribute: string, others: string[]][];
+}
+
+type Row = [
+  names: string,
+  attributes: string,
+  content?: string,
+  rules?: { oneOf?: string; conflicts?: Record<string, string> },
+];
+
+const OCCURS = "minOccurs:nonNegativeInteger maxOccurs:occurs";
+const VALUE = "default:string fixed:string";
+const ATTRIBUTES = "(attribute|attributeGroup)* anyAttribute?";
+// The W3C suite takes the last two, of XSD 1.1, for valid in 1.0 as well. They are not applied.
+const WILDCARD =
+  "namespace:wildcard processContents:processContents notNamespace:string notQName:string";
+const NOT_BOTH = { conflicts: { namespace: "notNamespace" } };
+const MODEL_GROUP = "(all|choice|sequence)";
+const COMPLEX_CONTENT = `(group|all|choice|sequence)? ${ATTRIBUTES}`;
+const COMPLEX_TYPE = `(simpleContent|complexContent|(${COMPLEX_CONTENT}))`;
+const PARTICLES = "(element|group|choice|sequence|any)*";
+const FACETS = `(${[...FACET_NAMES].join("|")})*`;
+const DEFINITIONS = "simpleType|complexType|group|attributeGroup";
+const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
+const ELEMENT_CONTENT = "(simpleType|complexType)? (unique|key|keyref)*";
+const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
+const LOCAL_ELEMENT: Row[3] = {
+  oneOf: "name ref",
+  conflicts: {
+    ...TYPE_ONCE,
+    ref: "type nillable block default fixed form simpleType complexType unique key keyref",
+  },
+};
+
+/**
+ * One row per element: `parent/name` where the place decides, else `name`. An attribute is `name:type`, with a `!` when it is
+ * required; its type is a built-in one or one that `isValid` in structure.ts names. An `id` and an `annotation?` in front
+ * of the content are added, except where NO_ID and OWN_ANNOTATION say otherwise.
+ */
+const ROWS: Row[] = [
+  [
+    "schema",
+    "targetNamespace:namespace version:token finalDefault:anyDerivation blockDefault:elementBlock " +
+      "attributeFormDefault:form elementFormDefault:form",
+    `(include|import|redefine|annotation)* ((${DEFINITIONS}|element|attribute|notation) annotation*)*`,
+  ],
+  ["include", "schemaLocation!:anyURI"],
+  ["redefine", "schemaLocation!:anyURI", `(annotation|${DEFINITIONS})*`],
+  ["import", "namespace:namespace schemaLocation:anyURI"],
+  ["annotation", "", "(appinfo|documentation)*"],
+  ["appinfo documentation", "source:anyURI"],
+  ["notation", "name!:NCName public:token system:anyURI"],
+
+  [
+    "schema/element",
+    `${ELEMENT} name!:NCName substitutionGroup:QName abstract:boolean final:derivation`,
+    ELEMENT_CONTENT,
+    { conflicts: TYPE_ONCE },
+  ],
+  ["element", `${ELEMENT} ref:QName form:form ${OCCURS}`, ELEMENT_CONTENT, LOCAL_ELEMENT],
+  [
+    "all/element",
+    `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne`,
+    ELEMENT_CONTENT,
+    LOCAL_ELEMENT,
+  ],
+  ["unique key", "name!:NCName", "selector field+"],
+  ["keyref", "name!:NCName refer!:QName", "selector field+"],
+  ["selector field", "xpath!:token"],
+
+  [
+    "schema/attribute",
+    `name!:attributeName type:QName ${VALUE}`,
+    "simpleType?",
+    { conflicts: { type: "simpleType", default: "fixed" } },
+  ],
+  [
+    "attribute",
+    `name:attributeName ref:QName type:QName use:use form:form ${VALUE}`,
+    "simpleType?",
+    {
+      oneOf: "name ref",
+      conflicts: { type: "simpleType", default: "fixed", ref: "type form simpleType" },
+    },
+  ],
+  ["schema/attributeGroup redefine/attributeGroup", "name!:NCName", ATTRIBUTES],
+  ["attributeGroup", "ref!:QName"],
+  ["anyAttribute", WILDCARD, "", NOT_BOTH],
+
+  [
+    "schema/complexType redefine/complexType",
+    "name!:NCName mixed:boolean abstract:boolean final:derivation block:derivation",
+    COMPLEX_TYPE,
+  ],
+  ["complexType", "mixed:boolean", COMPLEX_TYPE],
+  ["simpleContent", "", "(restriction|extension)"],
+  ["complexContent", "mixed:boolean", "(restriction|extension)"],
+  ["simpleContent/restriction", "base!:QName", `simpleType? ${FACETS} ${ATTRIBUTES}`],
+  ["simpleContent/extension", "base!:QName", ATTRIBUTES],
+  ["complexContent/restriction complexContent/extension", "base!:QName", COMPLEX_CONTENT],
+
+  ["schema/group redefine/group", "name!:NCName", MODEL_GROUP],
+  ["group", `ref!:QName ${OCCURS}`],
+  ["group/all", "", "element*"],
+  ["group/choice group/sequence", "", PARTICLES],
+  ["all", "minOccurs:zeroOrOne maxOccurs:one", "element*"],
+  ["choice sequence", OCCURS, PARTICLES],
+  ["any", `${WILDCARD} ${OCCURS}`, "", NOT_BOTH],
+
+  [
+    "schema/simpleType redefine/simpleType",
+    "name!:NCName final:simpleDerivation",
+    "(restriction|list|union)",
+  ],
+  ["simpleType", "", "(restriction|list|union)"],
+  ["restriction", "base:QName", `simpleType? ${FACETS}`, { oneOf: "base simpleType" }],
+  ["list", "itemType:QName", "simpleType?", { oneOf: "itemType simpleType" }],
+  ["union", "memberTypes:qnames", "simpleType*"],
+  ["minExclusive minInclusive maxExclusive maxInclusive", "value!:string fixed:boolean"],
+  ["length minLength maxLength fractionDigits", "value!:nonNegativeInteger fixed:boolean"],
+  ["totalDigits", "value!:positiveInteger fixed:boolean"],
+  ["whiteSpace", "value!:whiteSpace fixed:boolean"],
+  ["enumeration pattern", "value!:string"],
+];
+
+const NO_ID = ["appinfo", "documentation"];
+const OWN_ANNOTATION = [...NO_ID, "schema", "redefine", "annotation"];
+
+const words = (text = ""): string[] => text.match(/\S+/g) ?? [];
+
+const shapeOf = (name: string, [, attributes, ownContent = "", rules]: Row): Shape => {
+  const content = OWN_ANNOTATION.includes(name) ? ownContent : `annotation? ${ownContent}`.trim();
+  const own = words(NO_ID.includes(name) ? attributes : `id:ID ${attributes}`).map((attribute) => {
+    const [key, type] = attribute.split(":");
+    return [key.replace("!", ""), { type, required: key.endsWith("!") }] as const;
+  });
+  return {
+    attributes: new Map(own),
+    content,
+    order: new RegExp(`^${content.replace(/\w+/g, "(?:$&,)").replace(/ /g, "")}$`),
+    oneOf: words(rules?.oneOf),
+    conflicts: Object.entries(rules?.conflicts ?? {}).map(([key, others]) => [key, words(others)]),
+  };
+};
+
+const SHAPES = new Map(
+  ROWS.flatMap((row) => words(row[0]).map((name) => [name, shapeOf(name, row)] as const)),
+);
+
+export const shapeFor = (name: string, parent = ""): Shape | undefined =>
+  SHAPES.get(`${parent}/${name}`) ?? SHAPES.get(name);
