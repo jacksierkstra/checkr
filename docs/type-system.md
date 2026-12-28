@@ -259,5 +259,5 @@ When an element uses `xs:simpleContent > xs:restriction`, the facets declared in
 - **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
 - **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
-- **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid. See [ADR-034](./adr/ADR-034-schema-validation.md).
+- **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid (`particlesZ007`).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

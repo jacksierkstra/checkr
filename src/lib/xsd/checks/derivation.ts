@@ -123,7 +123,7 @@ const simpleContentFault = (complexType: Element, definitions: Definitions): str
     : "has no simple content";
 };
 
-/** The same for complex content. Whether the particles of a restriction fit is not checked. */
+/** The same for complex content. `checkRestrictions` checks whether the particles of a restriction fit. */
 const complexContentFault = (complexType: Element, definitions: Definitions) => {
   const base = definitions.baseOf(complexType);
   if (isSimple(base) && base !== undefined) return "is a simple type";
