@@ -3,7 +3,7 @@ id: CK-013
 title: Decide whether checkr validates schemas
 area: docs
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [docs/adr/README.md, docs/adr/ADR-018-throw-on-programmer-errors.md]
 optional_context: [docs/research/w3c-conformance.md]
@@ -53,3 +53,8 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+The owner chose full schema validity: ADR-034, accepted on 2026-12-28. Checks on common mistakes only would have fixed about
+936 of the 3,133 W3C tests with an invalid schema that checkr accepts. That number comes from a throwaway prototype.
+
+The work is split into CK-042 to CK-049. CK-042 comes first, because it adds the error code that the others use.

@@ -16,7 +16,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-010 | Make identity constraints work in Node.js | done | P1 |
 | CK-011 | Translate XSD patterns to JavaScript regular expressions | done | P1 |
 | CK-012 | Keep every facet of a named simple type on elements | done | P1 |
-| CK-013 | Decide whether checkr validates schemas | todo | P2 |
+| CK-013 | Decide whether checkr validates schemas | done | P2 |
 | CK-014 | Check attributes against their named simple type | done | P1 |
 | CK-015 | Validate every alternative of a choice | done | P1 |
 | CK-016 | Remove the baselined dead code | done | P3 |
@@ -44,3 +44,12 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-038 | Accept an element name that a type declares more than once | done | P1 |
 | CK-039 | Match substitution group members by namespace | done | P2 |
 | CK-040 | Apply the namespace and processContents of an xs:any | done | P1 |
+| CK-041 | Normalise whitespace of a union by its member type | todo | P2 |
+| CK-042 | Reject a schema with missing references or duplicate names | todo | P1 |
+| CK-043 | Reject a schema with a wrong structure | todo | P1 |
+| CK-044 | Reject a schema with an invalid pattern | todo | P2 |
+| CK-045 | Reject a schema with facets that do not fit | todo | P2 |
+| CK-046 | Reject a schema with an invalid derivation or default value | todo | P2 |
+| CK-047 | Reject a schema with an ambiguous content model | todo | P2 |
+| CK-048 | Reject a schema with an invalid restriction of a content model | todo | P3 |
+| CK-049 | Reject a schema with an invalid identity constraint or notation | todo | P3 |

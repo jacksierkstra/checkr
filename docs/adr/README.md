@@ -51,5 +51,6 @@ All ADRs follow the [Michael Nygard template](https://cognitect.com/blog/2011/11
 | [ADR-031](./ADR-031-relaxng-support.md) | RelaxNG support strategy | Proposed |
 | [ADR-032](./ADR-032-relaxng-compact-syntax.md) | RelaxNG compact syntax (`.rnc`) support | Proposed |
 | [ADR-033](./ADR-033-dtd-validation.md) | DTD validation strategy (deferred) | Proposed |
+| [ADR-034](./ADR-034-schema-validation.md) | Validate schemas in full | Accepted |
 
 ¹ Amended — see the "Known tensions" / "Decision" section of that ADR for corrections to the original reasoning.
