@@ -5,8 +5,8 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **CK-053:** such schemas are rejected, and so are documents with a member of a group that a head in between blocks.
-* **CK-052:** documents and schemas with such values are rejected.
+* **CK-053:** a schema now gives SCHEMA_INVALID errors, and the document is not validated, when it has an empty `xml:lang`, an `xs:union` with only an annotation, an `xs:anyAttribute` that cannot be combined with that of its base, or a wrong `notQName` or `notNamespace`. Documents with a member of a substitution group that an element in between blocks are rejected too.
+* **CK-052:** values that break the lexical rules of their built-in type are rejected. For example, `\w` in a pattern no longer matches `_`, and `xs:anyURI` rejects values such as `:a`, `100%` and `//`.
 * **CK-051:** documents that passed by mistake are rejected, such as undeclared elements and attributes under a strict wildcard (the default), invalid values of named list items, union members and simple content, and derivations that a type blocks. A content model that does not fit gives one error for each element name, which can have another code than before.
 * **CK-050:** documents with a date, time or duration outside the range facets of its type are rejected.
 * **CK-049:** a schema now gives SCHEMA_INVALID errors, and the document is not validated, when a selector or field has an xpath outside the subset of XSD, a keyref has another number of fields than its key, xs:NOTATION is used without an enumeration, an enumeration names a notation that does not exist, or a notation has no public or system.
