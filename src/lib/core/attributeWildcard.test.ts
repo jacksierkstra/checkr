@@ -121,3 +121,44 @@ it("reads ##targetNamespace as no namespace in a schema without one", () => {
   expect(validate('<r z="1"/>')).toEqual(VALID);
   expect(validate('<r xmlns:a="urn:a" a:x="1"/>')).toEqual(INVALID);
 });
+
+describe("an xs:anyAttribute with the exclusions of XSD 1.1", () => {
+  const validate = (wildcard: string, attributes: string, base = "") =>
+    new Checkr()
+      .validate(
+        `<t:r xmlns:t="urn:t" xmlns:a="urn:a" ${attributes}/>`,
+        `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" xmlns:a="urn:a" targetNamespace="urn:t">
+          <xs:attribute name="g"/><xs:complexType name="B">${base}</xs:complexType>
+          <xs:element name="r"><xs:complexType><xs:complexContent><xs:extension base="t:B">
+            <xs:anyAttribute processContents="lax" ${wildcard}/>
+          </xs:extension></xs:complexContent></xs:complexType></xs:element>
+        </xs:schema>`,
+      )
+      .errors.map((error) => error.code);
+
+  it.each([
+    ['notNamespace="##local"', 'z="1"', INVALID],
+    ['notNamespace="##local"', 'a:z="1"', VALID],
+    ['notNamespace="##targetNamespace urn:a"', 'a:z="1" t:z="1"', [...INVALID, ...INVALID]],
+    ['notQName="a:z"', 'a:z="1"', INVALID],
+    ['notQName="a:z"', 'z="1" a:y="1"', VALID],
+    ['notQName="xml:lang"', 'xml:lang="en"', INVALID],
+    ['notQName="##defined"', 't:g="1"', INVALID],
+    ['notQName="##defined"', 't:z="1"', VALID],
+  ])("with %s: %s gives %j", (wildcard, attributes, expected) => {
+    expect(validate(wildcard, attributes)).toEqual(expected);
+  });
+
+  it("still allows what the wildcard of the base allows", () => {
+    const base = '<xs:anyAttribute namespace="urn:a" processContents="lax"/>';
+    expect(validate('notNamespace="urn:a ##local"', 'a:z="1"', base)).toEqual(VALID);
+    expect(validate('notNamespace="urn:a ##local"', 'z="1"', base)).toEqual(INVALID);
+  });
+
+  it("cannot extend ##other with ##local alone", () => {
+    const base = '<xs:anyAttribute namespace="##other"/>';
+    expect(validate('namespace="##local"', "", base)).toEqual(["SCHEMA_INVALID"]);
+    expect(validate('namespace="##local ##targetNamespace"', "", base)).toEqual([]);
+    expect(validate('namespace="urn:a"', "", base)).toEqual([]);
+  });
+});

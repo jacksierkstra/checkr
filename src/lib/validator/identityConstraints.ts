@@ -4,7 +4,7 @@ import { Selected, selectNodes } from "@lib/validator/identityPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { valueKey } from "@lib/validator/valueKey.js";
 import { childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
-import { directChildElements } from "@lib/xsd/utils/nodes.js";
+import { directChildElements, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 // Never part of a value: XML does not allow this character.
 const SEPARATOR = "\u0000";
@@ -20,8 +20,6 @@ type FieldValue = Value | "complex" | undefined;
 
 /** The keys of each xs:key and xs:unique that an element can see, by constraint name. */
 type KeyValues = Map<string, Set<string>>;
-
-const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 /**
  * The values that children pass up. A child only selects nodes inside itself, so a value from two children belongs to
@@ -136,7 +134,7 @@ class IdentityChecker {
 
   private select(start: Element, path: Element): Selected[] {
     return selectNodes(start, path.getAttribute("xpath") ?? "", {
-      namespaceOf: (prefix) => (prefix === "xml" ? XML_NAMESPACE : path.lookupNamespaceURI(prefix)),
+      namespaceOf: (prefix) => namespaceOfPrefix(prefix, path),
       attributesOf: (node) =>
         new Set([
           ...Array.from(node.attributes)

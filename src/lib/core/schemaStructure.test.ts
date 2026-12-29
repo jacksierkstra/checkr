@@ -84,6 +84,15 @@ describe("the structure of a schema", () => {
     ],
     ["a list without an item type", simple("<xs:list/>"), "list"],
     ["a union without member types", simple("<xs:union/>"), "union"],
+    ["a union with only an annotation", simple(`<xs:union>${NOTE}</xs:union>`), "union"],
+    ["an empty xml:lang", '<xs:annotation><xs:documentation xml:lang=" "/></xs:annotation>', " "],
+    ["a notQName that is no name", type('<xs:anyAttribute notQName="1"/>'), "1"],
+    ["a notNamespace with ##any", type('<xs:anyAttribute notNamespace="##any"/>'), "##any"],
+    [
+      "a notQName that the wildcard does not allow anyway",
+      type('<xs:anyAttribute notNamespace="##local" notQName="a xml:a"/>'),
+      "a",
+    ],
   ])("reports %s", (_, body, actual) => {
     expect(mistakes(body)).toEqual([actual]);
   });

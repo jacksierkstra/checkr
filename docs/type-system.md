@@ -12,7 +12,8 @@ It works out a type when it is first needed and remembers it. Nothing is expande
   union members.
 - `AttributeUses` gives the attributes of a type and its `xs:anyAttribute`, with groups and the base.
 - `contentModelOf` gives its particles in order, with groups and what an extension inherits.
-- `Substitutions` gives the elements that may stand in for another, by `block`, `abstract` and the derivation of their types.
+- `Substitutions` gives the elements that may stand in for another, by `block` and the derivation of their types. An element that
+  blocks substitution passes on no members to the head of its own group.
 
 A name is a built-in type when its prefix is bound to the XSD namespace where the name is written, whatever the prefix.
 `normalizeBuiltinNames` rewrites those names to `xs:` right after parsing, so the rest of the code only sees `xs:`.
@@ -34,6 +35,8 @@ Its records of types and values are the input for identity constraints (`identit
 
 What is in a namespace whose schema is not loaded (ADR-009) is not checked. That is a namespace of an `xs:import`, or one for which the
 document names a schema in `xsi:schemaLocation`. The latter only counts for what the schema says nothing about.
+
+`notNamespace` and `notQName` are the only parts of XSD 1.1 that are applied. The comparison of a restriction with its base ignores them.
 
 ## Facets
 
@@ -87,7 +90,8 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. A union may contain itself.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
-   and an `xs:keyref` with another number of fields than its key.
+   and an `xs:keyref` with another number of fields than its key. `checkExclusions` finds a `notQName` in a namespace that the
+   wildcard does not allow anyway.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
    from that of the head. Step 12 compares the content.
@@ -100,7 +104,8 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
 10. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
     there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
-    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`.
+    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In an extension it finds an
+    `xs:anyAttribute` that no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.
 11. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
     (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type, and an `xs:all` is the whole content. A member of a
     substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`

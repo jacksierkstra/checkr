@@ -49,13 +49,23 @@ export class Substitutions {
     return new Set(names.filter((name) => !allowed.has(name)));
   }
 
-  private membersOf(head: Element): Element[] {
-    return (this.members.get(head) ?? []).flatMap((node) => [node, ...this.membersOf(node)]);
+  /** The members of a group, and those of each member that `isHead` accepts. */
+  private membersOf(head: Element, isHead: (node: Element) => boolean = () => true): Element[] {
+    return (this.members.get(head) ?? []).flatMap((node) => [
+      node,
+      ...(isHead(node) ? this.membersOf(node, isHead) : []),
+    ]);
   }
 
-  /** The members that `block` leaves (Structures 1.0, 3.3.6: Substitution Group OK). */
+  /**
+   * The members that `block` leaves (Structures 1.0, 3.3.6: Substitution Group OK). An element that blocks substitution
+   * has no members, so it passes none on to the head of its own group.
+   */
   private substitutesOf(head: Element): Element[] {
-    const members = this.membersOf(head);
+    const members = this.membersOf(
+      head,
+      (node) => !this.definitions.blockOf(node).includes("substitution"),
+    );
     if (members.length === 0) return members;
     const type = this.definitions.typeOf(head);
     const blocked = [head, ...(typeof type === "object" ? [type] : [])].flatMap((node) =>

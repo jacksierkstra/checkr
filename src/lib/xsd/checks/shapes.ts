@@ -24,9 +24,9 @@ type Row = [
 const OCCURS = "minOccurs:nonNegativeInteger maxOccurs:occurs";
 const VALUE = "default:string fixed:string";
 const ATTRIBUTES = "(attribute|attributeGroup)* anyAttribute?";
-// The W3C suite takes the last two, of XSD 1.1, for valid in 1.0 as well. They are not applied.
+// The W3C suite takes the last two, of XSD 1.1, for valid in 1.0 as well
 const WILDCARD =
-  "namespace:wildcard processContents:processContents notNamespace:string notQName:string";
+  "namespace:wildcard processContents:processContents notNamespace:notNamespace notQName:notQName";
 const NOT_BOTH = { conflicts: { namespace: "notNamespace" } };
 const MODEL_GROUP = "(all|choice|sequence)";
 const COMPLEX_CONTENT = `(group|all|choice|sequence)? ${ATTRIBUTES}`;

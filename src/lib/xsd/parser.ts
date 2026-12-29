@@ -7,6 +7,7 @@ import { checkCycles } from "@lib/xsd/checks/cycles.js";
 import { Definitions } from "@lib/xsd/checks/definitions.js";
 import { checkDerivations } from "@lib/xsd/checks/derivation.js";
 import { SimpleTypes, checkFacets } from "@lib/xsd/checks/facets.js";
+import { checkExclusions } from "@lib/xsd/checks/exclusions.js";
 import { checkIdentityConstraints } from "@lib/xsd/checks/identityConstraints.js";
 import { checkNames } from "@lib/xsd/checks/names.js";
 import { checkNotations } from "@lib/xsd/checks/notations.js";
@@ -53,7 +54,7 @@ export class XSDParserImpl implements XSDParser {
     const definitions = new Definitions(root);
     const simpleTypes = new SimpleTypes(definitions);
     throwIfAny(checkCycles(definitions));
-    throwIfAny(checkIdentityConstraints(definitions));
+    throwIfAny(checkIdentityConstraints(definitions), checkExclusions(definitions));
     throwIfAny(checkDerivations(definitions));
     throwIfAny(checkFacets(definitions, simpleTypes));
     throwIfAny(checkNotations(definitions, simpleTypes));

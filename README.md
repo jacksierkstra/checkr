@@ -128,6 +128,7 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ A type that derives from itself, a circular substitution group, and a group or attribute group that contains itself with no element in between
 - ✅ A type that its base does not allow: a base of the wrong kind, one that is `final`, a list of lists, a restriction that is mixed when its base is not, or an extension that is mixed when its base is not or the other way around
 - ✅ A member of a substitution group whose type does not derive from that of the head
+- ✅ A `notQName` for a name that the wildcard does not allow anyway, and an `xs:anyAttribute` that cannot be combined with that of its base
 - ✅ An attribute that a type has twice, a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
 - ✅ A `default` or `fixed` that its type does not accept, or on an `xs:ID`
 - ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or a declared element next to an `xs:any` that also accepts it
@@ -165,7 +166,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 38,051 of 38,098 tests (99.9%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 38,058 of 38,098 tests (99.9%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

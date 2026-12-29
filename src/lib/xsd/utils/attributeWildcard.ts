@@ -78,6 +78,18 @@ export const intersectWildcards = (wildcards: AttributeWildcard[]): AttributeWil
   };
 };
 
+/**
+ * Whether no wildcard can allow what these two allow together (Structures 1.0, 3.10.6: Attribute Wildcard Union, 5.3). That
+ * is so for ##other next to a list with ##local and without the target namespace.
+ */
+export const hasNoUnion = (a: AttributeWildcard, b: AttributeWildcard): boolean => {
+  const constraints = [a, b].map(({ anyAttributeNamespace = "" }) => anyAttributeNamespace);
+  const other = constraints.find((constraint) => constraint.startsWith("##other:"));
+  const list = constraints.find((constraint) => tokensOf(constraint).includes("##local"));
+  const targetNs = other?.slice("##other:".length);
+  return Boolean(targetNs) && list !== undefined && !tokensOf(list).includes(targetNs!);
+};
+
 /** The wildcard of an extension: it allows what its own or that of its base allows (Structures 1.0, 3.4.2). */
 export const extendWildcard = (
   own: AttributeWildcard,

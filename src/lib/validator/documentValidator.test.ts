@@ -90,6 +90,14 @@ describe("the block of an element or a type", () => {
     expect(codes('<r><member a="1"/></r>', xsd).length === 0).toBe(isAllowed);
   });
 
+  it("keeps the members of a member away, when that one blocks substitution", () => {
+    const xsd = `<xs:element name="d"/>
+      <xs:element name="c" substitutionGroup="d" block="substitution"/><xs:element name="b" substitutionGroup="c"/>
+      <xs:element name="r"><xs:complexType><xs:sequence><xs:element ref="d"/></xs:sequence></xs:complexType></xs:element>`;
+    expect(codes("<r><c/></r>", xsd)).toEqual([]);
+    expect(codes("<r><b/></r>", xsd)).toEqual(["DERIVATION_BLOCKED"]);
+  });
+
   it("can keep substitutes away and still allow a derived type", () => {
     const xsd = head('block="substitution"', "");
     expect(codes(`<r><head ${XSI} xsi:type="E" a="1"/></r>`, xsd)).toEqual([]);

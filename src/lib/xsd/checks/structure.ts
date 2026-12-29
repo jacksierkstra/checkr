@@ -18,6 +18,7 @@ const VALUE_TYPES = new Map<string, RegExp>([
   ["processContents", /^(lax|skip|strict)$/],
   ["whiteSpace", /^(preserve|replace|collapse)$/],
   ["wildcard", /^(##any|##other|((##targetNamespace|##local|(?!##)\S+)( |$))*)$/],
+  ["notNamespace", /^((##targetNamespace|##local|(?!##)\S+)( |$))*$/],
   ["elementBlock", setOf("extension|restriction|substitution")],
   ["derivation", setOf("extension|restriction")],
   ["simpleDerivation", setOf("list|union|restriction")],
@@ -36,6 +37,8 @@ const isPattern = (value: string): boolean => {
 const isValid = (value: string, type: string): boolean => {
   if (type === "attributeName") return value !== "xmlns" && isValid(value, "NCName");
   if (type === "pattern") return isPattern(value);
+  if (type === "notQName")
+    return isValid(value.replace(/##defined(Sibling)?(?= |$)/g, "_"), "qnames");
   if (type === "qnames") return value.split(" ").every((name) => isValid(name, "QName"));
   return VALUE_TYPES.get(type)?.test(value) ?? isValidBuiltinType(value, `xs:${type}`);
 };
@@ -59,6 +62,8 @@ export const tagOf = (node: Element): string => {
 
 const checkAttributes = (node: Element, shape: Shape): ValidationError[] => {
   const errors = Array.from(node.attributes).flatMap(({ name, namespaceURI, value: raw }) => {
+    if (name === "xml:lang" && !isValid(normalizeSpace(raw, "collapse"), "language"))
+      return [invalid(`"${raw}" is not a language for "xml:lang" on ${tagOf(node)}.`, raw)];
     // The schema for schemas leaves other namespaces free, and a namespace declaration is in one
     if (namespaceURI && namespaceURI !== XSD_NAMESPACE) return [];
     const type = shape.attributes.get(name)?.type;
@@ -91,7 +96,7 @@ const checkCombinations = (node: Element, shape: Shape, children: string[]): Val
     const names = shape.oneOf.join('" and "');
     errors.push(invalid(`${tagOf(node)} must have exactly one of "${names}".`, node.localName));
   }
-  if (node.localName === "union" && !valueOf(node, "memberTypes") && children.length === 0)
+  if (node.localName === "union" && !has("simpleType") && !valueOf(node, "memberTypes"))
     errors.push(invalid(`${tagOf(node)} has no member types.`, "union"));
 
   if (node.localName === "notation" && !has("public") && !has("system"))

@@ -3,6 +3,7 @@ import { SimpleType, itemsOf, memberOf, normalizeFor } from "@lib/xsd/checks/sim
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { TO_DATE_TIME, parseDateTime, parseDuration } from "@lib/xsd/utils/compareValues.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
+import { namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 /** As text, because a number would round it. */
 const canonicalDecimal = (text: string): string => {
@@ -16,7 +17,7 @@ const canonicalNumber = (value: number): string => String(value === 0 ? 0 : valu
 
 const canonicalName = (text: string, node: Element): string => {
   const [localName, prefix = ""] = text.split(":").reverse();
-  return `{${node.lookupNamespaceURI(prefix) ?? ""}}${localName}`;
+  return `{${namespaceOfPrefix(prefix, node) ?? ""}}${localName}`;
 };
 
 /** One text for all spellings of a value of a primitive type; that of the other types is the text itself. */

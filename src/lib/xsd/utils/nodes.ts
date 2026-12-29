@@ -7,3 +7,9 @@ export const directXsdChildren = (node: Element, localName: string): Element[] =
   directChildElements(node).filter(
     (child) => child.namespaceURI === XSD_NAMESPACE && child.localName === localName,
   );
+
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+
+/** The namespace of a prefix at a node. The prefix xml needs no declaration, and the DOM then does not know it. */
+export const namespaceOfPrefix = (prefix: string, node: Element): string | null =>
+  prefix === "xml" ? XML_NAMESPACE : node.lookupNamespaceURI(prefix);

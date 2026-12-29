@@ -1,13 +1,11 @@
 import { schemaNodes } from "@lib/xsd/checks/names.js";
-import { directChildElements, directXsdChildren } from "@lib/xsd/utils/nodes.js";
+import { directChildElements, directXsdChildren, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { isBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 
 /** The node that defines a type, the name of a built-in one, or undefined for a type that is not loaded (ADR-009). */
 export type Type = Element | string | undefined;
-
-const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup" | "notation" | "key";
 
@@ -93,7 +91,7 @@ export class Definitions {
   namespaceOf(node: Element): string {
     if (node.hasAttribute("ref")) {
       const [, prefix = ""] = tokensOf(node, "ref")[0].split(":").reverse();
-      return prefix === "xml" ? XML_NAMESPACE : (node.lookupNamespaceURI(prefix) ?? "");
+      return namespaceOfPrefix(prefix, node) ?? "";
     }
     const formDefault = `${node.localName}FormDefault`;
     const [form] = [...tokensOf(node, "form"), ...tokensOf(this.root, formDefault)];

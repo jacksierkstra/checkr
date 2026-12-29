@@ -18,6 +18,7 @@ import {
   ProcessContents,
   allowsAttribute,
   extendWildcard,
+  hasNoUnion,
   intersectWildcards,
   isWithin,
   namespaceConstraintOf,
@@ -144,6 +145,12 @@ export class AttributeUses {
     if (derivation.localName === "extension") {
       const all = { ...own, uses: new Map(base.uses), isKnown };
       this.add(all, own.uses);
+      if (hasNoUnion(own.wildcard, base.wildcard))
+        this.report(
+          derivation,
+          "has an xs:anyAttribute that cannot be combined with that of its base",
+          "anyAttribute",
+        );
       return { ...all, wildcard: extendWildcard(own.wildcard, base.wildcard) };
     }
     if (baseType !== "xs:anyType") this.checkRestriction(derivation, own, base);

@@ -3,7 +3,7 @@ id: CK-053
 title: Add the last schema checks, and notQName and notNamespace
 area: validator
 priority: P3
-status: todo
+status: done
 depends_on: [CK-051]
 required_context: [docs/type-system.md]
 optional_context: []
@@ -58,3 +58,22 @@ CK-051. Shrinks the W3C baseline (hence `touches_harness`).
 - `node scripts/agent-check.mjs benchmark`
 
 ## Decision/Outcome
+
+- W3C: 7 tests fixed and none newly failing; 38,051 to 38,058 of 38,098 pass. `s3_10_6v01i` and `s3_10_6v04i` were fixed by CK-051, which
+  needed `notQName` and `notNamespace` already.
+- JavaScript in `dist`: 434,285 to 440,524 bytes, measured after `npm run clean`.
+- Benchmark: no measurable change for a cold run (8.8 to 9.1 ms, against 8.6 to 9.1 ms).
+
+`checkExclusions` (`src/lib/xsd/checks/exclusions.ts`) is new; the other checks are in `structure.ts`, `attributeUses.ts` and `substitutions.ts`.
+
+What would surprise you:
+
+- An element with `block="substitution"` no longer passes the members of its own group on to the head of the group that it is in. That
+  is what `elemZ027_c` asks for. The letter of Structures 1.0, 3.3.6 only looks at the `block` of the head. It holds for documents too: such
+  a member gets `DERIVATION_BLOCKED`.
+- A `notQName` for a name that the wildcard does not allow anyway is an error in the schema. XSD 1.1 says so.
+- The comparison of a restriction with its base ignores `notQName` and `notNamespace`.
+
+Release as `feat!:`. Rejected now, and accepted before: schemas with an empty `xml:lang`, an `xs:union` that holds only an annotation, an
+`xs:anyAttribute` that cannot be combined with that of its base, or a wrong `notQName` or `notNamespace`; and documents with a member of a group
+that a head in between blocks.

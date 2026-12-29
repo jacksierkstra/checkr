@@ -10,10 +10,6 @@
   "sunMeta/SType.testSet": [
    "st_targetns00101m/ST_targetNS00101m2_n"
   ],
-  "msMeta/Annotations_w3c.xml": [
-   "annotF001/annotF001",
-   "annotF003/annotF003"
-  ],
   "msMeta/Attribute_w3c.xml": [
    "attP031/attP031.i"
   ],
@@ -22,8 +18,7 @@
    "gMonth004_2063/gMonth004_2063.v"
   ],
   "msMeta/Element_w3c.xml": [
-   "elemZ026/elemZ026",
-   "elemZ027_c/elemZ027_c"
+   "elemZ026/elemZ026"
   ],
   "msMeta/Particles_w3c.xml": [
    "particlesHa161/particlesHa161",
@@ -51,12 +46,6 @@
    "reT63/reT63.i",
    "reT84/reT84.i"
   ],
-  "msMeta/SimpleType_w3c.xml": [
-   "stE012/stE012"
-  ],
-  "msMeta/Wildcards_w3c.xml": [
-   "wildZ013/wildZ013"
-  ],
   "saxonMeta/Missing.testSet": [
    "missing001/missing001.n1.xml",
    "missing001/missing001.v1.xml",
@@ -70,12 +59,6 @@
    "missing006/missing006.n1.xml",
    "missing006/missing006.v1.xml",
    "missing006/missing006.xsd"
-  ],
-  "ibmMeta/anyAttribute.testSet": [
-   "s3_10_6si02/s3_10_6si02s"
-  ],
-  "ibmMeta/wildcard.testSet": [
-   "s3_10_1si02/s3_10_1si02s"
   ]
  }
 }
