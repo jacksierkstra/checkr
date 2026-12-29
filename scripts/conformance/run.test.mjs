@@ -160,6 +160,7 @@ test("the results show the figures of the run and every failure, escaped", () =>
   assert.match(html, /<td>XSD 1\.1 only<\/td><td>7<\/td>/);
   assert.match(html, /<td>a\/x<\/td><td>g\|&lt;i&gt;<\/td><td>New failure\.<\/td>/);
   assert.match(html, /<a href="https:\/\/example\.org\/42">42<\/a>/);
+  assert.deepEqual(conformanceReport(results).card, { figure: "75.0%", caption: "3 of 4 W3C tests for XSD 1.0 pass." });
   const markdown = renderMarkdown(conformanceReport(results));
   assert.match(markdown, /passed: 3\/4 \(75\.0%\)/);
   assert.match(markdown, /\| a\/x \| g\\\|&lt;i&gt; \| New failure\. \|/);

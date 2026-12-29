@@ -75,6 +75,7 @@ jobs:
     if: ${{ !cancelled() && needs.conformance.outputs.uploaded == 'true' }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -83,15 +84,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: conformance-results
-          path: site
+          path: site/w3c
       - if: ${{ needs.benchmark.result == 'success' }}
         uses: actions/download-artifact@v4
         with:
           name: benchmark-results
           path: site/benchmark
+      - run: node scripts/site.mjs site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -5,8 +5,9 @@
 const LIMIT =
   "The W3C suite records only valid or invalid, not why. So a test can pass for the wrong reason.";
 
-export const rate = ({ run, failed }) =>
-  `${run - failed}/${run} (${run === 0 ? "0.0" : (((run - failed) / run) * 100).toFixed(1)}%)`;
+const percentage = ({ run, failed }) => `${run === 0 ? "0.0" : (((run - failed) / run) * 100).toFixed(1)}%`;
+
+export const rate = (tally) => `${tally.run - tally.failed}/${tally.run} (${percentage(tally)})`;
 
 /** Each failing test with its reason: from unreachable.json, or whether the baseline has it. */
 export function explainFailures(failures, unreachable, baseline) {
@@ -46,5 +47,5 @@ export const conformanceReport = (results) => ({
   note: LIMIT,
   tables: TABLES.map(({ title, head, rows }) => ({ title, head, rows: rows(results) })),
   about: results.about,
-  related: { text: "Benchmark", url: "benchmark/" },
+  card: { figure: percentage(results), caption: `${results.run - results.failed} of ${results.run} W3C tests for XSD 1.0 pass.` },
 });

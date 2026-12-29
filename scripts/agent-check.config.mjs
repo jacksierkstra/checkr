@@ -11,7 +11,7 @@ export const CHECKS = {
   structure: { cmds: () => [[node, ["scripts/validate-structure.mjs"]]] },
   guardrails: { cmds: () => [[node, ["scripts/guardrails/check.mjs"]]] },
   generated: { cmds: () => [[node, ["scripts/check-generated.mjs"]]] },
-  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/conformance/run.test.mjs", "scripts/benchmark/run.test.mjs"]]] },
+  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/conformance/run.test.mjs", "scripts/benchmark/run.test.mjs", "scripts/site.test.mjs"]]] },
   lint: { needs: npm, cmds: () => [["npm", ["run", "format:check"]], ["npm", ["run", "lint"]]] },
   maintainability: { needs: npm, cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
   // The build type-checks src/ (tests excluded); there is no separate typecheck script.

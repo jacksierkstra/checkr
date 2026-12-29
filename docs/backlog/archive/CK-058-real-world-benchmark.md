@@ -74,8 +74,9 @@ None.
 - `tsx` is gone from the dev dependencies; nothing else used it.
 - Left out: both versions run with the installed packages, so the benchmark does not show the effect of another `@xmldom/xmldom`.
 - CI runs it as a second job of `.github/workflows/conformance.yml`: `main` against the latest release, and a pull request against its base. One
-  job publishes both results, because a deployment to GitHub Pages replaces the whole site. The benchmark is at `/checkr/benchmark/`.
-- `scripts/lib/report.mjs` renders both pages; it came out of the results page of the W3C tests.
+  job publishes both results, because a deployment to GitHub Pages replaces the whole site. The benchmark is at `/checkr/benchmark/`,
+  the W3C results are at `/checkr/w3c/`, and `scripts/site.mjs` makes the front page from the figures of both.
+- `scripts/lib/report.mjs` renders both results pages; it came out of the results page of the W3C tests.
 - Against v1.0.1, the large GPX takes 6% less time, on Node.js 22 and 26; no other row has a clear change.
 - Peak memory repeats well, but moves in steps when the garbage collector runs at another moment. For that GPX it is 23% lower on Node.js 26 and
   4.5% higher on Node.js 22. So a difference in memory needs a second look, on another Node.js version or with another document.

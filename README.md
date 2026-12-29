@@ -62,7 +62,7 @@ false [
 ## W3C conformance
 
 On every push to `main`, CI runs Checkr against the [W3C XSD test suite](https://github.com/w3c/xsdtests). It fails when a test
-that used to pass breaks. **[See the latest results](https://jacksierkstra.github.io/checkr/)**, including the tests that fail and
+that used to pass breaks. **[See the latest results](https://jacksierkstra.github.io/checkr/w3c/)**, including the tests that fail and
 those that are not run.
 
 To run it yourself, clone this repository, then:

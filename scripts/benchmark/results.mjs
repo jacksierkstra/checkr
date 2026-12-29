@@ -15,6 +15,7 @@ export function benchmarkReport({ ref, times, memory, about }) {
   const count = (label) => times.filter((cells) => cells.at(-1) === label).length;
   const slower = count("SLOWER");
   const faster = count("faster");
+  const unclear = times.length - slower - faster;
   const tables = [
     { title: "Time", head: ["Workload", "Document", "Before", "After", "Change", "Range per round", "Result"], rows: times },
     { title: "Peak memory", head: ["Workload", "Document", "Before", "After", "Change"], rows: memory },
@@ -22,10 +23,13 @@ export function benchmarkReport({ ref, times, memory, about }) {
   return {
     title: "Checkr: benchmark",
     intro: INTRO,
-    headline: `Compared with ${ref}: ${slower} slower, ${faster} faster, ${times.length - slower - faster} without a clear change`,
+    headline: `Compared with ${ref}: ${slower} slower, ${faster} faster, ${unclear} without a clear change`,
     note: NOTE,
     tables: tables.filter(({ rows }) => rows.length > 0),
     about,
-    related: { text: "W3C conformance", url: "../" },
+    card: {
+      figure: `${slower} slower`,
+      caption: `${times.length} workloads compared with ${ref}: ${faster} faster, ${unclear} without a clear change.`,
+    },
   };
 }

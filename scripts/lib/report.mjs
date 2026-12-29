@@ -1,13 +1,13 @@
 // Renders the result of a run as a Markdown summary and an HTML page, in one style for all results that CI publishes.
-// A report is { title, headline, note, tables: [{ title, head, rows }], about: [{ label, text, url? }], intro, related }.
-// `intro` is HTML and `related` a { text, url } for the other page; only the HTML page has these two.
+// A report is { title, headline, note, tables: [{ title, head, rows }], about: [{ label, text, url? }], intro, card }.
+// `intro` is HTML, for the page only. `card` is what the front page (../site.mjs) shows: { figure, caption }.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const PACKAGE = new URL("../../package.json", import.meta.url);
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ENTITIES[c]);
+export const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ENTITIES[c]);
 
 const STYLE = `
 :root { color-scheme: light dark; }
@@ -46,7 +46,21 @@ export function renderMarkdown({ headline, note, tables, about }) {
   return [`## ${headline}`, "", note, "", ...sections, "### This run", "", ...facts, ""].join("\n");
 }
 
-export function renderHtml({ title, intro, headline, note, tables, about, related }) {
+export const htmlPage = ({ title, style, body }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<style>${style}</style>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+
+export function renderHtml({ title, intro, headline, note, tables, about }) {
   const row = (tag) => (cells) => `<tr>${cells.map((c) => `<${tag}>${escape(c)}</${tag}>`).join("")}</tr>`;
   const sections = tables.map(
     ({ title: heading, head, rows }) =>
@@ -56,15 +70,10 @@ export function renderHtml({ title, intro, headline, note, tables, about, relate
     const value = url ? `<a href="${escape(url)}">${escape(text)}</a>` : escape(text);
     return `<li>${escape(label)}: ${value}</li>`;
   });
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title>
-<style>${STYLE}</style>
-</head>
-<body>
+  return htmlPage({
+    title,
+    style: STYLE,
+    body: `<p><a href="../">Checkr</a></p>
 <h1>${escape(title)}</h1>
 <p>${intro}</p>
 <p class="total">${escape(headline)}</p>
@@ -73,16 +82,14 @@ ${sections.join("\n")}
 <h2>This run</h2>
 <ul>
 ${facts.join("\n")}
-</ul>
-<p><a href="${escape(related.url)}">${escape(related.text)}</a></p>
-</body>
-</html>
-`;
+</ul>`,
+  });
 }
 
-/** Writes the report to `dir` as index.html and summary.md. */
+/** Writes the report to `dir` as index.html and summary.md, and its card as card.json. */
 export function writeReport(dir, report) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "index.html"), renderHtml(report));
   writeFileSync(path.join(dir, "summary.md"), renderMarkdown(report));
+  writeFileSync(path.join(dir, "card.json"), JSON.stringify(report.card));
 }
