@@ -1,5 +1,3 @@
-import { XSDElement } from "@lib/types/xsd.js";
-
 export type ValidationErrorCode =
   | "MISSING_REQUIRED_ELEMENT"
   | "UNEXPECTED_ELEMENT"
@@ -33,9 +31,3 @@ export type ValidationResult = {
   valid: boolean;
   errors: ValidationError[];
 };
-
-// For node-level validations
-export type NodeValidationStep = (node: Element, schema: XSDElement) => ValidationError[];
-
-// For global validations
-export type GlobalValidationStep = (nodes: Element[], schema: XSDElement) => ValidationError[];

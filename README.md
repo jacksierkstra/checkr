@@ -13,7 +13,7 @@ Checkr is a **TypeScript-based XML validation library** for validating XML docum
 - **Comprehensive Validation**: Handles global elements, complex types, attributes, constraints, and more.
 - **XSD 1.0 Support**: Covers basic to advanced features like `xs:sequence`, `xs:choice`, `xs:extension`, `xs:restriction`, enumerations, and pattern constraints.
 - **Type Inheritance**: Full support for type extension and restriction mechanisms.
-- **Performance Optimized**: Includes caching for type resolution and efficient validation pipelines.
+- **Performance Optimized**: Looks up a type when it is first needed and remembers it, and walks the document once.
 
 ## Installation
 
@@ -55,7 +55,7 @@ console.log('Errors: ', result.errors);
 
 ## Validation Pipeline
 
-The validation process consists of multiple pipeline stages:
+The validation process consists of these stages:
 
 1. **Parsing**: Convert XML and XSD into DOM structures.
 2. **Global Validation**: Check elements against global definitions.
@@ -143,7 +143,7 @@ A reference to something that an `xs:import`, `xs:include` or `xs:redefine` woul
 mistakes are not found, see the [known limitations](docs/type-system.md#known-limitations). Decision: [ADR-034](docs/adr/ADR-034-schema-validation.md).
 
 An element with a condition such as `vc:minVersion="1.1"` that XSD 1.0 does not meet is left out. `notNamespace` and `notQName`
-of XSD 1.1 are accepted on a wildcard, but not applied.
+of XSD 1.1 are applied on a wildcard.
 
 ### Out of scope
 - 🚧 **`xs:import`, `xs:include`, `xs:redefine`** — single-document schemas only; multi-document composition is not supported. See [ADR-009](docs/adr/ADR-009-deferred-xsd-features.md).
@@ -165,7 +165,7 @@ npm run conformance               # fails when a test that used to pass breaks
 npm run conformance -- --report   # pass rates and failure kinds
 ```
 
-It currently gives the expected verdict on 37,876 of 38,098 tests (99.4%). Tests for XSD 1.1 and for
+It currently gives the expected verdict on 38,044 of 38,098 tests (99.9%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
 pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.

@@ -1,6 +1,8 @@
 import { schemaNodes } from "@lib/xsd/checks/names.js";
-import { directChildElements, directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directChildElements, directXsdChildren } from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
+import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
+import { isBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 
 /** The node that defines a type, the name of a built-in one, or undefined for a type that is not loaded (ADR-009). */
 export type Type = Element | string | undefined;
@@ -66,6 +68,13 @@ export class Definitions {
     return [...named, ...directXsdChildren(node, "simpleType")];
   }
 
+  /** The type that a name in a document stands for, as an xsi:type has it. */
+  typeNamed(qname: string, node: Element): Type {
+    const [localName, prefix = ""] = qname.split(":").reverse();
+    if (node.lookupNamespaceURI(prefix) !== XSD_NAMESPACE) return this.lookUp("type", qname, node);
+    return isBuiltinType(`xs:${localName}`) ? `xs:${localName}` : undefined;
+  }
+
   /** The type of an element or attribute declaration, or of the one that it refers to. */
   typeOf(declaration: Element | undefined): Type {
     if (!declaration) return undefined;
@@ -114,10 +123,17 @@ export class Definitions {
       : "xs:anySimpleType";
   }
 
+  /** The global declaration of a name. */
+  global(kind: Kind, namespace: string, localName: string): Element | undefined {
+    return namespace === this.targetNamespace
+      ? this.declared.get(`${kind} ${localName}`)
+      : undefined;
+  }
+
   private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml" || (node.lookupNamespaceURI(prefix) ?? "") !== this.targetNamespace)
       return undefined;
-    return this.declared.get(`${kind} ${localName}`);
+    return this.global(kind, this.targetNamespace, localName);
   }
 }

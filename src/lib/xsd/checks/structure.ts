@@ -1,8 +1,8 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Shape, shapeFor } from "@lib/xsd/checks/shapes.js";
-import { directChildElements } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
-import { isValidBuiltinType, normalizeValue } from "@lib/xsd/utils/builtinTypeCheck.js";
+import { isValidBuiltinType, normalizeSpace } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 const setOf = (names: string): RegExp => new RegExp(`^(#all|((${names})( (?!$)|$))*)$`);
@@ -42,7 +42,7 @@ const isValid = (value: string, type: string): boolean => {
 
 const valueOf = (node: Element, attribute: string): string | undefined => {
   const raw = node.getAttributeNode(attribute)?.value;
-  return raw === undefined ? undefined : normalizeValue(raw, { type: "xs:token" });
+  return raw === undefined ? undefined : normalizeSpace(raw, "collapse");
 };
 
 export const invalid = (message: string, actual: string): ValidationError => ({

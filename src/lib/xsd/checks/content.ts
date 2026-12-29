@@ -16,8 +16,11 @@ export interface Content {
 
 const PARTICLES = ["group", "all", "choice", "sequence"];
 
+const occursOptionally = (particle: Element): boolean =>
+  Number(particle.getAttribute("minOccurs") ?? 1) === 0;
+
 const isEmptiable = (particle: Element, definitions: Definitions): boolean => {
-  if (Number(particle.getAttribute("minOccurs") ?? 1) === 0) return true;
+  if (occursOptionally(particle)) return true;
   const children = childrenOf(particle);
   const isPartEmptiable = (part: Element) => isEmptiable(part, definitions);
   switch (particle.localName) {
@@ -36,7 +39,7 @@ const isEmptiable = (particle: Element, definitions: Definitions): boolean => {
 };
 
 /** The particle that an xs:complexType, or the derivation in it, adds itself; undefined when that holds nothing. */
-export const ownParticle = (complexType: Element, definitions: Definitions) => {
+export const ownParticle = (complexType: Element) => {
   const particle = childrenOf(derivationOf(complexType) ?? complexType).find(({ localName }) =>
     PARTICLES.includes(localName),
   );
@@ -45,7 +48,7 @@ export const ownParticle = (complexType: Element, definitions: Definitions) => {
     occursNever(particle) ||
     (particle.localName !== "group" &&
       childrenOf(particle).length === 0 &&
-      (particle.localName !== "choice" || isEmptiable(particle, definitions)));
+      (particle.localName !== "choice" || occursOptionally(particle)));
   return isAbsent ? undefined : particle;
 };
 
@@ -53,7 +56,7 @@ export const ownParticle = (complexType: Element, definitions: Definitions) => {
 export const ownContent = (complexType: Element, definitions: Definitions): Content => {
   const holder = derivationOf(complexType) ?? complexType;
   const mixedOn = [holder.parentNode as Element, complexType].find((n) => n.hasAttribute("mixed"));
-  const particle = ownParticle(complexType, definitions);
+  const particle = ownParticle(complexType);
   const kind = mixedOn && isTrue(mixedOn, "mixed") ? "mixed" : particle ? "elements" : "empty";
   return { kind, isEmptiable: !particle || isEmptiable(particle, definitions) };
 };

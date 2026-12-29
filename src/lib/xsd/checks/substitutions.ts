@@ -2,7 +2,7 @@ import { Definitions, Type, localNameOf } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 
 /** An element that a declaration in a content model accepts. The type is undefined when it is not loaded. */
-interface Match {
+export interface Match {
   node: Element;
   namespace: string;
   type: Type;
@@ -37,6 +37,16 @@ export class Substitutions {
       this.matches.set(element, matches);
     }
     return matches;
+  }
+
+  /** The members of its substitution group that `block` leaves out, by namespace and name. */
+  blockedOf(element: Element): Set<string> {
+    const head = this.definitions.find("element", element);
+    const allowed = this.matchesOf(element);
+    const names = (head ? this.membersOf(head) : []).map(
+      (node) => `${this.definitions.namespaceOf(node)} ${localNameOf(node)}`,
+    );
+    return new Set(names.filter((name) => !allowed.has(name)));
   }
 
   private membersOf(head: Element): Element[] {

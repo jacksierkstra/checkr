@@ -1,8 +1,9 @@
 import { primitiveOf } from "@lib/xsd/utils/builtinBase.js";
 import {
   INTEGER_BOUNDS,
+  WhiteSpace,
   isValidBuiltinType,
-  normalizeValue,
+  normalizeSpace,
   whiteSpaceOf,
 } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { compareValues } from "@lib/xsd/utils/compareValues.js";
@@ -62,7 +63,7 @@ export const builtinType = (name: string): SimpleType => {
     list.facets.set("minLength", facet("1"));
     return list;
   }
-  const facets = new Map([["whiteSpace", facet(whiteSpaceOf({ type: name }) ?? "collapse")]]);
+  const facets = new Map([["whiteSpace", facet(whiteSpaceOf(name))]]);
   const bounds = INTEGER_BOUNDS.get(name);
   if (bounds) {
     facets.set("fractionDigits", facet("0", true));
@@ -79,11 +80,20 @@ export const builtinType = (name: string): SimpleType => {
   };
 };
 
-/** The value with its whitespace normalised by the type. */
+/** The member type of a union that a value belongs to: the first that accepts it (Datatypes 1.0, 2.5.1.3). */
+export const memberOf = (union: SimpleType, raw: string): SimpleType | undefined =>
+  union.parts.find((part) => part && accepts(part, raw));
+
+/** The value with its whitespace normalised by the type. In a union the member type that accepts it decides. */
 export const normalizeFor = (raw: string, type: SimpleType): string => {
-  const whiteSpace = type.facets.get("whiteSpace")?.value ?? "preserve";
-  return normalizeValue(raw, { whiteSpace: whiteSpace as "preserve" | "replace" | "collapse" });
+  if (type.variety !== "union")
+    return normalizeSpace(raw, type.facets.get("whiteSpace")?.value as WhiteSpace);
+  const member = memberOf(type, raw);
+  return member ? normalizeFor(raw, member) : raw;
 };
+
+/** The items of a normalised list. */
+export const itemsOf = (text: string): string[] => (text ? text.split(" ") : []);
 
 /** Digits that count for the digit facets: no sign, no leading or trailing zeros. */
 const digitsOf = (text: string): { total: number; fraction: number } => {
@@ -92,48 +102,150 @@ const digitsOf = (text: string): { total: number; fraction: number } => {
   return { total: intPart.replace(/^0+/, "").length + fraction, fraction };
 };
 
-/** Whether a value fits a facet. An order that is not certain counts as fitting. */
-const FITS: Record<string, (text: string, limit: string, type: SimpleType) => boolean> = {
-  length: (text, limit, { builtin }) => (valueLength(text, builtin) ?? +limit) === +limit,
-  minLength: (text, limit, { builtin }) => (valueLength(text, builtin) ?? +limit) >= +limit,
-  maxLength: (text, limit, { builtin }) => (valueLength(text, builtin) ?? +limit) <= +limit,
-  minInclusive: (text, limit, { primitive }) => (compareValues(text, limit, primitive) ?? 0) >= 0,
-  maxInclusive: (text, limit, { primitive }) => (compareValues(text, limit, primitive) ?? 0) <= 0,
-  minExclusive: (text, limit, { primitive }) => (compareValues(text, limit, primitive) ?? 1) > 0,
-  maxExclusive: (text, limit, { primitive }) => (compareValues(text, limit, primitive) ?? -1) < 0,
-  totalDigits: (text, limit) => digitsOf(text).total <= +limit,
-  fractionDigits: (text, limit) => digitsOf(text).fraction <= +limit,
+/** What is wrong with a value. The reason reads as "X must be ..., but found ...". */
+export interface ValueFault {
+  kind: "type" | "enumeration" | "pattern" | "range";
+  reason: string;
+  expected?: unknown;
+  actual?: unknown;
+}
+
+/** What each facet measures in a value, and what must hold for that. A length can be undefined: then it always fits. */
+interface Measure {
+  relation: string;
+  of(text: string, type: SimpleType): number | string | undefined;
+  /** Whether the order of what was measured and the limit is right. */
+  holds(order: number): boolean;
+}
+
+const isAtLeast = (order: number): boolean => order >= 0;
+const isAtMost = (order: number): boolean => order <= 0;
+
+const lengthOf = (text: string, { builtin }: SimpleType) => valueLength(text, builtin);
+
+/** The facets that count something. */
+const COUNTS: Record<string, Measure> = {
+  length: { relation: "a length of", of: lengthOf, holds: (order) => order === 0 },
+  minLength: { relation: "a minimum length of", of: lengthOf, holds: isAtLeast },
+  maxLength: { relation: "a maximum length of", of: lengthOf, holds: isAtMost },
+  totalDigits: {
+    relation: "a maximum number of digits of",
+    of: (text) => digitsOf(text).total,
+    holds: isAtMost,
+  },
+  fractionDigits: {
+    relation: "a maximum number of fraction digits of",
+    of: (text) => digitsOf(text).fraction,
+    holds: isAtMost,
+  },
 };
 
-const fitsVariety = (text: string, type: SimpleType): boolean => {
-  const fitsPart = (part: SimpleType | undefined, value: string) => !part || accepts(part, value);
-  if (type.variety === "atomic") return isValidBuiltinType(text, type.builtin);
-  if (type.variety === "union") return type.parts.some((member) => fitsPart(member, text));
-  return (text.match(/\S+/g) ?? []).every((item) => fitsPart(type.parts[0], item));
+/** The facets that limit the value itself. */
+const BOUNDS: Record<string, Omit<Measure, "of">> = {
+  minInclusive: { relation: "greater than or equal to", holds: isAtLeast },
+  maxInclusive: { relation: "less than or equal to", holds: isAtMost },
+  minExclusive: { relation: "greater than", holds: (order) => order > 0 },
+  maxExclusive: { relation: "less than", holds: (order) => order < 0 },
+};
+
+/** A value without a certain order, such as NaN, is outside every limit. */
+const facetFault = (
+  name: string,
+  limit: string,
+  text: string,
+  type: SimpleType,
+): ValueFault | undefined => {
+  const count = COUNTS[name];
+  if (count) {
+    const actual = count.of(text, type);
+    if (actual === undefined || count.holds(Number(actual) - Number(limit))) return undefined;
+    const noun = name.endsWith("ength") ? "length" : "number";
+    return {
+      kind: "range",
+      reason: `must have ${count.relation} ${limit}, but found ${noun} ${actual}`,
+      expected: Number(limit),
+      actual,
+    };
+  }
+  const bound = BOUNDS[name];
+  if (!bound) return undefined;
+  const order = compareValues(text, limit, type.primitive);
+  if (order !== undefined && bound.holds(order)) return undefined;
+  return {
+    kind: "range",
+    reason: `must have a value ${bound.relation} ${limit}, but found ${text}`,
+    expected: limit,
+    actual: text,
+  };
+};
+
+/** What is wrong with a value besides its facets. */
+const typeFaults = (text: string, raw: string, type: SimpleType): ValueFault[] => {
+  const fault = (reason: string, expected: string, actual: string): ValueFault[] => [
+    { kind: "type", reason, expected, actual },
+  ];
+  if (type.variety === "atomic")
+    return isValidBuiltinType(text, type.builtin)
+      ? []
+      : fault(`must be a valid ${type.builtin}, but found "${text}"`, type.builtin, text);
+  if (type.variety === "union")
+    return type.parts.some((part) => !part || accepts(part, raw))
+      ? []
+      : fault(`must fit a member type of its union, but found "${text}"`, "a member type", text);
+  const [item] = type.parts;
+  return itemsOf(text)
+    .filter((value) => item && !accepts(item, value))
+    .flatMap((value) => fault(`must be a list, in which "${value}" does not fit`, "a list", value));
 };
 
 /** Whether two values of the type are the same one. A value of a type that is not known is only equal as text. */
 export const isSame = (type: SimpleType | undefined, first: string, second: string): boolean => {
   if (!type) return first === second;
+  if (type.variety === "union") {
+    const [member, other] = [memberOf(type, first), memberOf(type, second)];
+    if (!member || !other) return first === second;
+    const isComparable = member.variety === "atomic" && other.variety === "atomic";
+    if (member !== other && !(isComparable && member.primitive === other.primitive)) return false;
+    return isSame(member, normalizeFor(first, member), normalizeFor(second, other));
+  }
   const [a, b] = [normalizeFor(first, type), normalizeFor(second, type)];
-  if (type.variety === "atomic") return compareValues(a, b, type.primitive) === 0;
-  if (type.variety === "union")
-    return type.parts.some((part) =>
-      part ? accepts(part, a) && accepts(part, b) && isSame(part, a, b) : a === b,
-    );
-  const [items, others] = [a.split(" "), b.split(" ")];
+  if (type.variety === "atomic") {
+    const isComparable = [a, b].every((text) => isValidBuiltinType(text, type.primitive));
+    return isComparable ? compareValues(a, b, type.primitive) === 0 : a === b;
+  }
+  const [items, others] = [itemsOf(a), itemsOf(b)];
   return (
     items.length === others.length && items.every((x, i) => isSame(type.parts[0], x, others[i]))
   );
 };
 
-/** Whether the value is one of the type. */
-export const accepts = (type: SimpleType, raw: string): boolean => {
+/** What is wrong with a value of the type. The only check of a simple value, for a document and for a schema. */
+export const faultsOf = (type: SimpleType, raw: string): ValueFault[] => {
   const text = normalizeFor(raw, type);
-  return (
-    fitsVariety(text, type) &&
-    [...type.facets].every(([name, { value }]) => FITS[name]?.(text, value, type) ?? true) &&
-    type.patterns.every((step) => step.some((pattern) => patternToRegExp(pattern).test(text))) &&
-    (type.enumeration?.some((value) => isSame(type, value, text)) ?? true)
-  );
+  const wrongType = typeFaults(text, raw, type);
+  const isReadable = type.variety !== "atomic" || wrongType.length === 0;
+  const faults: ValueFault[] = [];
+  const { enumeration, patterns, facets } = type;
+  if (isReadable && enumeration && !enumeration.some((value) => isSame(type, value, raw)))
+    faults.push({
+      kind: "enumeration",
+      reason: `must be one of [${enumeration.join(", ")}], but found "${text}"`,
+      expected: enumeration,
+      actual: text,
+    });
+  for (const step of patterns.filter((s) => !s.some((p) => patternToRegExp(p).test(text))))
+    faults.push({
+      kind: "pattern",
+      reason: `must match pattern "${step.join("|")}", but found "${text}"`,
+      expected: step.join("|"),
+      actual: text,
+    });
+  for (const [name, { value }] of isReadable ? facets : []) {
+    const fault = facetFault(name, value, text, type);
+    if (fault) faults.push(fault);
+  }
+  return [...faults, ...wrongType];
 };
+
+/** Whether the value is one of the type. */
+export const accepts = (type: SimpleType, raw: string): boolean => faultsOf(type, raw).length === 0;

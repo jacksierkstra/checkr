@@ -91,11 +91,11 @@ const translateToken = (token: string, rest: string[]): string => {
   return set ? `[${set}]` : token;
 };
 
-/**
- * The regular expression for an XSD pattern (Datatypes, appendix F). It matches the whole value.
- * Throws a SyntaxError for a pattern that XSD does not allow.
- */
-export const patternToRegExp = (pattern: string): RegExp => {
+/** A schema uses a pattern for every value of its type. Limited, because one process can read many schemas. */
+const COMPILED = new Map<string, RegExp>();
+const MAX_COMPILED = 500;
+
+const compile = (pattern: string): RegExp => {
   const tokens = pattern.match(TOKENS) ?? [];
   const unknown = tokens.find((t) => t.startsWith("\\") && !ESCAPE.test(t) && !blockChars(t));
   if (unknown) throw new SyntaxError(`Unknown escape ${unknown}`);
@@ -103,4 +103,18 @@ export const patternToRegExp = (pattern: string): RegExp => {
   while (tokens.length > 0) source += translateToken(tokens.shift()!, tokens);
   // Compiled on its own first: the group around it would make `a)(b` correct
   return new RegExp(`^(?:${new RegExp(source, "u").source})$`, "u");
+};
+
+/**
+ * The regular expression for an XSD pattern (Datatypes, appendix F). It matches the whole value.
+ * Throws a SyntaxError for a pattern that XSD does not allow.
+ */
+export const patternToRegExp = (pattern: string): RegExp => {
+  let expression = COMPILED.get(pattern);
+  if (!expression) {
+    expression = compile(pattern);
+    if (COMPILED.size >= MAX_COMPILED) COMPILED.clear();
+    COMPILED.set(pattern, expression);
+  }
+  return expression;
 };

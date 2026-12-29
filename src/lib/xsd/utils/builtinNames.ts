@@ -23,12 +23,19 @@ export const FACET_NAMES = new Set(
 /** The attributes of a schema that name a type. */
 const TYPE_ATTRIBUTES = ["type", "base", "itemType", "memberTypes"];
 
+const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
+
+/** Replaces `xs` where that stands for another namespace than that of XSD. */
+const OWN_PREFIX = "_xs";
+
 /** Any prefix may stand for the XSD namespace, and `xs` may stand for another one. */
 const withXsPrefix = (qname: string, node: Element): string => {
   const [localName, prefix = ""] = qname.split(":").reverse();
   const namespace = node.lookupNamespaceURI(prefix);
   if (namespace === XSD_NAMESPACE) return `xs:${localName}`;
-  return namespace && prefix === "xs" ? localName : qname;
+  if (!namespace || prefix !== "xs") return qname;
+  node.setAttributeNS(XMLNS_NAMESPACE, `xmlns:${OWN_PREFIX}`, namespace);
+  return `${OWN_PREFIX}:${localName}`;
 };
 
 /** Rewrites the type names in a parsed schema, so that `xs:` marks the built-in types and nothing else. */

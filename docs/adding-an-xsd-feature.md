@@ -1,41 +1,32 @@
 # How to add support for a new XSD feature
 
-This is the most common change to this codebase. Follow these steps in order:
+There is one model of a schema, and nothing is expanded or copied ([ADR-035](./adr/ADR-035-one-schema-model.md)). Follow these steps in order.
 
-**1. Add fields to the schema types** (`src/lib/types/xsd.ts`)  
-Add any new properties to `XSDElement`, `XSDRestriction`, `XSDExtension`, or introduce a new interface if needed. This is the source of truth for what the library understands.
+**1. Allow it in the schema** (`src/lib/xsd/checks/shapes.ts`)
+The table lists each XSD element with its attributes and children. What is not in it is `SCHEMA_INVALID`.
 
-**2. Add an XSD parsing step** (`src/lib/xsd/pipeline/steps/`)  
-Create a new class implementing `PipelineStep<Element, Partial<XSDElement>>`. The `execute` method receives a raw DOM `Element` and must return **only the fields it is responsible for** as a `Partial<XSDElement>`. Do not return a full object. Register a step that reads a `complexType` in `complexTypeSteps` (`src/lib/xsd/pipeline/steps/inlineType.ts`), which runs for global and nested elements. Add any other step to the list in the `XSDPipelineParserImpl` constructor; it runs only for top-level schema nodes.
+**2. Read it where it belongs** (`src/lib/xsd/checks/`)
 
-**3. Add a validation step if needed** (`src/lib/validator/pipeline/steps/`)  
-If the new feature requires runtime validation, create a function matching `NodeValidationStep = (node: Element, schema: XSDElement) => ValidationError[]` or `GlobalValidationStep = (nodes: Element[], schema: XSDElement) => ValidationError[]`. Register node-level steps in `ValidatorImpl`'s `nodePipeline`, occurrence-style steps in `globalPipeline`.
+| The feature is about | Module |
+| --- | --- |
+| What a name refers to, or what a type derives from | `definitions.ts` |
+| A simple type: facets, lists, unions | `simpleType.ts`: `SimpleTypes` builds the type, `faultsOf` checks a value |
+| The attributes of a type | `attributeUses.ts` |
+| Child elements and `xs:any` | `particles.ts` |
+| Substitution groups | `substitutions.ts` |
 
-> **Document-level steps** (signature `(xmlDoc: XMLDocument, schema: XSDSchema) => ValidationError[]`) sit outside both pipelines and are called directly in `ValidatorImpl.validate()`. `validateRootElements`, `validateIdentityConstraints` and `validateIdSemantics` use this pattern. Introduce a new document-level function only if the check genuinely needs the full document root and the entire `XSDSchema` — most new validation rules belong in the node or global pipeline instead.
+Each reads the schema document when asked, and remembers the answer. A name can be missing because its schema is not loaded
+(ADR-009): the result is then `undefined`, and nothing is checked.
 
-Each function must return `ValidationError[]` — never `string[]`, never `void`. Use a structured `code` from `ValidationErrorCode` and populate `element`, `expected`, and `actual` where applicable. Example:
+**3. Check the schema**
+Write a function that returns a `ValidationError[]` with the code `SCHEMA_INVALID`, and call it from `XSDParserImpl` (`src/lib/xsd/parser.ts`). The
+order there matters: later checks rely on the earlier ones.
 
-```ts
-import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
+**4. Check the document** (`src/lib/validator/`)
+A new facet or type needs nothing here: `faultsOf` covers elements and attributes. For the rest, see
+[how a document is validated](./type-system.md#how-a-document-is-validated). Use a `code` from `ValidationErrorCode`, and set `element`,
+`expected` and `actual` where they apply.
 
-export const validateMyFeature: NodeValidationStep = (node, schema) => {
-  const errors: ValidationError[] = [];
-  // ...
-  errors.push({
-    code: "TYPE_MISMATCH",
-    message: `Element <${schema.name}> must be X, but found "${node.textContent}".`,
-    element: schema.name,
-    expected: "X",
-    actual: node.textContent,
-  });
-  return errors;
-};
-```
-
-**4. Update the resolver if the feature involves type references**  
-Use this rule to decide:
-- If the feature is a **new form of type inheritance** (e.g., `xs:union`): add a new module + interface pair in `src/lib/xsd/resolvers/modules/`, following the pattern in `interfaces.ts`.
-- If the feature **extends existing inheritance behaviour** (e.g., a new property on `xs:extension`): update the relevant existing module behind its existing interface.
-
-**5. Write a co-located test file**  
-Place `yourFeature.test.ts` next to `yourFeature.ts`. Use inline XML/XSD strings — no fixture files. Tests must be self-contained and avoid file I/O so the test suite runs identically in Node.js and browser environments.
+**5. Write tests**
+Place `yourFeature.test.ts` next to the module, and test through `Checkr.validate` with inline XML and XSD.
+Then run the W3C suite: `node scripts/agent-check.mjs conformance`.

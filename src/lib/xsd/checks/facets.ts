@@ -9,7 +9,7 @@ import {
   unionOf,
 } from "@lib/xsd/checks/simpleType.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { directChildElements } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { FACET_NAMES } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 import { compareValues } from "@lib/xsd/utils/compareValues.js";

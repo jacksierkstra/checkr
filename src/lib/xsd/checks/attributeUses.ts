@@ -8,21 +8,23 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
+import { exclusionOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import {
   AttributeWildcard,
   PROCESS_STRENGTH,
+  ProcessContents,
+  allowsAttribute,
   extendWildcard,
-  includesNamespace,
   intersectWildcards,
   isWithin,
   namespaceConstraintOf,
 } from "@lib/xsd/utils/attributeWildcard.js";
 
 /** The attributes of a type or attribute group (Structures 1.0, 3.4.2). */
-interface Attributes {
+export interface Attributes {
   /** The xs:attribute nodes by namespace and name; one that is declared twice is there once. */
   uses: Map<string, Element>;
   /** The names that a restriction leaves out. */
@@ -34,17 +36,19 @@ interface Attributes {
 
 const isRequired = (use: Element): boolean => tokensOf(use, "use")[0] === "required";
 
-const wildcardOf = (node: Element): AttributeWildcard => ({
+const wildcardOf = (node: Element, definitions: Definitions): AttributeWildcard => ({
   allowAnyAttribute: true,
   anyAttributeProcessContents: (tokensOf(node, "processContents")[0] ??
-    "strict") as keyof typeof PROCESS_STRENGTH,
+    "strict") as ProcessContents,
   anyAttributeNamespace: namespaceConstraintOf(node),
+  excludes: exclusionOf(node, definitions),
 });
 
 const processedAs = ({ anyAttributeProcessContents = "strict" }: AttributeWildcard): number =>
   PROCESS_STRENGTH[anyAttributeProcessContents];
 
-class AttributeChecker {
+/** Finds the attributes of each type, and reports what is wrong with those that it read. */
+export class AttributeUses {
   /** One error for each node: a type can get the same attribute in more than one way. */
   readonly errors = new Map<Element, ValidationError>();
   private known = new Map<Element, Attributes>();
@@ -56,7 +60,10 @@ class AttributeChecker {
 
   attributesOf(owner: Type): Attributes {
     if (typeof owner !== "object" || owner.localName === "simpleType") {
-      const wildcard = owner === "xs:anyType" ? { allowAnyAttribute: true } : {};
+      const wildcard: AttributeWildcard =
+        owner === "xs:anyType"
+          ? { allowAnyAttribute: true, anyAttributeProcessContents: "lax" }
+          : {};
       return { uses: new Map(), prohibited: new Set(), wildcard, isKnown: owner !== undefined };
     }
     let attributes = this.known.get(owner);
@@ -119,7 +126,7 @@ class AttributeChecker {
         if (tokensOf(child, "use")[0] === "prohibited") result.prohibited.add(key);
         else this.add(result, [[key, child]]);
       } else if (child.localName === "anyAttribute") {
-        wildcards.unshift(wildcardOf(child)); // Its processContents wins from that of a group
+        wildcards.unshift(wildcardOf(child, this.definitions)); // Its processContents wins from that of a group
       } else if (child.localName === "attributeGroup") {
         const group = this.attributesOf(this.definitions.find("attributeGroup", child));
         this.add(result, group.uses);
@@ -171,10 +178,8 @@ class AttributeChecker {
   /** Why a restriction may not have an attribute; `replaced` is the one of the base with its name. */
   private useFault(use: Element, replaced: Element | undefined, base: Attributes) {
     if (!replaced) {
-      const { allowAnyAttribute, anyAttributeNamespace } = base.wildcard;
-      const isAllowed =
-        allowAnyAttribute &&
-        includesNamespace(anyAttributeNamespace, this.definitions.namespaceOf(use));
+      const namespace = this.definitions.namespaceOf(use);
+      const isAllowed = allowsAttribute(base.wildcard, namespace, localNameOf(use));
       return isAllowed || !base.isKnown ? undefined : "is not an attribute of the base type";
     }
     if (isRequired(replaced) && !isRequired(use)) return "must be required, as in the base type";
@@ -193,13 +198,13 @@ class AttributeChecker {
 
 /** Reports attributes that a type has twice, and those that a restriction may not have. Needs valid fixed values. */
 export const checkAttributes = (
-  definitions: Definitions,
-  simpleTypes: SimpleTypes,
+  { nodes }: Definitions,
+  attributeUses: AttributeUses,
 ): ValidationError[] => {
-  const checker = new AttributeChecker(definitions, simpleTypes);
-  for (const node of definitions.nodes) {
-    if (node.localName === "attribute") checker.checkReference(node);
-    else if (/^(complexType|attributeGroup)$/.test(node.localName)) checker.attributesOf(node);
+  for (const node of nodes) {
+    if (node.localName === "attribute") attributeUses.checkReference(node);
+    else if (/^(complexType|attributeGroup)$/.test(node.localName))
+      attributeUses.attributesOf(node);
   }
-  return [...checker.errors.values()];
+  return [...attributeUses.errors.values()];
 };

@@ -7,6 +7,7 @@ import {
   occursNever,
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
+import { ProcessContents } from "@lib/xsd/utils/attributeWildcard.js";
 
 /** A part of a content model in document order, with the group that an xs:group refers to in its place. */
 export interface Particle {
@@ -23,6 +24,12 @@ const occursOf = (node: Element, attribute: string): number => {
   const [value = "1"] = tokensOf(node, attribute);
   return value === "unbounded" ? Infinity : Number(value);
 };
+
+/** How an xs:any validates what it accepts. An extension of xs:anyType inherits a lax one, without a node of its own. */
+export const processContentsOf = (wildcard: Element): ProcessContents =>
+  wildcard.localName === "any"
+    ? ((tokensOf(wildcard, "processContents")[0] ?? "strict") as ProcessContents)
+    : "lax";
 
 /** The particle that a node in a content model stands for; undefined when it never occurs. */
 export const particleOf = (node: Element, definitions: Definitions): Particle | undefined => {
@@ -46,7 +53,7 @@ export const particleOf = (node: Element, definitions: Definitions): Particle | 
 /** The content model of a type with what an extension inherits; undefined without child elements. */
 export const contentModelOf = (type: Type, definitions: Definitions): Particle | undefined => {
   if (typeof type !== "object" || type.localName !== "complexType") return undefined;
-  const node = ownParticle(type, definitions);
+  const node = ownParticle(type);
   const own = node && particleOf(node, definitions);
   const derivation = derivationOf(type);
   if (derivation?.localName !== "extension") return own;

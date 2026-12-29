@@ -1,6 +1,6 @@
 # ADR-003: Pipeline pattern for XSD parsing
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-035](./ADR-035-one-schema-model.md)
 
 ---
 

@@ -1,4 +1,3 @@
-import { XSDFacets } from "@lib/types/xsd.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 type LexicalCheck = (value: string) => boolean;
@@ -122,15 +121,10 @@ const BUILTIN_TYPES = new Map<string, LexicalCheck>([
   ["xs:anyURI", isAnything],
 ]);
 
-/** Whether the digit facets apply to the given XSD built-in type. */
-export function isNumericType(type: string): boolean {
-  return NUMERIC_TYPES.has(type);
-}
-
 /**
  * Checks whether a string value is valid for the given XSD built-in type. The only lexical rules for
  * built-in types: elements and attributes both use them. Any value fits an unknown type or xs:string.
- * The value must have gone through `normalizeValue`.
+ * The value must have gone through `normalizeSpace`.
  */
 export function isValidBuiltinType(value: string, type: string): boolean {
   return BUILTIN_TYPES.get(type)?.(value) ?? true;
@@ -141,7 +135,7 @@ export function isBuiltinType(name: string): boolean {
   return BUILTIN_TYPES.has(name) || name in WHITE_SPACE;
 }
 
-type WhiteSpace = NonNullable<XSDFacets["whiteSpace"]>;
+export type WhiteSpace = "preserve" | "replace" | "collapse";
 
 /** The built-in types that do not collapse whitespace. */
 const WHITE_SPACE: Record<string, WhiteSpace> = {
@@ -151,32 +145,12 @@ const WHITE_SPACE: Record<string, WhiteSpace> = {
   "xs:normalizedString": "replace",
 };
 
-/** What decides how a value is read; an element and an attribute declaration both have it. */
-interface ValueType extends XSDFacets {
-  type?: string;
-  measuredAs?: string;
-  listItemType?: string;
-}
+/** The whitespace rule of a built-in type. */
+export const whiteSpaceOf = (type: string): WhiteSpace => WHITE_SPACE[type] ?? "collapse";
 
-/** The whitespace rule of a type; undefined when the type is not known. */
-export function whiteSpaceOf(schema: ValueType): WhiteSpace | undefined {
-  if (schema.listItemType) return "collapse";
-  if (schema.whiteSpace) return schema.whiteSpace;
-  const type = schema.measuredAs ?? schema.type ?? "xs:anyType";
-  return WHITE_SPACE[type] ?? (BUILTIN_TYPES.has(type) ? "collapse" : undefined);
-}
-
-/** The value with its whitespace normalised by the rule of its type (Datatypes 1.0, 4.3.6). */
-export function normalizeValue(raw: string, schema: ValueType): string {
-  switch (whiteSpaceOf(schema)) {
-    case "preserve":
-      return raw;
-    case "replace":
-      return raw.replace(/[\t\n\r]/g, " ");
-    case "collapse":
-      return raw.replace(/[ \t\n\r]+/g, " ").replace(/^ | $/g, "");
-    default:
-      // A named type that was not resolved: its rule is unknown
-      return raw.trim();
-  }
-}
+/** The value with its whitespace normalised by a rule (Datatypes 1.0, 4.3.6). */
+export const normalizeSpace = (raw: string, rule: WhiteSpace): string => {
+  if (rule === "preserve") return raw;
+  if (rule === "replace") return raw.replace(/[\t\n\r]/g, " ");
+  return raw.replace(/[ \t\n\r]+/g, " ").replace(/^ | $/g, "");
+};

@@ -1,13 +1,20 @@
-import { XSDElement } from "@lib/types/xsd.js";
-
-/** The `anyAttribute*` fields of an element: absent without a wildcard, `allowAnyAttribute: false` when it allows nothing. */
-export type AttributeWildcard = Pick<
-  XSDElement,
-  "allowAnyAttribute" | "anyAttributeProcessContents" | "anyAttributeNamespace"
->;
-
 /** How strictly a wildcard checks what it allows, by its `processContents`. */
 export const PROCESS_STRENGTH = { skip: 0, lax: 1, strict: 2 };
+
+export type ProcessContents = keyof typeof PROCESS_STRENGTH;
+
+/** Says something about a namespace and a local name. */
+export type NameTest = (namespace: string, localName: string) => boolean;
+
+/** Without fields there is no wildcard; with `allowAnyAttribute: false` there is one that allows nothing. */
+export interface AttributeWildcard {
+  allowAnyAttribute?: boolean;
+  anyAttributeProcessContents?: ProcessContents;
+  /** Allows every namespace when it is undefined. */
+  anyAttributeNamespace?: string;
+  /** The names in those namespaces that it does not allow. */
+  excludes?: NameTest;
+}
 
 const tokensOf = (constraint: string): string[] => constraint.split(/\s+/).filter(Boolean);
 
@@ -37,6 +44,16 @@ export const includesNamespace = (constraint: string | undefined, ns?: string | 
     return ns === token;
   });
 
+/** Whether a wildcard allows an attribute. */
+export const allowsAttribute = (
+  { allowAnyAttribute, anyAttributeNamespace, excludes }: AttributeWildcard,
+  namespace: string,
+  localName: string,
+): boolean =>
+  Boolean(allowAnyAttribute) &&
+  includesNamespace(anyAttributeNamespace, namespace) &&
+  !excludes?.(namespace, localName);
+
 /** Structures 1.0, 3.10.6. One schema has one target namespace, so two ##other are always the same. */
 export const intersect = (a?: string, b?: string): string | undefined => {
   if (a === undefined || a === b) return b;
@@ -55,20 +72,28 @@ export const intersectWildcards = (wildcards: AttributeWildcard[]): AttributeWil
     allowAnyAttribute: namespace !== "",
     anyAttributeProcessContents: wildcards[0].anyAttributeProcessContents,
     anyAttributeNamespace: namespace,
+    excludes: wildcards.some(({ excludes }) => excludes)
+      ? (...name) => wildcards.some(({ excludes }) => excludes?.(...name))
+      : undefined,
   };
 };
 
 /** The wildcard of an extension: it allows what its own or that of its base allows (Structures 1.0, 3.4.2). */
-export const extendWildcard = (own: AttributeWildcard, base: AttributeWildcard) => {
-  const { allowAnyAttribute, anyAttributeProcessContents, anyAttributeNamespace } =
-    own.allowAnyAttribute || base.allowAnyAttribute === undefined ? own : base;
-  const namespaces = [own.anyAttributeNamespace, base.anyAttributeNamespace];
+export const extendWildcard = (
+  own: AttributeWildcard,
+  base: AttributeWildcard,
+): AttributeWildcard => {
   const both = own.allowAnyAttribute && base.allowAnyAttribute;
-  const union = namespaces.includes(undefined) ? undefined : namespaces.join(" ");
+  if (!both) return own.allowAnyAttribute || base.allowAnyAttribute === undefined ? own : base;
+  const namespaces = [own.anyAttributeNamespace, base.anyAttributeNamespace];
   return {
-    allowAnyAttribute,
-    anyAttributeProcessContents,
-    anyAttributeNamespace: both ? union : anyAttributeNamespace,
+    allowAnyAttribute: true,
+    anyAttributeProcessContents: own.anyAttributeProcessContents,
+    anyAttributeNamespace: namespaces.includes(undefined) ? undefined : namespaces.join(" "),
+    excludes:
+      own.excludes || base.excludes
+        ? (...name) => !allowsAttribute(own, ...name) && !allowsAttribute(base, ...name)
+        : undefined,
   };
 };
 

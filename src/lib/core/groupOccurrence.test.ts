@@ -22,13 +22,13 @@ describe("the occurrence of an element in a group", () => {
     ["", 'maxOccurs="2"', "<r><c/><c/><c/></r>", [OCCURRENCE]],
     ["", 'maxOccurs="unbounded"', "<r><c/><c/><d/></r>", []],
     ["", "", "<r/>", [REQUIRED]],
-    ["", 'minOccurs="2" maxOccurs="2"', "<r><c/></r>", [REQUIRED, OCCURRENCE]],
+    ["", 'minOccurs="2" maxOccurs="2"', "<r><c/></r>", [REQUIRED]],
     ['minOccurs="0"', "", "<r/>", []],
     ['minOccurs="0"', "", "<r><c/><c/></r>", [OCCURRENCE]],
     ['maxOccurs="2"', 'maxOccurs="2"', "<r><c/><c/><c/><c/></r>", []],
     ['maxOccurs="2"', 'maxOccurs="2"', "<r><c/><c/><c/><c/><c/></r>", [OCCURRENCE]],
     ['maxOccurs="unbounded"', "", "<r><c/><c/><c/></r>", []],
-    ['minOccurs="0" maxOccurs="0"', 'maxOccurs="unbounded"', "<r><c/></r>", [OCCURRENCE]],
+    ['minOccurs="0" maxOccurs="0"', 'maxOccurs="unbounded"', "<r><c/></r>", ["UNEXPECTED_ELEMENT"]],
   ])("reference '%s', element '%s': %s gives %j", (reference, occurrence, xml, expected) => {
     const group = `<xs:element name="c" ${occurrence}/>${OPTIONAL_D}`;
     expect(codes(xml, group, groupRef(reference))).toEqual(expected);

@@ -33,7 +33,7 @@ const startOfDay = (year: number, month: number, day: number): number => {
 };
 
 /** What makes a value of the other date and time types the start of an xs:dateTime. */
-const TO_DATE_TIME = new Map<string, (text: string) => string>([
+export const TO_DATE_TIME = new Map<string, (text: string) => string>([
   ["xs:dateTime", (text) => text],
   ["xs:date", (text) => text],
   ["xs:gYearMonth", (text) => text],
@@ -47,7 +47,7 @@ const TO_DATE_TIME = new Map<string, (text: string) => string>([
 const DATE_TIME =
   /^(-?\d+)(?:-(\d\d)(?:-(\d\d)(?:T(\d\d):(\d\d):([\d.]+))?)?)?(?:(Z)|([+-])(\d\d):(\d\d))?$/;
 
-const parseDateTime = (text: string): { seconds: number; hasTimezone: boolean } => {
+export const parseDateTime = (text: string): { seconds: number; hasTimezone: boolean } => {
   const [, year, month = 1, day = 1, hours = 0, minutes = 0, seconds = 0, utc, sign, ...zone] =
     DATE_TIME.exec(text) ?? [];
   const offset = sign ? Number(`${sign}1`) * (Number(zone[0]) * 3600 + Number(zone[1]) * 60) : 0;
@@ -69,7 +69,7 @@ const compareDateTimes = (a: string, b: string): Order => {
 const DURATION =
   /^(-)?P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?)?$/;
 
-const parseDuration = (text: string): { months: number; seconds: number } => {
+export const parseDuration = (text: string): { months: number; seconds: number } => {
   const [, minus, ...parts] = DURATION.exec(text) ?? [];
   const [years, months, days, hours, minutes, seconds] = parts.map((part) => Number(part ?? 0));
   const sign = minus ? -1 : 1;
@@ -104,12 +104,16 @@ const compareFloats = (a: string, b: string, round: (value: number) => number): 
   return first < second ? -1 : first > second ? 1 : undefined;
 };
 
+const isTrue = (text: string): boolean => text === "true" || text === "1";
+
 /** The order of two normalised, valid values of a primitive type (Datatypes 1.0, 3.2). */
 export const compareValues = (a: string, b: string, primitive: string): Order => {
   if (a === b) return 0;
   switch (primitive) {
     case "xs:decimal":
       return compareDecimals(a, b);
+    case "xs:boolean":
+      return isTrue(a) === isTrue(b) ? 0 : undefined;
     case "xs:float":
       return compareFloats(a, b, Math.fround);
     case "xs:double":

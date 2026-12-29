@@ -1,7 +1,7 @@
 import { Checkr } from "@lib/core/main";
 
 const MISSING = "MISSING_REQUIRED_ELEMENT";
-const OCCURRENCE = "OCCURRENCE_VIOLATION";
+const UNEXPECTED = "UNEXPECTED_ELEMENT";
 const ORDER = "SEQUENCE_VIOLATION";
 const OPTIONAL = 'minOccurs="0"';
 const TWICE = 'maxOccurs="2"';
@@ -34,13 +34,13 @@ describe("a group reference with its own occurrence", () => {
     [TWICE, "c d c d", []],
     [TWICE, "c c d d", [ORDER]],
     [TWICE, "c d c", [MISSING]],
-    [TWICE, "", [OCCURRENCE]],
+    [TWICE, "", [MISSING, MISSING]],
     [OPTIONAL, "c", [MISSING]],
     [OPTIONAL, "d", [MISSING]],
     [OPTIONAL, "", []],
     [OPTIONAL, "c d", []],
-    [EXACTLY_TWO, "c d", [OCCURRENCE]],
-    ['minOccurs="0" maxOccurs="0"', "c d", [OCCURRENCE]],
+    [EXACTLY_TWO, "c d", [MISSING, MISSING]],
+    ['minOccurs="0" maxOccurs="0"', "c d", [UNEXPECTED, UNEXPECTED]],
   ])("%s: '%s' gives %j, as the sequence does inline", (occurrence, children, expected) => {
     const base = (content: string): string =>
       `<xs:complexType name="Base">${content}</xs:complexType>`;

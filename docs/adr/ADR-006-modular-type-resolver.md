@@ -1,6 +1,6 @@
 # ADR-006: Modular, interface-backed type resolver
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-035](./ADR-035-one-schema-model.md)
 
 ---
 

@@ -9,7 +9,7 @@ import {
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
-import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
+import { Particle, contentModelOf, processContentsOf } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import {
@@ -17,13 +17,9 @@ import {
   isWithin,
   namespaceConstraintOf,
 } from "@lib/xsd/utils/attributeWildcard.js";
+import { sum, times } from "@lib/xsd/utils/occurrence.js";
 
 type Range = Pick<Particle, "min" | "max">;
-
-const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);
-
-/** Without this, 0 times unbounded would not be a number. */
-const times = (a: number, b: number): number => (a === 0 || b === 0 ? 0 : a * b);
 
 /** How many elements a particle can match (Structures 1.0, 3.8.6: Effective Total Range). */
 const totalRangeOf = ({ kind, min, max, parts }: Particle): Range => {
@@ -204,11 +200,8 @@ class Restrictions {
 }
 
 /** How strictly a wildcard checks. What an extension of xs:anyType inherits is no xs:any, and allows all. */
-const strengthOf = (wildcard: Element): number => {
-  if (wildcard.localName !== "any") return PROCESS_STRENGTH.skip;
-  const [processContents = "strict"] = tokensOf(wildcard, "processContents");
-  return PROCESS_STRENGTH[processContents as keyof typeof PROCESS_STRENGTH];
-};
+const strengthOf = (wildcard: Element): number =>
+  wildcard.localName === "any" ? PROCESS_STRENGTH[processContentsOf(wildcard)] : 0;
 
 /** Reports each restriction of complex content that allows what its base does not. Needs content that is not ambiguous. */
 export const checkRestrictions = (

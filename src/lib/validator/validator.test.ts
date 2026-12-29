@@ -1,13 +1,13 @@
 import { Validator, ValidatorImpl } from "@lib/validator/validator";
 import { XMLParserImpl } from "@lib/xml/parser";
-import { XSDPipelineParserImpl } from "@lib/xsd/pipeline/parser";
+import { XSDParserImpl } from "@lib/xsd/parser";
 
 describe("Validator", () => {
   let validator: Validator;
 
   beforeAll(() => {
     const xmlParser = new XMLParserImpl();
-    const xsdParser = new XSDPipelineParserImpl(xmlParser);
+    const xsdParser = new XSDParserImpl(xmlParser);
     validator = new ValidatorImpl(xmlParser, xsdParser);
   });
 

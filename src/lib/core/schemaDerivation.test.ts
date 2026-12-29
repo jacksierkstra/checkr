@@ -62,7 +62,7 @@ describe("a declaration that leads back to itself", () => {
     expect(mistakes(body)).toEqual([]);
   });
 
-  it("keeps PARSE_ERROR for a correct group that is not supported", () => {
+  it("is accepted as a group that contains itself through an element", () => {
     const loop = group(
       "a",
       sequence(
@@ -70,7 +70,7 @@ describe("a declaration that leads back to itself", () => {
       ),
     );
     const user = `<xs:element name="u"><xs:complexType>${groupRef("a")}</xs:complexType></xs:element>`;
-    expect(mistakes(loop + user)).toEqual(["PARSE_ERROR"]);
+    expect(mistakes(loop + user)).toEqual([]);
   });
 });
 

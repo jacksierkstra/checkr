@@ -1,6 +1,6 @@
 # ADR-004: Pipeline pattern for validation
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-035](./ADR-035-one-schema-model.md)
 
 ---
 

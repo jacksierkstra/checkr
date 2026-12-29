@@ -1,13 +1,68 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { XSDSchema } from "@lib/types/xsd.js";
+import { XMLDocument } from "@lib/types/xml.js";
+import { XMLParser } from "@lib/xml/parser.js";
+import { AttributeUses, checkAttributes } from "@lib/xsd/checks/attributeUses.js";
+import { checkContentModels } from "@lib/xsd/checks/contentModels.js";
+import { checkCycles } from "@lib/xsd/checks/cycles.js";
+import { Definitions } from "@lib/xsd/checks/definitions.js";
+import { checkDerivations } from "@lib/xsd/checks/derivation.js";
+import { SimpleTypes, checkFacets } from "@lib/xsd/checks/facets.js";
+import { checkIdentityConstraints } from "@lib/xsd/checks/identityConstraints.js";
+import { checkNames } from "@lib/xsd/checks/names.js";
+import { checkNotations } from "@lib/xsd/checks/notations.js";
+import { checkRestrictions } from "@lib/xsd/checks/restrictions.js";
+import { checkStructure } from "@lib/xsd/checks/structure.js";
+import { Substitutions } from "@lib/xsd/checks/substitutions.js";
+import { checkDeclarations } from "@lib/xsd/checks/values.js";
+import { Schema } from "@lib/xsd/schema.js";
+import { normalizeBuiltinNames } from "@lib/xsd/utils/builtinNames.js";
+import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
 
 export interface XSDParser {
   /** Throws a SchemaInvalidError for a schema that breaks a rule of XSD, and another Error for one that cannot be read. */
-  parse(xsd: string): XSDSchema;
+  parse(xsd: string): Schema;
 }
 
 export class SchemaInvalidError extends Error {
   constructor(readonly errors: ValidationError[]) {
     super(errors.map(({ message }) => message).join("\n"));
+  }
+}
+
+const throwIfAny = (...found: ValidationError[][]): void => {
+  const errors = found.flat();
+  if (errors.length > 0) throw new SchemaInvalidError(errors);
+};
+
+export class XSDParserImpl implements XSDParser {
+  constructor(private xmlParser: XMLParser) {}
+
+  parse(xsd: string): Schema {
+    const doc = this.xmlParser.parse(xsd);
+    if (!doc.documentElement) throw new Error("Invalid XML: No document element found.");
+    removeExcludedNodes(doc);
+    return this.read(doc);
+  }
+
+  /** Throws the mistakes in the schema (ADR-034). Each group of checks relies on it that those before found nothing. */
+  private read(doc: XMLDocument): Schema {
+    const root = doc.documentElement;
+    throwIfAny(checkStructure(root), checkNames(root));
+
+    normalizeBuiltinNames(doc);
+    const definitions = new Definitions(root);
+    const simpleTypes = new SimpleTypes(definitions);
+    throwIfAny(checkCycles(definitions));
+    throwIfAny(checkIdentityConstraints(definitions));
+    throwIfAny(checkDerivations(definitions));
+    throwIfAny(checkFacets(definitions, simpleTypes));
+    throwIfAny(checkNotations(definitions, simpleTypes));
+    throwIfAny(checkDeclarations(definitions, simpleTypes));
+    const attributeUses = new AttributeUses(definitions, simpleTypes);
+    throwIfAny(checkAttributes(definitions, attributeUses));
+    const substitutions = new Substitutions(definitions);
+    throwIfAny(checkContentModels(definitions, substitutions));
+    throwIfAny(checkRestrictions(definitions, simpleTypes, substitutions));
+    return new Schema(definitions, simpleTypes, substitutions, attributeUses);
   }
 }

@@ -4,7 +4,7 @@ import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { isSame } from "@lib/xsd/checks/simpleType.js";
 
 /** The fixed value of an attribute or element, or else of the global one that it refers to. */
-const fixedValueOf = (node: Element, definitions: Definitions): string | undefined => {
+export const fixedValueOf = (node: Element, definitions: Definitions): string | undefined => {
   const declaration = node.hasAttribute("default")
     ? undefined
     : definitions.find(node.localName as "attribute" | "element", node);

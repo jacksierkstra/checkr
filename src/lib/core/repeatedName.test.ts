@@ -24,12 +24,12 @@ const codes = (children: string, content: string): (string | undefined)[] =>
 describe("a name that a type declares more than once", () => {
   it.each([
     ["f m f", []],
-    ["f m", [ORDER, OCCURRENCE]],
+    ["f m", [MISSING]],
     ["f f m", [ORDER]],
     ["m f f", [ORDER]],
-    ["f m f f", [ORDER, OCCURRENCE]],
-    ["f f", [MISSING, ORDER]],
-    ["", [MISSING, MISSING, MISSING]],
+    ["f m f f", [OCCURRENCE]],
+    ["f f", [MISSING]],
+    ["", [MISSING, MISSING]],
   ])("f, m, f: '%s' gives %j", (children, expected) => {
     expect(codes(children, F + M + F)).toEqual(expected);
   });

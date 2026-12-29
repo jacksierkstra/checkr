@@ -34,7 +34,7 @@ files you will change, and the verification command.
 
 ## Boundaries
 - Three responsibilities, wired in `Checkr` and never merged: `XMLParserImpl` (XML string to DOM),
-  `XSDPipelineParserImpl` (XSD string to `XSDSchema`), `ValidatorImpl` (DOM plus schema to errors).
+  `XSDParserImpl` (XSD string to `Schema`, ADR-035), `ValidatorImpl` (DOM plus schema to errors).
 - `src/index.ts` exports only `Checkr`, `ValidationResult`, `ValidationError` and `ValidationErrorCode`.
   Everything else is internal (ADR-021). Enforced by `guardrails`.
 - No new dependency without owner approval. The only runtime dependency is `@xmldom/xmldom`, the

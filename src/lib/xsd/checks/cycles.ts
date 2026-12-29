@@ -1,7 +1,7 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Definitions, childrenOf, occursNever } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directXsdChildren } from "@lib/xsd/utils/nodes.js";
 
 /** The group references in a model group, without those in the elements that it holds. */
 const groupReferences = (node: Element): Element[] => {

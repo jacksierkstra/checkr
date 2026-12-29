@@ -8,7 +8,7 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { directXsdChildren } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directXsdChildren } from "@lib/xsd/utils/nodes.js";
 
 /** The attribute that names what a simple type derives from, by the way it does. */
 const BASE_ATTRIBUTES: Record<string, string> = {
@@ -41,6 +41,17 @@ const varietyOf = (type: Type, definitions: Definitions): Element | undefined =>
     : variety;
 };
 
+/** Whether a type restricts another with facets, which a member type of a union would escape. */
+const hasFacets = (type: Type, definitions: Definitions): boolean => {
+  if (typeof type !== "object" || type.localName !== "simpleType") return false;
+  const [variety] = childrenOf(type);
+  if (variety.localName !== "restriction") return false;
+  return (
+    childrenOf(variety).some(({ localName }) => localName !== "simpleType") ||
+    hasFacets(definitions.baseOf(type), definitions)
+  );
+};
+
 /** The member types of a union, and theirs. A union may contain itself. */
 const membersOf = (type: Type, definitions: Definitions, seen = new Set<Type>()): Set<Type> => {
   const variety = varietyOf(type, definitions);
@@ -67,10 +78,11 @@ export const isDerivedFrom = (
   definitions: Definitions,
   excluded: string[] = [],
 ): boolean => {
-  const targets = new Set([base, ...membersOf(base, definitions)]);
-  if (targets.has(undefined)) return true;
+  const members = hasFacets(base, definitions) ? new Set<Type>() : membersOf(base, definitions);
+  if (base === undefined || members.has(undefined)) return true;
   for (let step = type; step !== "xs:anyType"; step = definitions.baseOf(step)) {
-    if (step === undefined || targets.has(step)) return true;
+    if (step === undefined || step === base) return true;
+    if (members.has(step)) return !excluded.includes("restriction");
     const derivation =
       typeof step === "object" && step.localName === "complexType" ? derivationOf(step) : undefined;
     if (excluded.includes(derivation?.localName ?? "restriction")) return false;

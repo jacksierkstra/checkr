@@ -53,8 +53,9 @@ describe("the alternatives of a choice", () => {
     },
   );
 
-  it("do not apply their own occurrence in a choice that repeats", () => {
+  it("keep their own occurrence in a choice that repeats", () => {
     const content = `<xs:choice maxOccurs="unbounded">${COUNTED}</xs:choice>`;
-    expect(codes("<a/><b/><a/><a/><a/><a/>", content)).toEqual([]);
+    expect(codes("<a/><a/><b/><a/><a/><a/><a/>", content)).toEqual([]);
+    expect(codes("<a/><b/>", content)).toEqual(["CHOICE_VIOLATION"]);
   });
 });

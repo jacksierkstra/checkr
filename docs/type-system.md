@@ -1,79 +1,41 @@
 # Checkr Type System Documentation
 
-This document provides detailed information about the enhanced type system implemented in the Checkr XML validation library.
+How checkr reads a schema and validates a document with it. Decision: [ADR-035](./adr/ADR-035-one-schema-model.md).
 
-## Overview
+## The model of a schema
 
-The type system in Checkr supports rich type references, inheritance through extensions, and restrictions with facets. This allows for validating complex XML structures defined in XSD schemas.
+`XSDParserImpl` parses a schema, checks it, and returns a `Schema` (`src/lib/xsd/schema.ts`). That holds the nodes of the schema document.
+It works out a type when it is first needed and remembers it. Nothing is expanded, so an element, type or group may contain itself.
 
-## Type References
-
-Type references allow elements to utilize type definitions from elsewhere in the schema. The type reference resolver handles:
-
-- Simple type references (`type="xs:string"`)
-- Complex type references (`type="CustomType"`)
-- Namespaced type references (`type="ns1:CustomType"`)
+- `Definitions` finds what a name refers to, and the base of a type.
+- `SimpleTypes` gives a simple type with all that it inherits: every facet, the patterns of each step, and the types of list items and
+  union members.
+- `AttributeUses` gives the attributes of a type and its `xs:anyAttribute`, with groups and the base.
+- `contentModelOf` gives its particles in order, with groups and what an extension inherits.
+- `Substitutions` gives the elements that may stand in for another, by `block`, `abstract` and the derivation of their types.
 
 A name is a built-in type when its prefix is bound to the XSD namespace where the name is written, whatever the prefix.
 `normalizeBuiltinNames` rewrites those names to `xs:` right after parsing, so the rest of the code only sees `xs:`.
 
-### How Type Resolution Works
+## How a document is validated
 
-1. When an element has a `type` attribute, the resolver looks up the referenced type in:
-   - The global types registry
-   - The global elements registry (for element types)
+`DocumentValidator` (`src/lib/validator/documentValidator.ts`) walks the document once. For each element:
 
-2. When a match is found, the element is enriched with all properties from the type definition, such as:
-   - Children elements
-   - Attributes
-   - Constraints (pattern, enumeration, etc.)
-   - Choices
+1. `actualType` gives its type: that of `xsi:type`, or else the declared one.
+2. `AttributeValidator` checks the attributes.
+3. The content decides the rest. A simple value goes to `faultsOf`. Child elements go to `matchContent`, which follows all ways to
+   match them with the particles at once. Each child is then validated against the particle that it matched.
+4. When the children do not fit, `contentErrors` counts them to say why. It gives one error for each name: `UNEXPECTED_ELEMENT`
+   when nothing in the type accepts it, `MISSING_REQUIRED_ELEMENT` for too few, `OCCURRENCE_VIOLATION` for too many. When all
+   counts fit it is `SEQUENCE_VIOLATION`, and `CHOICE_VIOLATION` when the mistake is in an `xs:choice`.
 
-3. Type resolution happens recursively for nested elements as well
+Its records of types and values are the input for identity constraints (`identityConstraints.ts`), `xs:ID` and `xs:IDREF`
+(`identifiers.ts`). Values are compared as values: `1` equals `1.0` for an `xs:decimal`.
 
-## Type Inheritance
+What is in a namespace whose schema is not loaded (ADR-009) is not checked. That is a namespace of an `xs:import`, or one for which the
+document names a schema in `xsi:schemaLocation`. The latter only counts for what the schema says nothing about.
 
-### Extension (`xs:extension`)
-
-Extensions allow types to inherit from base types and add new content. For example:
-
-```xml
-<xs:complexType name="EmployeeType">
-  <xs:complexContent>
-    <xs:extension base="PersonType">
-      <xs:sequence>
-        <xs:element name="employeeID" type="xs:string"/>
-      </xs:sequence>
-      <xs:attribute name="department" type="xs:string"/>
-    </xs:extension>
-  </xs:complexContent>
-</xs:complexType>
-```
-
-In this example, `EmployeeType` inherits all properties from `PersonType` and adds an `employeeID` element and a `department` attribute.
-
-#### Extension Resolution
-
-When resolving extensions, Checkr:
-
-1. Resolves the base type
-2. Merges the base type's properties with the extending type's properties
-3. Resolves further nested extensions recursively
-
-### Restriction (`xs:restriction`)
-
-Restrictions allow for creating new types by adding constraints to a base type. For example:
-
-```xml
-<xs:simpleType name="AgeType">
-  <xs:restriction base="xs:integer">
-    <xs:minInclusive value="0"/>
-    <xs:maxInclusive value="120"/>
-  </xs:restriction>
-</xs:simpleType>
-```
-
-#### Supported Restriction Facets
+## Facets
 
 - **String facets**:
   - `xs:pattern` - Regular expression in the XSD dialect; it matches the whole value, so `^` and `$` are plain characters
@@ -83,7 +45,7 @@ Restrictions allow for creating new types by adding constraints to a base type. 
   - `xs:length` - Exact string length
   - `xs:whiteSpace` - Whitespace normalisation (`preserve`, `replace`, `collapse`)
 
-- **Numeric facets**:
+- **Range and digit facets**, the first four also for dates, times and durations:
   - `xs:minInclusive` - Minimum value (inclusive)
   - `xs:maxInclusive` - Maximum value (inclusive)
   - `xs:minExclusive` - Minimum value (exclusive)
@@ -103,24 +65,13 @@ An empty element with a `default` or `fixed` has that value. A `fixed` value is 
 
 The type that a document names in `xsi:type` must be the declared type or derive from it, in any number of steps;
 every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`. Otherwise the element gets
-`TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when a step is blocked. A member type of a union without facets derives from
-the union; nothing derives from a type that an element declares in place. The prefix is resolved in the document, so
-`xs:int` there needs an `xmlns:xs`. `resolveXsiType` is the only place that reads `xsi:type`: the checks of a node,
-of IDs and of identity constraints all use the declaration it gives. `derivation` on a named type holds its base.
-`declaredType` on an element holds the named simple type, because resolution replaces `type` by its built-in base.
-The declaration keeps deciding `default`, `fixed` and `nillable`; the named type decides the rest.
+`TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when the element or its type blocks a step. A member type of a union without facets derives
+from the union; nothing derives from a type that an element declares in place. The prefix is resolved in the document, so
+`xs:int` there needs an `xmlns:xs`. The declaration keeps deciding `default`, `fixed` and `nillable`; the named type decides the rest.
 
-## Performance Optimization
+## Schema checks
 
-The type reference resolver includes several optimizations:
-
-1. **Caching** - Resolved types are cached to avoid redundant resolution
-2. **Namespacing** - Efficient namespace resolution with minimal overhead
-3. **Lazy Resolution** - Types are only resolved when needed during validation
-
-## Error Handling
-
-These things happen to a schema before it is parsed. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
+These things happen to a schema before it is used. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
 From step 4 on, a step only runs when the ones before it found nothing, because it relies on that.
 
 1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
@@ -129,7 +80,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
-   resolve: those are not loaded (ADR-009). Resolution skips such a reference, so what it refers to is not checked.
+   resolve: those are not loaded (ADR-009). What such a reference refers to is not checked.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. A union may contain itself.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
@@ -139,8 +90,8 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    from that of the head. Step 12 compares the content.
 7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
-   all that they inherit, and `compareValues` the order of their values. An order that is not certain, such as `P1M` and `P30D`, is no
-   error.
+   all that they inherit, and `compareValues` the order of their values. Two facets in an order that is not certain, such as `P1M` and `P30D`,
+   are no error.
 8. `checkNotations` finds an `xs:NOTATION` without an enumeration as the type of an element, attribute, list item or simple content,
    and an enumeration of a notation that the schema does not declare.
 9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
@@ -159,7 +110,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 Steps 4 to 12 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.
 
-Programmer errors (null dereferences, unexpected types) inside the resolver propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
+Programmer errors (null dereferences, unexpected types) propagate as thrown exceptions so they surface as stack traces rather than silent `valid: false` results (see [ADR-018](./adr/ADR-018-throw-on-programmer-errors.md)).
 
 ## Usage Example
 
@@ -203,61 +154,15 @@ const validation = validator.validate(xml, xsd);
 console.log(validation.valid); // true
 ```
 
-## Implementation Details
+## Lists and unions
 
-### ModularTypeReferenceResolver
-
-The core component of the type system is the `ModularTypeReferenceResolver` class, which handles:
-
-- Parsing qualified type names
-- Resolving references within the schema
-- Merging type definitions with element definitions
-- Handling extension and restriction inheritance
-
-### Pipeline Architecture
-
-The type system is integrated into the validation pipeline architecture:
-
-1. The XSD parser extracts global types and elements
-2. The type resolver processes references and inheritance
-3. The validator uses the resolved types for validation
-
-## Additional Simple Type Constructs
-
-### List types (`xs:list`)
-
-An element or attribute can have `listItemType` set to an XSD built-in type, and `listItemFacets` when the item type is an inline `xs:simpleType`. The validator splits the value on whitespace and validates each token against the item type. Length facets (`xs:length`, `xs:minLength`, `xs:maxLength`) apply to the token count; `xs:enumeration` and `xs:pattern` apply to the full whitespace-joined value.
-
-### Union types (`xs:union`)
-
-An element or attribute can carry `unionMemberTypes` (a list of named types from `memberTypes=`) or `unionInlineMembers` (anonymous inline `xs:simpleType` children). The validator tries each member in order and passes if any member type accepts the value. `xs:enumeration` and `xs:pattern` on a restriction of the union apply to the value as well.
-
-`varietyFaults` is the one check of items and members. A fault is `TYPE_MISMATCH` on an element, `ATTRIBUTE_INVALID` on an attribute.
-
-### `xs:simpleContent` restriction
-
-When an element uses `xs:simpleContent > xs:restriction`, the facets declared in the restriction (pattern, enumeration, length, range, whiteSpace) are extracted and merged with inherited attributes from the base type. The base is a complex type: XSD does not allow a simple one here.
+The value of an `xs:list` is split on whitespace, and each item is checked against the item type. The length facets count items;
+`xs:enumeration` and `xs:pattern` apply to the whole value. An `xs:union` gives a value the first member type that accepts it. Its
+own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` on an element, `ATTRIBUTE_INVALID` on an attribute.
 
 ## Known Limitations
 
-- **Most recursive schemas are rejected** with a `PARSE_ERROR`: an element, type or group that contains itself. Only recursion inside a derived type can be accepted, and there the repeated element is not checked. A global element whose named derived type contains a child of that same type is still rejected. A group that references itself with no element in between is an invalid schema, so it is rejected with `SCHEMA_INVALID`.
-- **`xs:element ref` does not work in the extension of a named type.** Correct documents are rejected; in an inline type it works.
-- **An `xs:simpleContent` extension of a named type does not check the value.** The attributes of the base are checked. A restriction of a named type checks its pattern, enumeration and length facets, but not its range and digit facets, nor the built-in type.
-- **Identity constraints reject some correct documents.** An absent attribute with a `default` counts as missing, so an `xs:key` on it is an error.
-- **Identity constraints compare some values as text.** `2026-01-01T00:00:00Z` and `2026-01-01T01:00:00+01:00` count as different, as do two spellings of any other date, time or duration, of a list, or of an `xs:QName`. A list, a union, and a value whose type is not known, such as one that a wildcard accepts, count as an `xs:string`: they never equal a value of another type.
-- **Identity constraints follow declared children only.** Those on or below a substitution group member or an element matched by `xs:any` are not checked, and an `xs:keyref` higher up does not find their keys.
-- **`xs:anyAttribute` with `processContents="strict"` rejects every undeclared attribute**, also one that the schema declares globally. The default is not strict.
-- **Declarations of one name with a different `fixed`, `default` or `nillable` are not always told apart.** Inside one repeated or optional sequence, or one choice, the first of them applies. When one stands in such a group and another next to it, the one next to it applies to the first element.
-- **A named type cannot have an attribute `ref` and a local attribute of the same name.** The last one replaces the other, although only the `ref` is in the target namespace. The same goes for a base type and what derives from it.
-- **A member of a substitution group without a type does not get the type of its head.** Its value is not checked, and text next to elements is rejected, also when the type of the head allows it.
-- **A local element with the name of a head accepts the members of that group**, although only a `ref` to the head may be substituted.
-- **More than one `xs:ID` attribute on an element is accepted** when they match an `xs:anyAttribute`.
-- **An undeclared element in another namespace is accepted by an `xs:any` with `processContents="strict"`**, because the schema of that namespace is not loaded (ADR-009). In the target namespace it is rejected.
-- **An `xs:any` as an alternative of an `xs:choice` is not counted.** An element that only the wildcard accepts is rejected as the choice. In a choice with a nested group, or one that is nested itself, the wildcard makes the choice optional instead.
-- **The position of a repeated or optional `xs:sequence` is not checked**, nor that of an `xs:choice` or a repeated or optional reference to a sequence group, unless it is nested in such a sequence. Their elements may stand before, after or between their neighbours. The order inside such a sequence is checked. An element that also fits a neighbour can count for either, so some incomplete documents are accepted.
-- **The elements that an `xs:all` declares with `ref` must stand in the order of the schema.** Correct documents with another order are rejected. Elements declared in place may stand in any order.
-- **A named list item type or union member type is not checked.** Any value is accepted, and a union trims it whatever the `xs:whiteSpace` of that member is. The same goes for an inline union member that is a list or union itself.
-- **`xsi:type` is not checked in full.** The namespace of a type of the schema is ignored: only its local name counts. A member of a union inside a declared union is rejected. The attributes of a named type with `xs:simpleContent`, and its facets when that is a restriction, are not checked.
+- **What is in a namespace of an `xs:import` is not checked**, because its schema is not loaded.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid (`particlesZ007`).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

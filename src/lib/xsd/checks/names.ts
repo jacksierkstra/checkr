@@ -1,5 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { directChildElements } from "@lib/xsd/pipeline/steps/ownNodes.js";
+import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
 /** What a name can stand for. Each kind has its own names; a keyref shares them with the keys, but no `refer` finds it. */

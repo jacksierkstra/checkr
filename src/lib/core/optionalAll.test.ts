@@ -39,7 +39,7 @@ describe("an optional xs:all", () => {
       ["o", [MISSING, MISSING]],
       ["b a", []],
       ["o b a", []],
-      ["a b a", ["OCCURRENCE_VIOLATION", "OCCURRENCE_VIOLATION"]],
+      ["a b a", ["OCCURRENCE_VIOLATION"]],
     ])("'%s' gives %j", (children, expected) => {
       expect(codes(children, rootType)).toEqual(expected);
     });

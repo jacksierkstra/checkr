@@ -20,10 +20,10 @@ All ADRs follow the [Michael Nygard template](https://cognitect.com/blog/2011/11
 |-----|-------|--------|
 | [ADR-001](./ADR-001-typescript.md) | Use TypeScript as the implementation language | Accepted |
 | [ADR-002](./ADR-002-single-runtime-dependency.md) | Use `@xmldom/xmldom` as the sole runtime dependency | Superseded by [ADR-017](./ADR-017-native-domparser.md) |
-| [ADR-003](./ADR-003-pipeline-xsd-parsing.md) | Pipeline pattern for XSD parsing | Accepted |
-| [ADR-004](./ADR-004-pipeline-validation.md) | Pipeline pattern for validation | Accepted |
+| [ADR-003](./ADR-003-pipeline-xsd-parsing.md) | Pipeline pattern for XSD parsing | Superseded by [ADR-035](./ADR-035-one-schema-model.md) |
+| [ADR-004](./ADR-004-pipeline-validation.md) | Pipeline pattern for validation | Superseded by [ADR-035](./ADR-035-one-schema-model.md) |
 | [ADR-005](./ADR-005-error-as-values.md) | `validate()` never throws — errors as values ¹ | Superseded by [ADR-018](./ADR-018-throw-on-programmer-errors.md) |
-| [ADR-006](./ADR-006-modular-type-resolver.md) | Modular, interface-backed type resolver | Accepted |
+| [ADR-006](./ADR-006-modular-type-resolver.md) | Modular, interface-backed type resolver | Superseded by [ADR-035](./ADR-035-one-schema-model.md) |
 | [ADR-007](./ADR-007-dual-namespace-lookup.md) | Dual namespace lookup pattern for DOM queries | Superseded by [ADR-017](./ADR-017-native-domparser.md) |
 | [ADR-008](./ADR-008-jsdom-test-environment.md) | Use `jsdom` as the test environment ¹ | Accepted |
 | [ADR-009](./ADR-009-deferred-xsd-features.md) | Explicitly defer `xs:all`, `xs:key`, `xs:import`, `xs:group` | Partially Superseded by [ADR-025](./ADR-025-xs-all-full-semantics.md), [ADR-026](./ADR-026-xs-group-attribute-group.md), [ADR-027](./ADR-027-substitution-group.md) |
@@ -52,5 +52,6 @@ All ADRs follow the [Michael Nygard template](https://cognitect.com/blog/2011/11
 | [ADR-032](./ADR-032-relaxng-compact-syntax.md) | RelaxNG compact syntax (`.rnc`) support | Proposed |
 | [ADR-033](./ADR-033-dtd-validation.md) | DTD validation strategy (deferred) | Proposed |
 | [ADR-034](./ADR-034-schema-validation.md) | Validate schemas in full | Accepted |
+| [ADR-035](./ADR-035-one-schema-model.md) | Validate on one model of the schema | Accepted |
 
 ¹ Amended — see the "Known tensions" / "Decision" section of that ADR for corrections to the original reasoning.
