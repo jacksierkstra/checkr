@@ -34,6 +34,7 @@ Adopt **[Conventional Commits](https://www.conventionalcommits.org/)** as the co
    - Stays open and accumulates changes until a maintainer merges it.
 
 3. Merging the Release PR triggers the publish workflow, which runs tests and publishes to npm.
+   It logs in through npm [trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub OIDC), so there is no npm token to store or renew.
 
 ### Enforcement
 
@@ -51,3 +52,4 @@ Adopt **[Conventional Commits](https://www.conventionalcommits.org/)** as the co
 - **Negative:** Commit message discipline is required from all contributors. PRs with non-conforming commits are blocked by CI.
 - **Negative:** Retroactive history does not conform to Conventional Commits format — the first auto-generated CHANGELOG entry will be incomplete.
 - **Constraint:** Release Please requires a GitHub token with write access to `main` to open and update the Release PR. This must be configured in repository secrets.
+- **Constraint:** The trusted publisher on npmjs.com names this repository and `release-please.yml`. Renaming either one breaks publishing until the setting is replaced. `repository.url` in `package.json` must match the repository.
