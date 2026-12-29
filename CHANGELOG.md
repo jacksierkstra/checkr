@@ -1,5 +1,77 @@
 # Changelog
 
+## [1.0.0](https://github.com/jacksierkstra/checkr/compare/v0.2.3...v1.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **CK-053:** such schemas are rejected, and so are documents with a member of a group that a head in between blocks.
+* **CK-052:** documents and schemas with such values are rejected.
+* **CK-051:** documents that passed by mistake are rejected, such as undeclared elements and attributes under a strict wildcard (the default), invalid values of named list items, union members and simple content, and derivations that a type blocks. A content model that does not fit gives one error for each element name, which can have another code than before.
+* **CK-050:** documents with a date, time or duration outside the range facets of its type are rejected.
+* **CK-049:** a schema now gives SCHEMA_INVALID errors, and the document is not validated, when a selector or field has an xpath outside the subset of XSD, a keyref has another number of fields than its key, xs:NOTATION is used without an enumeration, an enumeration names a notation that does not exist, or a notation has no public or system.
+* **CK-048:** a schema now gives SCHEMA_INVALID errors, and the document is not validated, when a restriction allows content that its base does not. Examples are a required element that becomes optional, a higher maxOccurs, a new element, another order, or a wider xs:any.
+* **CK-047:** a schema now gives SCHEMA_INVALID errors, and the document is not validated, when an element can match two particles of a content model, when elements with one name have different types in one content model, or when an xs:all is not the whole content of a type.
+* **CK-046:** a schema with an invalid derivation or default value is now rejected.
+* **CK-045:** a schema with a facet that its base type does not have, an invalid facet value, a facet given twice, facets that contradict each other or are wider than those of the base, or a change to a fixed facet now gives SCHEMA_INVALID errors and the document is not validated.
+* **CK-044:** a schema with a pattern that cannot be run, or that only JavaScript allows (such as lookaheads, (?:a) or \b), now gives SCHEMA_INVALID errors and the document is not validated.
+* **CK-043:** a schema with a wrong structure now gives SCHEMA_INVALID errors and the document is not validated. This covers unknown or misplaced elements and attributes, values that are not allowed, minOccurs above maxOccurs, forbidden combinations, an id that is no name or is used twice, and text between elements. Such a schema used to be accepted.
+* **CK-042:** a schema that refers to something that does not exist, or that declares a name twice, now gives SCHEMA_INVALID errors and the document is not validated. Such a schema used to be accepted.
+
+### Features
+
+* **CK-004:** Check element values with the shared built-in type rules ([2057e5f](https://github.com/jacksierkstra/checkr/commit/2057e5fd17062cb5f29456e51f3c94452dea8516))
+* **CK-007:** Validate nested elements against their inline simpleType ([62cc9b0](https://github.com/jacksierkstra/checkr/commit/62cc9b01de5961e31fa8157b2aaa6802c03aae79))
+* **CK-011:** Translate XSD patterns to JavaScript regular expressions ([8b38438](https://github.com/jacksierkstra/checkr/commit/8b38438feafad57efeda798d5c316d6acf49bec4))
+* **CK-012:** Keep every facet of a named simple type on elements ([c0989f0](https://github.com/jacksierkstra/checkr/commit/c0989f09ff3dbca6a5353045e799cf14e9e6cbed))
+* **CK-014:** Check attributes against their named simple type ([7b0519d](https://github.com/jacksierkstra/checkr/commit/7b0519d35b094404267ad1ff871a6f6a569feced))
+* **CK-015:** Validate every alternative of a choice ([019bc19](https://github.com/jacksierkstra/checkr/commit/019bc199475a218339377471f3be2fa3a6ae766d))
+* **CK-018:** Keep the occurrence of elements inside a group ([d0ab467](https://github.com/jacksierkstra/checkr/commit/d0ab467de4931f9ac8159991581ff665185d75cd))
+* **CK-019:** Keep an xs:choice inside a group a choice ([f4f0dcb](https://github.com/jacksierkstra/checkr/commit/f4f0dcbd4c2d319824de5e188fc1835cafb4143b))
+* **CK-021:** Validate a repeated or optional group reference as a unit ([e50b3e7](https://github.com/jacksierkstra/checkr/commit/e50b3e73ca40d62b0db8d88a4ac73818def25055))
+* **CK-022:** Apply the field rules of identity constraints ([a1d980e](https://github.com/jacksierkstra/checkr/commit/a1d980efc939ed8e21e1e71f516c650bf2f2c880))
+* **CK-023:** Apply identity constraints on local elements and from descendants ([77115d0](https://github.com/jacksierkstra/checkr/commit/77115d027715b4603bafb80afaeac1f7e54e3a4f))
+* **CK-027:** Check xsi:type against a declared simple type ([f027549](https://github.com/jacksierkstra/checkr/commit/f02754951c11fc04d2a898986558a3e9a09a0ade))
+* **CK-028:** Recognise built-in types under any prefix ([b6f9cbe](https://github.com/jacksierkstra/checkr/commit/b6f9cbe94933300e349dacad961b8c54cc486d02))
+* **CK-029:** Treat what is nested in a choice as an alternative of it ([20f1528](https://github.com/jacksierkstra/checkr/commit/20f1528655e9ea240540f12755726a2c44630fc6))
+* **CK-030:** Use xsi:type for values, IDs and identity constraints ([0bd71d1](https://github.com/jacksierkstra/checkr/commit/0bd71d1eb848ebad42aa1aaca6358ea66043f8a0))
+* **CK-032:** Keep default, fixed and nillable under xsi:type ([ca818b4](https://github.com/jacksierkstra/checkr/commit/ca818b4e0349d5bd56b890e71e312d9b155fce87))
+* **CK-033:** Check the value of an empty attribute ([9345094](https://github.com/jacksierkstra/checkr/commit/9345094fe40340f3866143eb69ad2a6b8a5abf54))
+* **CK-034:** Look for what a ref names in the target namespace ([a01750a](https://github.com/jacksierkstra/checkr/commit/a01750a2a3e9c863e3b00d94c1e089e134b69b98))
+* **CK-035:** Keep the xs:anyAttribute of an attribute group ([9739ef0](https://github.com/jacksierkstra/checkr/commit/9739ef0f1137cae8df2579fcb5f0e00abe9fc038))
+* **CK-036:** Accept mixed content in an element of any type ([5d77360](https://github.com/jacksierkstra/checkr/commit/5d7736043875e25e6383fdbf1cef845c0910470d))
+* **CK-037:** Validate an optional xs:all as a unit ([516c52a](https://github.com/jacksierkstra/checkr/commit/516c52a481339c4649a55ea662a1bf05c19bca46))
+* **CK-039:** Match substitution group members by namespace ([eefc07b](https://github.com/jacksierkstra/checkr/commit/eefc07b0d8cf98c2d8e04b04dd0b7373dc52e2d1))
+* **CK-042:** Reject a schema with missing references or duplicate names ([0c39fbc](https://github.com/jacksierkstra/checkr/commit/0c39fbcfe49842463b9ea2599394bc2cc82e8a8a))
+* **CK-043:** Reject a schema with a wrong structure ([d6385c9](https://github.com/jacksierkstra/checkr/commit/d6385c9894e5ce291b70640ec363f6dd77b05173))
+* **CK-044:** Reject a schema with an invalid pattern ([1999531](https://github.com/jacksierkstra/checkr/commit/19995313692cdd11f9281dadd40f061d4f5c73b1))
+* **CK-045:** Reject a schema with facets that do not fit ([830d9ca](https://github.com/jacksierkstra/checkr/commit/830d9cae3f831a793baf3731d11ead8183765956))
+* **CK-046:** Reject a schema with an invalid derivation or default value ([c39647f](https://github.com/jacksierkstra/checkr/commit/c39647f0e3fcfb8d2d3155954d5b8ba4ed4a581b))
+* **CK-047:** Reject a schema with an ambiguous content model ([c635a6e](https://github.com/jacksierkstra/checkr/commit/c635a6eea1707e36994fe3aa58688613f1533577))
+* **CK-048:** Reject a schema with an invalid restriction of a content model ([a0a428f](https://github.com/jacksierkstra/checkr/commit/a0a428fce01fdfc8bada097cbef759285cedda49))
+* **CK-049:** Reject a schema with an invalid identity constraint or notation ([896c10b](https://github.com/jacksierkstra/checkr/commit/896c10bfe244129432f047cc2eda18b35151f74b))
+* **CK-050:** Apply range facets to dates, times and durations ([bc29cc7](https://github.com/jacksierkstra/checkr/commit/bc29cc7d9300da93aa2264dc09dcc8533e0919d2))
+* **CK-051:** Validate documents against the model of the schema checks ([f13cf36](https://github.com/jacksierkstra/checkr/commit/f13cf36b898d6254647063d24fc2c72406d60412))
+* **CK-052:** Apply the remaining lexical rules of built-in types ([e9436a1](https://github.com/jacksierkstra/checkr/commit/e9436a12cfca6e09e5a84bebe7662b4b749694fc))
+* **CK-053:** Add the last schema checks, and notQName and notNamespace ([60ca99d](https://github.com/jacksierkstra/checkr/commit/60ca99d6fabe6d4cf2f3b7a54640c21522b370c6))
+
+
+### Bug Fixes
+
+* **CK-002:** make the benchmark script run under ESM ([a3e1bbc](https://github.com/jacksierkstra/checkr/commit/a3e1bbcae14d204af57fe3ab209bc3b44edc0b0a))
+* **CK-006:** stop an attribute's inline simpleType from applying to its element ([2fedb1c](https://github.com/jacksierkstra/checkr/commit/2fedb1c39685094a3659ea1d42230c6bab9b5728))
+* **CK-008:** validate nested elements against their full inline complexType ([3030f19](https://github.com/jacksierkstra/checkr/commit/3030f19cbec387bf89c71a455e206faec5034072))
+* **CK-010:** Make identity constraints work in Node.js ([244ba17](https://github.com/jacksierkstra/checkr/commit/244ba17c1fc3c014d036be676da879fee7a5a34c))
+* **CK-017:** Check the list items and union members of attributes ([91a6031](https://github.com/jacksierkstra/checkr/commit/91a60319a53f17266247ef21e91f26507953e51e))
+* **CK-020:** Validate a repeated or optional xs:sequence as a unit ([c0dd114](https://github.com/jacksierkstra/checkr/commit/c0dd11401c6e20a1cadd3ed054af171e1c253207))
+* **CK-024:** Compare identity constraint values by type ([19dd821](https://github.com/jacksierkstra/checkr/commit/19dd821315476e1eeaea6fc81f3a4043130817d0))
+* **CK-025:** Read restriction attributes in full and keep the wildcard of named types ([059579e](https://github.com/jacksierkstra/checkr/commit/059579e41e0da22782e764f4929311bf1dcb36ce))
+* **CK-026:** Accept every valid value of a built-in type ([187a8be](https://github.com/jacksierkstra/checkr/commit/187a8be3cdba059a29b88423ee6ef7deeb7d08f5))
+* **CK-031:** Reject a field that selects an element without a simple type ([6829141](https://github.com/jacksierkstra/checkr/commit/6829141928c23ab75a98715cdc303bc15d5034cc))
+* **CK-038:** Accept an element name that a type declares more than once ([f981f56](https://github.com/jacksierkstra/checkr/commit/f981f5600a6a69ec7ab06983090d7250ea518662))
+* **CK-040:** Apply the namespace and processContents of an xs:any ([6f471c2](https://github.com/jacksierkstra/checkr/commit/6f471c25b2568d6bfff46137b3e8aea352b5c2e1))
+* **CK-041:** Normalise whitespace of a union by its member type ([b4af771](https://github.com/jacksierkstra/checkr/commit/b4af77192fe6178c5f66859a6193d593ca2a8555))
+
 ## [0.2.3](https://github.com/jacksierkstra/checkr/compare/v0.2.2...v0.2.3) (2026-05-19)
 
 
