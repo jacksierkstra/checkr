@@ -5,18 +5,20 @@
 //   npm run conformance -- --report     pass rates and failure kinds, exit 0
 //   npm run conformance -- --shrink     drop fixed tests from the baseline (safe: it can only remove)
 //   npm run conformance -- --init       write the baseline from scratch (owner-approved only)
+//   ... --out <dir>                     also write the result as index.html and summary.md; check only
 //   ... --filter <text>                 only test sets whose path contains <text>; check or --report
 //
 // unreachable.json holds the tests that cannot pass, each with a reason. They count in the pass rate, but are not in
 // the baseline. The check fails when one of them starts to pass.
 //
 // The suite records only valid or invalid, so a test can pass for the wrong reason.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { print } from "../lib/print.mjs";
+import { explainFailures, rate, toHtml, toMarkdown } from "./results.mjs";
 import { SUITE_COMMIT, fetchSuite, reader, testSets, testsInSet } from "./suite.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -113,23 +115,25 @@ function runTests(tests, validate) {
   return out;
 }
 
-const rate = ({ run, failed }) =>
-  `${run - failed}/${run} (${run === 0 ? "0.0" : (((run - failed) / run) * 100).toFixed(1)}%)`;
-
 function printSummary({ run, failures, skipped }) {
   print(`W3C XSD 1.0 tests passed: ${rate({ run, failed: countIds(failures) })}`);
   for (const [reason, n] of byCount(skipped)) print(`  skipped ${n}: ${reason}`);
 }
 
-function printReport({ kinds, perSet }) {
+/** The tallies of the test sets, summed by the organisation that wrote them: [[name, { run, failed }]]. */
+export function perContributor(perSet) {
   const contributors = new Map();
   for (const [set, t] of perSet) {
     const name = set.split("/")[0];
     const sum = contributors.get(name) ?? { run: 0, failed: 0 };
     contributors.set(name, { run: sum.run + t.run, failed: sum.failed + t.failed });
   }
+  return [...contributors];
+}
+
+function printReport({ kinds, perSet }) {
   print("\nPer contributor");
-  for (const [name, t] of contributors) print(`  ${name}: ${rate(t)}`);
+  for (const [name, t] of perContributor(perSet)) print(`  ${name}: ${rate(t)}`);
   print("\nPer test set");
   for (const [set, t] of perSet) print(`  ${set}: ${rate(t)}`);
   print("\nFailures by kind");
@@ -165,6 +169,38 @@ const inSets = (bySet, filter) => Object.fromEntries(Object.entries(bySet).filte
 
 const readUnreachable = (filter) => inSets(JSON.parse(readFileSync(UNREACHABLE, "utf8")).tests, filter);
 
+/** What was measured, and with what. CI sets the GITHUB_ variables. */
+function aboutRun({ GITHUB_SHA: sha, GITHUB_RUN_ID: runId, GITHUB_REPOSITORY: repo }) {
+  const { version } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const about = [
+    { label: "Date", text: new Date().toISOString().slice(0, 10) },
+    { label: "checkr", text: version },
+    { label: "W3C suite commit", text: SUITE_COMMIT, url: `https://github.com/w3c/xsdtests/tree/${SUITE_COMMIT}` },
+    { label: "Node.js", text: process.version },
+  ];
+  if (!runId) return about;
+  const home = `https://github.com/${repo}`;
+  return [
+    ...about,
+    { label: "checkr commit", text: sha, url: `${home}/commit/${sha}` },
+    { label: "CI run", text: runId, url: `${home}/actions/runs/${runId}` },
+  ];
+}
+
+function writeResults(dir, { run, perSet, skipped, failures }) {
+  const results = {
+    run,
+    failed: countIds(failures),
+    contributors: perContributor(perSet),
+    skipped: byCount(skipped),
+    failures: explainFailures(failures, readUnreachable(""), readBaseline().failures),
+    about: aboutRun(process.env),
+  };
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "index.html"), toHtml(results));
+  writeFileSync(path.join(dir, "summary.md"), toMarkdown(results));
+}
+
 /** Compare with the baseline and print every difference; true when there is none. */
 function check({ run, open, passing }, filter) {
   const baseline = readBaseline();
@@ -184,12 +220,14 @@ function parseOptions() {
       shrink: { type: "boolean" },
       report: { type: "boolean" },
       filter: { type: "string", default: "" },
+      out: { type: "string" },
     },
   });
   const modes = ["init", "shrink", "report"].filter((m) => values[m]);
   if (modes.length > 1) throw new Error("use one of --init, --shrink and --report.");
   if (values.filter && (values.init || values.shrink)) throw new Error("--filter cannot be combined with --init or --shrink.");
-  return { mode: modes[0] ?? "check", filter: values.filter };
+  if (values.out && (values.filter || modes.length > 0)) throw new Error("--out needs a full check: no other option goes with it.");
+  return { mode: modes[0] ?? "check", filter: values.filter, out: values.out };
 }
 
 async function loadLibrary() {
@@ -202,7 +240,7 @@ async function loadLibrary() {
 
 /** Runs the chosen mode; true on success. */
 async function main() {
-  const { mode, filter } = parseOptions();
+  const { mode, filter, out } = parseOptions();
   const { validate, parse } = await loadLibrary();
   if (fetchSuite(SUITE_DIR)) print(`Downloaded the W3C suite to ${path.relative(ROOT, SUITE_DIR)}`);
   const io = { read: reader(SUITE_DIR), parse };
@@ -235,6 +273,8 @@ async function main() {
     print(`Baseline shrunk: ${countIds(before.failures)} -> ${countIds(next)} tests.`);
     return true;
   }
+  // Before the check, so that a regression is in the results too.
+  if (out) writeResults(out, result);
   return check({ run: result.run, open, passing }, filter);
 }
 

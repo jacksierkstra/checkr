@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { compare, judge, setApart, shrink } from "./run.mjs";
+import { explainFailures, toHtml, toMarkdown } from "./results.mjs";
+import { compare, judge, perContributor, setApart, shrink } from "./run.mjs";
 import { decode, testSets, testsInSet } from "./suite.mjs";
 
 const { DOMParser } = new JSDOM().window;
@@ -125,4 +126,40 @@ test("unreachable.json gives a reason for each test, and shares none with the ba
       assert.match(reason, /\w+ .+\.$/, id);
       assert.ok(!failures[set]?.includes(id), id);
     }
+});
+
+test("perContributor sums the test sets of one contributor", () => {
+  const perSet = new Map([
+    ["a/x", { run: 3, failed: 1 }],
+    ["a/y", { run: 2, failed: 0 }],
+    ["b/z", { run: 1, failed: 0 }],
+  ]);
+  assert.deepEqual(perContributor(perSet), [
+    ["a", { run: 5, failed: 1 }],
+    ["b", { run: 1, failed: 0 }],
+  ]);
+});
+
+test("explainFailures tells unreachable, known and new failures apart", () => {
+  const reasons = explainFailures({ a: ["1", "2", "3"] }, { a: { 1: "why" } }, { a: ["2"] }).map((f) => f.reason);
+  assert.deepEqual(reasons, ["why", "Known failure, in the baseline.", "New failure."]);
+});
+
+test("the results show the figures of the run and every failure, escaped", () => {
+  const results = {
+    run: 4,
+    failed: 1,
+    contributors: [["a", { run: 4, failed: 1 }]],
+    skipped: [["XSD 1.1 only", 7]],
+    failures: [{ set: "a/x", id: "g|<i>", reason: "New failure." }],
+    about: [{ label: "CI run", text: "42", url: "https://example.org/42" }],
+  };
+  const html = toHtml(results);
+  assert.match(html, /passed: 3\/4 \(75\.0%\)/);
+  assert.match(html, /<td>XSD 1\.1 only<\/td><td>7<\/td>/);
+  assert.match(html, /<td>a\/x<\/td><td>g\|&lt;i&gt;<\/td><td>New failure\.<\/td>/);
+  assert.match(html, /<a href="https:\/\/example\.org\/42">42<\/a>/);
+  const markdown = toMarkdown(results);
+  assert.match(markdown, /passed: 3\/4 \(75\.0%\)/);
+  assert.match(markdown, /\| a\/x \| g\\\|&lt;i&gt; \| New failure\. \|/);
 });

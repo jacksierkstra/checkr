@@ -30,3 +30,6 @@ A new facet or type needs nothing here: `faultsOf` covers elements and attribute
 **5. Write tests**
 Place `yourFeature.test.ts` next to the module, and test through `Checkr.validate` with inline XML and XSD.
 Then run the W3C suite: `node scripts/agent-check.mjs conformance`.
+
+**6. List it**
+Add it to [the supported features](./xsd-support.md).

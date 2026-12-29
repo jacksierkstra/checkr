@@ -1,0 +1,55 @@
+name: W3C conformance
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      uploaded: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      # suite.mjs pins the W3C suite's commit, so its hash changes when the suite does.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/xsdtests
+          key: xsdtests-${{ hashFiles('scripts/conformance/suite.mjs') }}
+      - run: npm ci
+      - run: npm run conformance -- --out .cache/conformance-results
+      # The results are shown and published after a failed check too: a regression must be visible.
+      - if: ${{ !cancelled() && hashFiles('.cache/conformance-results/summary.md') != '' }}
+        run: cat .cache/conformance-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - id: upload
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('.cache/conformance-results/index.html') != '' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .cache/conformance-results
+
+  publish:
+    needs: conformance
+    if: ${{ !cancelled() && needs.conformance.outputs.uploaded == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

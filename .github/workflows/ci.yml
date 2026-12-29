@@ -22,23 +22,6 @@ jobs:
     - run: npm ci
     - run: npm test
 
-  conformance:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'npm'
-      # suite.mjs pins the W3C suite's commit, so its hash changes when the suite does.
-      - uses: actions/cache@v4
-        with:
-          path: .cache/xsdtests
-          key: xsdtests-${{ hashFiles('scripts/conformance/suite.mjs') }}
-      - run: npm ci
-      - run: npm run conformance
-
   commitlint:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
