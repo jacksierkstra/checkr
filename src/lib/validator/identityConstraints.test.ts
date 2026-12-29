@@ -38,6 +38,21 @@ describe("identity constraints", () => {
       expect(codesOf("<r><k/></r>", xsd)).toEqual([]);
     });
 
+    it.each([
+      ["the default of the global attribute", 'default="1"', "", "1"],
+      ["its own default instead of that of the global one", 'default="1"', 'default="2"', "2"],
+      [
+        "its own fixed value instead of the default of the global one",
+        'default="1"',
+        'fixed="2"',
+        "2",
+      ],
+    ])("is for an absent attribute with a ref %s", (_, global, own, value) => {
+      const use = `<xs:complexType><xs:attribute ref="a" ${own}/></xs:complexType>`;
+      const xsd = root("@a", use, `<xs:attribute name="a" type="xs:int" ${global}/>`);
+      expect(codesOf(`<r><k/><k a="${value}"/></r>`, xsd)).toEqual(["UNIQUENESS_VIOLATION"]);
+    });
+
     it("is an error when the field selects more than one node", () => {
       const xsd = root(
         "v",

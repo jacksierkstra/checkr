@@ -1,16 +1,10 @@
 import { ValidationError } from "@lib/types/validation.js";
-import {
-  Value,
-  XSI_NAMESPACE,
-  isNamespaceDeclaration,
-  nameKey,
-} from "@lib/validator/assessment.js";
+import { Value, XSI_NAMESPACE, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
-import { localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
-import { fixedValueOf } from "@lib/xsd/checks/fixedValues.js";
 import { ValueFault, faultsOf, isSame, normalizeFor } from "@lib/xsd/checks/simpleType.js";
-import { Schema, TypeDefinition } from "@lib/xsd/schema.js";
+import { AttributeDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { AttributeWildcard, allowsAttribute } from "@lib/xsd/utils/attributeWildcard.js";
+import { nameKey } from "@lib/xsd/utils/nodes.js";
 
 /** An enumeration in an attribute has another code than in an element: callers can depend on it. */
 const CODES: Record<ValueFault["kind"], ValidationError["code"]> = {
@@ -58,31 +52,21 @@ export class AttributeValidator {
     });
   }
 
-  private addAbsent(key: string, use: Element): void {
-    if (tokensOf(use, "use")[0] === "required") {
-      this.report(localNameOf(use), "is required but missing", { code: "ATTRIBUTE_MISSING" });
+  private addAbsent(key: string, use: AttributeDeclaration): void {
+    if (use.isRequired) {
+      this.report(use.name, "is required but missing", { code: "ATTRIBUTE_MISSING" });
       return;
     }
-    const { definitions, simpleTypes } = this.schema;
-    const global = definitions.find("attribute", use);
-    const raw =
-      use.getAttribute("default") ??
-      fixedValueOf(use, definitions) ??
-      global?.getAttribute("default") ??
-      undefined;
-    if (raw !== undefined)
-      this.values.set(key, { raw, type: simpleTypes.typeOf(definitions.typeOf(use)) });
+    const raw = use.fixed ?? use.default;
+    if (raw !== undefined) this.values.set(key, { raw, type: use.simpleType });
   }
 
   /** Checks an attribute against its declaration. */
-  private check(attr: Attr, declaration: Element): void {
-    const { definitions, simpleTypes } = this.schema;
-    const type = simpleTypes.typeOf(definitions.typeOf(declaration));
+  private check(attr: Attr, { fixed, simpleType: type }: AttributeDeclaration): void {
     this.values.set(nameKey(attr), { raw: attr.value, type });
     for (const { kind, reason, expected, actual } of type ? faultsOf(type, attr.value) : [])
       this.report(attr.localName, reason, { code: CODES[kind], expected, actual });
 
-    const fixed = fixedValueOf(declaration, definitions);
     if (fixed === undefined || isSame(type, fixed, attr.value)) return;
     const actual = type ? normalizeFor(attr.value, type) : attr.value;
     this.report(attr.localName, `must be fixed to '${fixed}', but found '${actual}'`, {
@@ -108,7 +92,7 @@ export class AttributeValidator {
 
   private checkGlobal(attr: Attr, isStrict: boolean): void {
     const { localName, namespaceURI } = attr;
-    const global = this.schema.definitions.global("attribute", namespaceURI ?? "", localName);
+    const global = this.schema.globalAttribute(attr);
     if (global) this.check(attr, global);
     else if (isStrict && this.located.isKnown(namespaceURI))
       this.report(localName, 'must be declared in the schema (processContents="strict")');

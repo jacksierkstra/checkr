@@ -1,11 +1,11 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
-import { Assessments, Value, isNamespaceDeclaration, nameKey } from "@lib/validator/assessment.js";
+import { Assessments, Value, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import { Selected, selectNodes } from "@lib/validator/identityPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { valueKey } from "@lib/validator/valueKey.js";
-import { childrenOf, localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
+import { childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
 import { Schema } from "@lib/xsd/schema.js";
-import { directChildElements, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
+import { directChildElements, nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 // Never part of a value: XML does not allow this character.
 const SEPARATOR = "\u0000";
@@ -87,18 +87,16 @@ class IdentityChecker {
   }
 
   private checkKeyref(constraint: Element, scope: Element, keys: KeyValues): void {
-    const { definitions } = this.schema;
-    const [refer, prefix = ""] = tokensOf(constraint, "refer")[0].split(":").reverse();
-    const key = definitions.find("key", constraint, "refer");
-    if (!key && definitions.unloaded.has(namespaceOfPrefix(prefix, constraint) ?? "")) return;
-    const values = key && keys.get(refer);
+    const { name, isDeclared, isLoaded } = this.schema.keyOf(constraint);
+    if (!isLoaded) return;
+    const values = isDeclared ? keys.get(name) : undefined;
     for (const row of this.rowsOf(constraint, scope)) {
       // An incomplete keyref refers to nothing, so there is nothing to check.
       if (!row || values?.has(row.key)) continue;
       const reason = `references the missing value '${row.text}'`;
       this.report("REFERENCE_VIOLATION", constraint, reason, {
         element: scope.localName,
-        expected: refer,
+        expected: name,
         actual: row.text,
       });
     }

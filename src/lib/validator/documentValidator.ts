@@ -1,5 +1,5 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
-import { Assessments, Value, nameKey, xsiAttribute } from "@lib/validator/assessment.js";
+import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
 import { Accepts, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
@@ -170,7 +170,7 @@ export class DocumentValidator {
           this.report(child, "UNEXPECTED_ELEMENT", `is not declared for <${node.localName}>`);
       return;
     }
-    const accepts = this.acceptsIn(children, model);
+    const accepts = this.schema.acceptsIn(model, children);
     const { isValid, particles } = matchContent(model, children.length, accepts);
     const leaves = leavesOf(model);
     if (!isValid && content) this.reportContent(node, children, model);
@@ -183,21 +183,10 @@ export class DocumentValidator {
     });
   }
 
-  /** Whether a particle of the model accepts the child at an index. */
-  private acceptsIn(children: Element[], model: Particle): Accepts {
-    const keys = children.map(nameKey);
-    return ({ kind, node }, i) =>
-      kind === "any"
-        ? this.schema.wildcardOf(node, model)(children[i].namespaceURI ?? "", children[i].localName)
-        : this.schema.substitutions.matchesOf(node).has(keys[i]);
-  }
-
   private reportContent(node: Element, children: Element[], model: Particle): void {
     const leaves = leavesOf(model);
-    const accepts = this.acceptsIn(children, model);
-    const isBlocked: Accepts = (leaf, i) =>
-      leaf.kind === "element" &&
-      this.schema.substitutions.blockedOf(leaf.node).has(nameKey(children[i]));
+    const accepts = this.schema.acceptsIn(model, children);
+    const isBlocked: Accepts = (leaf, i) => this.schema.isBlocked(leaf, children[i]);
     const known: number[] = [];
     children.forEach((child, i) => {
       if (leaves.some((leaf) => accepts(leaf, i))) {
@@ -217,8 +206,7 @@ export class DocumentValidator {
   }
 
   private validateMatched(child: Element, particle: Particle): void {
-    const match = this.schema.substitutions.matchesOf(particle.node).get(nameKey(child));
-    const declaration = match && this.schema.declarationOf(match.node);
+    const declaration = this.schema.matchedBy(particle, child);
     if (declaration) this.validateElement(child, declaration);
   }
 

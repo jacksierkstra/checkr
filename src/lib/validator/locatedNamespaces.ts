@@ -19,9 +19,7 @@ export class LocatedNamespaces {
   /** Whether a name in the namespace that the schema does not declare is a mistake. */
   isKnown(namespace: string | null): boolean {
     const uri = namespace ?? "";
-    const { targetNamespace, unloaded } = this.schema.definitions;
-    if (unloaded.has(uri)) return false;
-    return uri === targetNamespace || !this.located.has(uri);
+    return this.schema.isComplete(uri) ?? !this.located.has(uri);
   }
 
   private collect(node: Element): void {

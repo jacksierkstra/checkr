@@ -8,6 +8,10 @@ export const directXsdChildren = (node: Element, localName: string): Element[] =
     (child) => child.namespaceURI === XSD_NAMESPACE && child.localName === localName,
   );
 
+/** The key by which a schema and a document have the same name. */
+export const nameKey = (node: Element | Attr): string =>
+  `${node.namespaceURI ?? ""} ${node.localName}`;
+
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 /** The namespace of a prefix at a node. The prefix xml needs no declaration, and the DOM then does not know it. */

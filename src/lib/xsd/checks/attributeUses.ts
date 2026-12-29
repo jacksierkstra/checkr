@@ -35,7 +35,7 @@ export interface Attributes {
   isKnown: boolean;
 }
 
-const isRequired = (use: Element): boolean => tokensOf(use, "use")[0] === "required";
+export const isRequired = (use: Element): boolean => tokensOf(use, "use")[0] === "required";
 
 const wildcardOf = (node: Element, definitions: Definitions): AttributeWildcard => ({
   allowAnyAttribute: true,

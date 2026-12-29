@@ -1,8 +1,17 @@
-import { AttributeUses, Attributes } from "@lib/xsd/checks/attributeUses.js";
+import { AttributeUses, Attributes, isRequired } from "@lib/xsd/checks/attributeUses.js";
 import { Content, contentOf } from "@lib/xsd/checks/content.js";
-import { Definitions, Type, childrenOf, isTrue, localNameOf } from "@lib/xsd/checks/definitions.js";
+import {
+  Definitions,
+  Type,
+  childrenOf,
+  isTrue,
+  localNameOf,
+  tokensOf,
+} from "@lib/xsd/checks/definitions.js";
+import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { exclusionOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
+import { fixedValueOf } from "@lib/xsd/checks/fixedValues.js";
 import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
@@ -12,6 +21,7 @@ import {
   namespaceConstraintOf,
 } from "@lib/xsd/utils/attributeWildcard.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
+import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 /** What an xs:element says about the elements that match it. */
 export interface ElementDeclaration {
@@ -27,6 +37,17 @@ export interface ElementDeclaration {
   constraints: Element[];
 }
 
+/** What an xs:attribute says about the attributes that match it, with what it takes from the one that it refers to. */
+export interface AttributeDeclaration {
+  name: string;
+  isRequired: boolean;
+  /** An absent attribute gets the fixed value, or else this one. */
+  default?: string;
+  fixed?: string;
+  /** Undefined when it is not loaded (ADR-009). */
+  simpleType?: SimpleType;
+}
+
 /** What a type says about an element and its content. */
 export interface TypeDefinition {
   type: Type;
@@ -37,7 +58,10 @@ export interface TypeDefinition {
   simpleType?: SimpleType;
   /** For element-only and mixed content; undefined when that has no child elements. */
   model?: Particle;
-  attributes: Attributes;
+  attributes: Pick<Attributes, "wildcard" | "isKnown"> & {
+    /** By namespace and name. */
+    uses: Map<string, AttributeDeclaration>;
+  };
 }
 
 const elementsIn = (particle: Particle): Element[] =>
@@ -59,13 +83,14 @@ const remembered = <K, V>(known: Map<K, V>, key: K, find: () => V): V => {
 /** A schema without mistakes. It looks up a declaration or type when it is asked for, so a type may contain itself. */
 export class Schema {
   private declarations = new Map<Element, ElementDeclaration>();
+  private attributes = new Map<Element, AttributeDeclaration>();
   private wildcards = new Map<Particle, Map<Element, NameTest>>();
   private types = new Map<Type, TypeDefinition>();
 
   constructor(
-    readonly definitions: Definitions,
-    readonly simpleTypes: SimpleTypes,
-    readonly substitutions: Substitutions,
+    private definitions: Definitions,
+    private simpleTypes: SimpleTypes,
+    private substitutions: Substitutions,
     private attributeUses: AttributeUses,
   ) {}
 
@@ -75,8 +100,51 @@ export class Schema {
     return found && this.declarationOf(found);
   }
 
+  /** The global declaration of an attribute, or undefined. */
+  globalAttribute(attr: Attr): AttributeDeclaration | undefined {
+    const found = this.definitions.global("attribute", attr.namespaceURI ?? "", attr.localName);
+    return found && this.attributeOf(found);
+  }
+
+  /**
+   * Whether a name in the namespace that the schema does not declare exists nowhere; false when a schema that is not
+   * loaded may declare it (ADR-009), and undefined when this schema says nothing about the namespace.
+   */
+  isComplete(namespace: string): boolean | undefined {
+    if (this.definitions.unloaded.has(namespace)) return false;
+    return namespace === this.definitions.targetNamespace ? true : undefined;
+  }
+
+  /** The key that an xs:keyref refers to. It is not loaded when only another schema may declare it (ADR-009). */
+  keyOf(keyref: Element): { name: string; isDeclared: boolean; isLoaded: boolean } {
+    const [name, prefix = ""] = tokensOf(keyref, "refer")[0].split(":").reverse();
+    const isDeclared = this.definitions.find("key", keyref, "refer") !== undefined;
+    const namespace = namespaceOfPrefix(prefix, keyref) ?? "";
+    return { name, isDeclared, isLoaded: isDeclared || this.isComplete(namespace) !== false };
+  }
+
+  /**
+   * The type that an xsi:type names, and why it may not take the place of the declared one. The type is undefined when
+   * the schema does not have it.
+   */
+  substituteType(
+    qname: string,
+    node: Element,
+    declared: Type,
+    blocked: string[],
+  ): { type: Type; fault?: "blocked" | "underived" } {
+    const { definitions } = this;
+    const type = definitions.typeNamed(qname, node);
+    if (type === undefined) return { type };
+    const isDerived = isDerivedFrom(type, declared, definitions);
+    // A blocked derivation is reported as such, also when the type does not derive from the declared one
+    if (!isDerivedFrom(type, isDerived ? declared : "xs:anyType", definitions, blocked))
+      return { type, fault: "blocked" };
+    return isDerived ? { type } : { type, fault: "underived" };
+  }
+
   /** What an xs:element declares, or the one that it refers to; undefined when that is not loaded. */
-  declarationOf(node: Element): ElementDeclaration | undefined {
+  private declarationOf(node: Element): ElementDeclaration | undefined {
     const element = node.hasAttribute("ref") ? this.definitions.find("element", node) : node;
     return (
       element &&
@@ -96,8 +164,28 @@ export class Schema {
     );
   }
 
+  /** Whether an xs:element or xs:any in a content model accepts the child at an index, also by its substitution group. */
+  acceptsIn(model: Particle, children: Element[]): (leaf: Particle, index: number) => boolean {
+    const keys = children.map(nameKey);
+    return ({ kind, node }, i) =>
+      kind === "any"
+        ? this.wildcardOf(node, model)(children[i].namespaceURI ?? "", children[i].localName)
+        : this.substitutions.matchesOf(node).has(keys[i]);
+  }
+
+  /** Whether an element is in the substitution group of an xs:element, but `block` keeps it out. */
+  isBlocked({ kind, node }: Particle, element: Element): boolean {
+    return kind === "element" && this.substitutions.blockedOf(node).has(nameKey(element));
+  }
+
+  /** The declaration of an element that an xs:element accepts: its own, or that of the member of its group. */
+  matchedBy({ node }: Particle, element: Element): ElementDeclaration | undefined {
+    const match = this.substitutions.matchesOf(node).get(nameKey(element));
+    return match && this.declarationOf(match.node);
+  }
+
   /** Which elements an xs:any accepts in a content model. */
-  wildcardOf(any: Element, model: Particle): NameTest {
+  private wildcardOf(any: Element, model: Particle): NameTest {
     const inModel = remembered(this.wildcards, model, () => new Map<Element, NameTest>());
     return remembered(inModel, any, () => {
       const isSibling: NameTest = (namespace, localName) =>
@@ -114,6 +202,7 @@ export class Schema {
   definitionOf(type: Type): TypeDefinition {
     return remembered(this.types, type, () => {
       const model = contentModelOf(type, this.definitions);
+      const { uses, wildcard, isKnown: hasAll } = this.attributeUses.attributesOf(type);
       const isKnown = !model || isLoaded(model);
       return {
         type,
@@ -121,7 +210,25 @@ export class Schema {
         content: isKnown ? contentOf(type, this.definitions)?.kind : undefined,
         simpleType: this.simpleTypes.typeOf(type),
         model,
-        attributes: this.attributeUses.attributesOf(type),
+        attributes: {
+          uses: new Map([...uses].map(([key, use]) => [key, this.attributeOf(use)])),
+          wildcard,
+          isKnown: hasAll,
+        },
+      };
+    });
+  }
+
+  private attributeOf(node: Element): AttributeDeclaration {
+    return remembered(this.attributes, node, () => {
+      const { definitions } = this;
+      const global = definitions.find("attribute", node);
+      return {
+        name: localNameOf(node),
+        isRequired: isRequired(node),
+        default: node.getAttribute("default") ?? global?.getAttribute("default") ?? undefined,
+        fixed: fixedValueOf(node, definitions),
+        simpleType: this.simpleTypes.typeOf(definitions.typeOf(node)),
       };
     });
   }

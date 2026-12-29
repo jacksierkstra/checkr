@@ -1,6 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Type } from "@lib/xsd/checks/definitions.js";
-import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { xsiAttribute } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { ElementDeclaration, Schema } from "@lib/xsd/schema.js";
@@ -18,7 +17,6 @@ export const actualType = (
   schema: Schema,
   located: LocatedNamespaces,
 ): { type: Type; error?: ValidationError } => {
-  const { definitions } = schema;
   const declared = declaration ? declaration.type : "xs:anyType";
   const name = xsiAttribute(node, "type");
   if (name === undefined) return { type: declared };
@@ -31,13 +29,14 @@ export const actualType = (
     type: declared,
     error: { code, message, element: node.localName, expected, actual: name },
   });
-  const type = definitions.typeNamed(name, node);
+  const blocked = declaration?.block ?? [];
+  const { type, fault } = schema.substituteType(name, node, declared, blocked);
   if (type === undefined) {
     const [, prefix = ""] = name.split(":").reverse();
     const namespace = node.lookupNamespaceURI(prefix);
     // The document cannot switch off a declaration by naming another schema
     const isKnown = declaration
-      ? !definitions.unloaded.has(namespace ?? "")
+      ? schema.isComplete(namespace ?? "") !== false
       : located.isKnown(namespace);
     const isBound = !prefix || namespace;
     if (isBound && !isKnown) return { type };
@@ -47,16 +46,13 @@ export const actualType = (
       "a known type",
     );
   }
-  const blocked = declaration?.block ?? [];
-  const isDerived = isDerivedFrom(type, declared, definitions);
-  // A blocked derivation is reported as such, also when the type does not derive from the declared one
-  if (!isDerivedFrom(type, isDerived ? declared : "xs:anyType", definitions, blocked))
+  if (fault === "blocked")
     return report(
       "DERIVATION_BLOCKED",
       `xsi:type "${name}" uses a derivation that <${node.localName}> or its type blocks.`,
       `not ${blocked.join(" or ")}`,
     );
-  if (isDerived) return { type };
+  if (!fault) return { type };
   return report(
     "TYPE_MISMATCH",
     `xsi:type "${name}" is not derived from the type "${nameOf(declared)}" of <${node.localName}>.`,

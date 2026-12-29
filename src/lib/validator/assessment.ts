@@ -22,10 +22,6 @@ interface Assessment {
 /** The elements that were validated. One that a wildcard skips is not there. */
 export type Assessments = Map<Node, Assessment>;
 
-/** The key by which a schema and a document have the same name. */
-export const nameKey = (node: Element | Attr): string =>
-  `${node.namespaceURI ?? ""} ${node.localName}`;
-
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 
 export const isNamespaceDeclaration = ({ name, namespaceURI }: Attr): boolean =>

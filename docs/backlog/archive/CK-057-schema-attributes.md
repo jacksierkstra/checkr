@@ -3,7 +3,7 @@ id: CK-057
 title: Let Schema answer questions about attributes
 area: validator
 priority: P3
-status: todo
+status: done
 depends_on: [CK-055, CK-056]
 required_context: [docs/type-system.md, docs/adr/ADR-035-one-schema-model.md]
 optional_context: []
@@ -72,3 +72,17 @@ CK-055 and CK-056 change the same files, and take away two of the reasons to rea
 - `node scripts/agent-check.mjs benchmark`
 
 ## Decision/Outcome
+
+- `Schema` gives an `AttributeDeclaration` (name, required, default, fixed value and simple type) for the attributes of a type and for the
+  global ones (`globalAttribute`). It is made with the `TypeDefinition` and remembered. `isRequired` in `attributeUses.ts` is the one rule for
+  `use="required"`.
+- `definitions`, `simpleTypes` and `substitutions` are private. The questions that moved: `acceptsIn`, `isBlocked` and `matchedBy` for a
+  content model with its substitution groups, `substituteType` for `xsi:type`, `isComplete` for a namespace, and `keyOf` for an `xs:keyref`.
+- The brief missed a fifth file: `identityConstraints.ts` read `definitions` for the `refer` of an `xs:keyref`. Hence `keyOf`.
+- `nameKey` moved from `assessment.ts` to `src/lib/xsd/utils/nodes.ts`, because `Schema` needs it too.
+- What would surprise you: an absent attribute gets `fixed ?? default`, in that order. A reference with its own `fixed` keeps the `default` of the
+  global attribute in `default`; its own `default` leaves `fixed` empty. `isComplete` has three answers: `undefined` means that the
+  document may still name a schema for the namespace.
+- Benchmark: no effect that can be measured, 8.5 to 9.0 ms before and 8.4 to 9.1 ms after (5 runs each). With 4000 children in an `xs:choice` of 40 elements, a one-off
+  measurement gave a median of 35 ms, against 39 to 41 ms before. The W3C results are the same: 38058 of 38098.
+- Left out: the validator still reads the nodes of identity constraints and particles (see Out of Scope).

@@ -10,7 +10,7 @@ The table lists each XSD element with its attributes and children. What is not i
 | The feature is about | Module |
 | --- | --- |
 | What a name refers to, or what a type derives from | `definitions.ts` |
-| A simple type: facets, lists, unions | `simpleType.ts`: `SimpleTypes` builds the type, `faultsOf` checks a value |
+| A simple type: facets, lists, unions | `SimpleTypes` in `facets.ts` builds the type, `faultsOf` in `simpleType.ts` checks a value |
 | The attributes of a type | `attributeUses.ts` |
 | Child elements and `xs:any` | `particles.ts` |
 | Substitution groups | `substitutions.ts` |
@@ -23,6 +23,8 @@ Write a function that returns a `ValidationError[]` with the code `SCHEMA_INVALI
 order there matters: later checks rely on the earlier ones.
 
 **4. Check the document** (`src/lib/validator/`)
+The validator asks `Schema` (`src/lib/xsd/schema.ts`), which keeps the classes of step 2 private. Answer a new question there
+instead of reading the schema document in the validator.
 A new facet or type needs nothing here: `faultsOf` covers elements and attributes. For the rest, see
 [how a document is validated](./type-system.md#how-a-document-is-validated). Use a `code` from `ValidationErrorCode`, and set `element`,
 `expected` and `actual` where they apply.
