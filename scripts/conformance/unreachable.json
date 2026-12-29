@@ -1,0 +1,61 @@
+{
+ "$comment": "W3C tests that cannot pass, each with the reason. They count as failures. An addition needs the approval of the owner.",
+ "tests": {
+  "sunMeta/ElemDecl.testSet": {
+   "targetns00101m/targetNS00101m1_p": "Needs a schema that only the document names, in xsi:schemaLocation. That is not loaded (ADR-009)."
+  },
+  "msMeta/DataTypes_w3c.xml": {
+   "gMonth002_2061/gMonth002_2061.v": "Uses the notation --MM-- of xs:gMonth, which an erratum replaced by --MM. W3C status: queried (bug 6901).",
+   "gMonth004_2063/gMonth004_2063.v": "Uses the notation --MM-- of xs:gMonth, which an erratum replaced by --MM. W3C status: queried (bug 6901)."
+  },
+  "msMeta/Element_w3c.xml": {
+   "elemZ026/elemZ026": "Expects a restriction of a group to be rejected that allows no more than its base. checkr accepts it on purpose (ADR-034)."
+  },
+  "msMeta/Particles_w3c.xml": {
+   "particlesHa161/particlesHa161": "Expects a restriction of a group to be rejected that allows no more than its base. checkr accepts it on purpose (ADR-034).",
+   "particlesK006/particlesK006": "Expects a restriction of a group to be rejected that allows no more than its base. checkr accepts it on purpose (ADR-034).",
+   "particlesV020/particlesV020": "Expects a restriction of a group to be rejected that allows no more than its base. checkr accepts it on purpose (ADR-034).",
+   "particlesZ001/particlesZ001.i": "Expects a document to be rejected that fits its type: an annotation and four times an element, which the type allows."
+  },
+  "msMeta/Regex_w3c.xml": {
+   "reJ11/reJ11.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ13/reJ13.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ19/reJ19.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ21/reJ21.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ23/reJ23.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ25/reJ25.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ29/reJ29.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ31/reJ31.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ33/reJ33.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ35/reJ35.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ61/reJ61.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ69/reJ69.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ75/reJ75.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reJ77/reJ77.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reS21/reS21.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reS42/reS42.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reT63/reT63.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113).",
+   "reT84/reT84.i": "Expects a character class without the characters that later versions of Unicode added. W3C status: queried (bug 4113)."
+  },
+  "saxonMeta/Missing.testSet": {
+   "missing001/missing001.n1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing001/missing001.v1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing001/missing001.xsd": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing002/missing001.n1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing002/missing001.v1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing002/missing001.xsd": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing003/missing003.n1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing003/missing003.v1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing003/missing003.xsd": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing006/missing006.n1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing006/missing006.v1.xml": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034).",
+   "missing006/missing006.xsd": "Expects a reference to something that does not exist to be accepted. The Microsoft tests expect the opposite (ADR-034)."
+  },
+  "sunMeta/SType.testSet": {
+   "st_targetns00101m/ST_targetNS00101m2_n": "Needs a schema that only the document names, in xsi:schemaLocation. That is not loaded (ADR-009), and ST_targetNS00101m2_p then expects the opposite."
+  },
+  "msMeta/Attribute_w3c.xml": {
+   "attP031/attP031.i": "Expects an attribute to be accepted that is only declared with use=\"prohibited\". Such a declaration stands for nothing (Structures 1.0, 3.2.2)."
+  }
+ }
+}

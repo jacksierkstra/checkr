@@ -1,11 +1,12 @@
 // Conformance runner tests: node --test scripts/conformance/run.test.mjs
 // They need neither the W3C suite nor dist/: jsdom parses the inline metadata.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { compare, judge, shrink } from "./run.mjs";
+import { compare, judge, setApart, shrink } from "./run.mjs";
 import { decode, testSets, testsInSet } from "./suite.mjs";
 
 const { DOMParser } = new JSDOM().window;
@@ -107,4 +108,21 @@ test("compare reports new and fixed tests; shrink only removes", () => {
   const baseline = { a: ["1", "3"], b: ["4"] };
   assert.deepEqual(compare(actual, baseline), { added: ["a | 2", "c | 9"], fixed: ["a | 3", "b | 4"] });
   assert.deepEqual(shrink(actual, baseline), { a: ["1"] });
+});
+
+test("setApart takes the unreachable tests out of the failures, and reports those that pass", () => {
+  const failures = { a: ["1", "2"], b: ["3"] };
+  const unreachable = { a: { 1: "why" }, b: { 3: "why", 4: "why" }, c: { 5: "why" } };
+  assert.deepEqual(setApart(failures, unreachable), { open: { a: ["2"] }, passing: ["b | 4", "c | 5"] });
+  assert.deepEqual(setApart(failures, {}), { open: failures, passing: [] });
+});
+
+test("unreachable.json gives a reason for each test, and shares none with the baseline", () => {
+  const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+  const { failures } = read("baseline.json");
+  for (const [set, reasons] of Object.entries(read("unreachable.json").tests))
+    for (const [id, reason] of Object.entries(reasons)) {
+      assert.match(reason, /\w+ .+\.$/, id);
+      assert.ok(!failures[set]?.includes(id), id);
+    }
 });

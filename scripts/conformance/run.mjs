@@ -7,6 +7,9 @@
 //   npm run conformance -- --init       write the baseline from scratch (owner-approved only)
 //   ... --filter <text>                 only test sets whose path contains <text>; check or --report
 //
+// unreachable.json holds the tests that cannot pass, each with a reason. They count in the pass rate, but are not in
+// the baseline. The check fails when one of them starts to pass.
+//
 // The suite records only valid or invalid, so a test can pass for the wrong reason.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,6 +23,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
 const SUITE_DIR = path.join(ROOT, ".cache/xsdtests");
 const BASELINE = path.join(HERE, "baseline.json");
+const UNREACHABLE = path.join(HERE, "unreachable.json");
 const MAX_LISTED = 50;
 
 const SCHEMA_REJECTED = ["PARSE_ERROR", "SCHEMA_INVALID"];
@@ -61,6 +65,16 @@ export function compare(actual, baseline) {
       return ids.filter((id) => !other.has(id)).map((id) => `${set} | ${id}`);
     });
   return { added: minus(actual, baseline), fixed: minus(baseline, actual) };
+}
+
+/** Takes the listed tests, { set: { id: reason } }, out of the failures. `passing` has those that did not fail. */
+export function setApart(failures, unreachable) {
+  const open = Object.entries(failures).map(([set, ids]) => [set, ids.filter((id) => !unreachable[set]?.[id])]);
+  const listed = Object.fromEntries(Object.entries(unreachable).map(([set, reasons]) => [set, Object.keys(reasons)]));
+  return {
+    open: Object.fromEntries(open.filter(([, ids]) => ids.length > 0)),
+    passing: compare(failures, listed).fixed,
+  };
 }
 
 /** The baseline without its fixed entries. Never adds one. */
@@ -147,16 +161,20 @@ function readBaseline() {
   return baseline;
 }
 
+const inSets = (bySet, filter) => Object.fromEntries(Object.entries(bySet).filter(([set]) => set.includes(filter)));
+
+const readUnreachable = (filter) => inSets(JSON.parse(readFileSync(UNREACHABLE, "utf8")).tests, filter);
+
 /** Compare with the baseline and print every difference; true when there is none. */
-function check(result, filter) {
+function check({ run, open, passing }, filter) {
   const baseline = readBaseline();
-  const known = Object.fromEntries(Object.entries(baseline.failures).filter(([set]) => set.includes(filter)));
-  const { added, fixed } = compare(result.failures, known);
+  const { added, fixed } = compare(open, inSets(baseline.failures, filter));
   printList(added, "new failure", "Fix them; growing the baseline needs the owner's approval.");
   printList(fixed, "fixed but still in the baseline", "Run `npm run conformance -- --shrink`.");
-  const sameRun = filter !== "" || result.run === baseline.run;
-  if (!sameRun) print(`ERROR ${result.run} tests ran, but the baseline has ${baseline.run}: test selection changed.`);
-  return added.length === 0 && fixed.length === 0 && sameRun;
+  printList(passing, "passing test in unreachable.json", "Remove it there.");
+  const sameRun = filter !== "" || run === baseline.run;
+  if (!sameRun) print(`ERROR ${run} tests ran, but the baseline has ${baseline.run}: test selection changed.`);
+  return added.length + fixed.length + passing.length === 0 && sameRun;
 }
 
 function parseOptions() {
@@ -197,25 +215,27 @@ async function main() {
     })(),
     validate,
   );
+  const { open, passing } = setApart(result.failures, readUnreachable(filter));
   printSummary(result);
+  print(`  failed ${countIds(result.failures)}: ${countIds(open)} in the baseline or new, the others cannot pass`);
   if (mode === "report") {
     printReport(result);
     return true;
   }
   if (mode === "init") {
-    writeBaseline(result.run, result.failures);
+    writeBaseline(result.run, open);
     print("Baseline written. Commit it with the owner's approval.");
     return true;
   }
   if (mode === "shrink") {
     const before = readBaseline();
-    const next = shrink(result.failures, before.failures);
+    const next = shrink(open, before.failures);
     // `run` stays: a changed selection must keep failing the check.
     writeBaseline(before.run, next);
     print(`Baseline shrunk: ${countIds(before.failures)} -> ${countIds(next)} tests.`);
     return true;
   }
-  return check(result, filter);
+  return check({ run: result.run, open, passing }, filter);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

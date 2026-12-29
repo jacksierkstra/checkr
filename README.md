@@ -168,7 +168,8 @@ npm run conformance -- --report   # pass rates and failure kinds
 
 It currently gives the expected verdict on 38,058 of 38,098 tests (99.9%). Tests for XSD 1.1 and for
 schemas spread over several documents are left out. The suite only records valid or invalid, so a test can
-pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, and
+pass for the wrong reason. The known failures are listed in `scripts/conformance/baseline.json`, those that
+cannot pass with their reason in `scripts/conformance/unreachable.json`, and
 [docs/research/w3c-conformance.md](docs/research/w3c-conformance.md) explains the main causes behind the first baseline.
 
 ## Contributing

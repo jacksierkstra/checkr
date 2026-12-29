@@ -57,4 +57,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-051 | Validate documents against the model of the schema checks | done | P1 |
 | CK-052 | Apply the remaining lexical rules of built-in types and patterns | done | P2 |
 | CK-053 | Add the last schema checks, and notQName and notNamespace | done | P3 |
-| CK-054 | List the W3C tests that cannot pass, with the reason | todo | P3 |
+| CK-054 | List the W3C tests that cannot pass, with the reason | done | P3 |

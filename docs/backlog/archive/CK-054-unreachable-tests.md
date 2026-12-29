@@ -3,7 +3,7 @@ id: CK-054
 title: List the W3C tests that cannot pass, with the reason
 area: harness
 priority: P3
-status: todo
+status: done
 depends_on: [CK-051, CK-052, CK-053]
 required_context: [docs/type-system.md]
 optional_context: []
@@ -29,7 +29,8 @@ Fixes 40 W3C tests that fail today (listed, not fixed): `targetns00101m/targetNS
 ## Must Follow
 
 - They keep counting as failures in the pass rate.
-- The owner approved moving them out of `baseline.json` on 2026-12-29. No other test may be added without approval.
+- The owner approved moving them out of `baseline.json` on 2026-12-29. No other test may be added without approval. The same day the owner also approved
+  `attP031.i` and `ST_targetNS00101m2_n`.
 
 ## Do Not
 
@@ -64,3 +65,13 @@ CK-051, CK-052, CK-053. Shrinks the W3C baseline (hence `touches_harness`).
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+`scripts/conformance/unreachable.json` has the tests that cannot pass, with a reason each. `setApart` in `run.mjs` takes them out of the failures before the
+comparison with the baseline.
+
+- 40 tests are listed. `baseline.json` has no failures left. 38,058 of 38,098 tests pass (99.9%), and the listed ones count as failures.
+- The list differs from the one above. `attgD034.v` and `ctL021.v` pass since CK-051, because a strict wildcard accepts a name in a namespace for
+  which the document names a schema. `attP031.i` and `ST_targetNS00101m2_n` were added, with the approval of the owner.
+- The check fails when a listed test passes, and `--shrink` and `--init` never write a listed test to the baseline.
+
+The library did not change. Release as `chore:`, so it gives no new version.
