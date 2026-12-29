@@ -4,12 +4,11 @@
 ![NPM Version](https://img.shields.io/npm/v/@jacksierkstra/checkr)
 ![License](https://img.shields.io/github/license/jacksierkstra/checkr)
 
-Checkr is a **TypeScript-based XML validation library** for validating XML documents against XSD schemas. It is designed to be lightweight, and extensible. Its only runtime dependency is `@xmldom/xmldom`, the fallback parser for runtimes without a global `DOMParser` (Node.js).
+Checkr is a **TypeScript-based XML validation library** for validating XML documents against XSD schemas. Its only runtime dependency is `@xmldom/xmldom`, the fallback parser for runtimes without a global `DOMParser` (Node.js).
 
 ## Features
 
 - **Pure TypeScript**: Works in Node.js and browsers, using the native `DOMParser` path when available and a Node fallback otherwise.
-- **Extensible Architecture**: Supports plugin-like extensibility.
 - **Comprehensive Validation**: Handles global elements, complex types, attributes, constraints, and more.
 - **XSD 1.0 Support**: Covers basic to advanced features like `xs:sequence`, `xs:choice`, `xs:extension`, `xs:restriction`, enumerations, and pattern constraints.
 - **Type Inheritance**: Full support for type extension and restriction mechanisms.
@@ -53,19 +52,14 @@ console.log('Errors: ', result.errors);
 // const result = await validator.validateAsync(xml, xsd);
 ```
 
-## Validation Pipeline
+## How it validates
 
-The validation process consists of these stages:
+1. The XML and the XSD are parsed. A mistake here gives a `PARSE_ERROR`.
+2. The schema is checked. Mistakes give `SCHEMA_INVALID` errors, and the document is not validated.
+3. The document is walked once: each element is matched with its declaration, and its attributes, value and children are checked.
+4. Identity constraints, `xs:ID` and `xs:IDREF` are checked for the document as a whole.
 
-1. **Parsing**: Convert XML and XSD into DOM structures.
-2. **Global Validation**: Check elements against global definitions.
-3. **Node-Level Validation**:
-   - Type validation (xs:string, xs:integer, etc.)
-   - Attribute validation (required vs optional, fixed values)
-   - Occurrence constraints (minOccurs, maxOccurs)
-   - Enumerations and pattern constraints
-4. **Choice Validation**: Ensure valid `xs:choice` constraints.
-5. **Recursive Validation**: Validate nested elements and structure.
+Details: [docs/type-system.md](docs/type-system.md).
 
 ## Supported XSD Features
 
@@ -87,11 +81,11 @@ The validation process consists of these stages:
 - ✅ `block` / `final` / `blockDefault` / `finalDefault` derivation control
 
 ### Facets and constraints
-- ✅ `xs:enumeration`, `xs:pattern` (multiple patterns treated as OR union)
+- ✅ `xs:enumeration`, `xs:pattern` (one of the patterns in a restriction must match, in each step of the derivation)
 - ✅ `xs:minLength`, `xs:maxLength`, `xs:length`
 - ✅ `xs:totalDigits`, `xs:fractionDigits`
 - ✅ `xs:whiteSpace` facet (`preserve`, `replace`, `collapse`)
-- ✅ Numeric constraints (`minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`)
+- ✅ `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`, on numbers, dates, times and durations
 
 ### Attributes
 - ✅ Attribute validation (`xs:attribute`) — required, optional, fixed, default, prohibited (`use="prohibited"`)
