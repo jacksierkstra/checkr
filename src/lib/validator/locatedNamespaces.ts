@@ -3,8 +3,8 @@ import { Schema } from "@lib/xsd/schema.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
 
 /**
- * Knows of which namespaces a declaration can be missing because its schema is not loaded (ADR-009): those that an
- * xs:import names, and those for which the document names another schema.
+ * Knows of which namespaces a declaration can be missing because its schema is not loaded (ADR-009): those of
+ * which the schema says so, and those for which the document names another schema.
  */
 export class LocatedNamespaces {
   private located = new Set<string>();
@@ -19,8 +19,9 @@ export class LocatedNamespaces {
   /** Whether a name in the namespace that the schema does not declare is a mistake. */
   isKnown(namespace: string | null): boolean {
     const uri = namespace ?? "";
-    if (uri === this.schema.definitions.targetNamespace) return true;
-    return !this.schema.isImported(uri) && !this.located.has(uri);
+    const { targetNamespace, unloaded } = this.schema.definitions;
+    if (unloaded.has(uri)) return false;
+    return uri === targetNamespace || !this.located.has(uri);
   }
 
   private collect(node: Element): void {

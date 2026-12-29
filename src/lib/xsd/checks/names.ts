@@ -1,6 +1,7 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { directChildElements } from "@lib/xsd/utils/nodes.js";
+import { directChildElements, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
+import { mustDeclare } from "@lib/xsd/utils/notLoaded.js";
 
 /** What a name can stand for. Each kind has its own names; a keyref shares them with the keys, but no `refer` finds it. */
 type Kind =
@@ -64,18 +65,6 @@ export const schemaNodes = (node: Element): Element[] =>
     .filter((child) => child.namespaceURI === XSD_NAMESPACE && child.localName !== "annotation")
     .flatMap((child) => [child, ...schemaNodes(child)]);
 
-/** The namespaces of which this document has every declaration. Other documents are not loaded (ADR-009). */
-export const knownNamespaces = (root: Element, targetNamespace: string): Set<string> => {
-  const known = new Set([targetNamespace, "", XSD_NAMESPACE]);
-  for (const node of directChildElements(root)) {
-    if (node.namespaceURI !== XSD_NAMESPACE) continue;
-    if (node.localName === "import") known.delete(node.getAttribute("namespace") ?? "");
-    if (node.localName === "include" || node.localName === "redefine")
-      known.delete(targetNamespace);
-  }
-  return known;
-};
-
 /** Collects the names that `nodes` declare in `declared`, and reports each name that is there already. */
 const declareNames = (
   nodes: Element[],
@@ -107,8 +96,7 @@ const declareNames = (
 
 /** Reports every reference to something that does not exist, and every name that is declared twice. */
 export const checkNames = (root: Element): ValidationError[] => {
-  const targetNamespace = root.getAttribute("targetNamespace") ?? "";
-  const known = knownNamespaces(root, targetNamespace);
+  const targetNamespace = targetNamespaceOf(root);
   const nodes = schemaNodes(root);
   const declared = new Map<Kind, Set<string>>();
   const duplicates = [
@@ -125,10 +113,10 @@ export const checkNames = (root: Element): ValidationError[] => {
     if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
     const namespace = node.lookupNamespaceURI(prefix) ?? "";
     if (prefix && !namespace) return false;
-    if (!known.has(namespace)) return true;
     if (namespace === XSD_NAMESPACE && kind === "type" && BUILTIN_TYPE_NAMES.has(localName))
       return true;
-    return namespace === targetNamespace && (declared.get(kind)?.has(localName) ?? false);
+    if (namespace === targetNamespace && declared.get(kind)?.has(localName)) return true;
+    return !mustDeclare(root, namespace);
   };
 
   const missing = nodes.flatMap((node) =>

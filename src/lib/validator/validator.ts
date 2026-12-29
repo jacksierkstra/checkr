@@ -43,7 +43,7 @@ export class ValidatorImpl implements Validator {
     const { assessments, located } = validator;
     const errors = [
       ...validator.errors,
-      ...identityErrors(root, assessments, located),
+      ...identityErrors(root, schema.parsed, assessments, located),
       ...identifierErrors(assessments),
     ];
     return { valid: errors.length === 0, errors };

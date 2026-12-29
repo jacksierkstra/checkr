@@ -33,8 +33,13 @@ A name is a built-in type when its prefix is bound to the XSD namespace where th
 Its records of types and values are the input for identity constraints (`identityConstraints.ts`), `xs:ID` and `xs:IDREF`
 (`identifiers.ts`). Values are compared as values: `1` equals `1.0` for an `xs:decimal`.
 
-What is in a namespace whose schema is not loaded (ADR-009) is not checked. That is a namespace of an `xs:import`, or one for which the
-document names a schema in `xsi:schemaLocation`. The latter only counts for what the schema says nothing about.
+A name that is not found is a mistake, unless a schema that is not loaded may declare it (ADR-009); then it is not checked.
+`src/lib/xsd/utils/notLoaded.ts` decides that for the schema checks and the validator. It is so in a namespace of an `xs:import`, and
+in the target namespace when the schema has an `xs:include` or `xs:redefine`. This goes for a child or attribute under a strict wildcard,
+an `xsi:type`, and the `refer` of an `xs:keyref`. What the schema does declare is always checked.
+
+A namespace for which the document names a schema in `xsi:schemaLocation` counts too, but only for an element without a declaration and
+for what a wildcard accepts, and never when it is the target namespace.
 
 `notNamespace` and `notQName` are the only parts of XSD 1.1 that are applied. The comparison of a restriction with its base ignores them.
 
@@ -170,7 +175,8 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 
 ## Known Limitations
 
-- **What is in a namespace of an `xs:import` is not checked**, because its schema is not loaded.
+- **A name that an `xs:import`, `xs:include` or `xs:redefine` may declare is not checked**, because its schema is not loaded. With an
+  `xs:include`, that hides a typing mistake in a name of the target namespace under a strict wildcard or in an `xsi:type`.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid (`particlesZ007`).
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

@@ -1,5 +1,11 @@
 import { schemaNodes } from "@lib/xsd/checks/names.js";
-import { directChildElements, directXsdChildren, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
+import {
+  directChildElements,
+  directXsdChildren,
+  namespaceOfPrefix,
+  targetNamespaceOf,
+} from "@lib/xsd/utils/nodes.js";
+import { unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { isBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
@@ -36,12 +42,15 @@ export const derivationOf = (complexType: Element): Element | undefined => {
 export class Definitions {
   readonly nodes: Element[];
   readonly targetNamespace: string;
+  /** Where a name that is not found may be declared in a schema that is not loaded. */
+  readonly unloaded: Set<string>;
   /** The global declarations and the keys, by kind and name. */
   private declared = new Map<string, Element>();
 
   constructor(readonly root: Element) {
     this.nodes = schemaNodes(root);
-    this.targetNamespace = root.getAttribute("targetNamespace")?.trim() ?? "";
+    this.targetNamespace = targetNamespaceOf(root);
+    this.unloaded = unloadedNamespaces(root);
     for (const node of directChildElements(root)) {
       const kind = node.localName.replace(/^(simple|complex)Type$/, "type");
       this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);

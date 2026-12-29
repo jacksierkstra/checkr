@@ -3,7 +3,7 @@ id: CK-055
 title: Decide in one place what is not loaded
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [docs/type-system.md]
 optional_context: [docs/adr/ADR-009-deferred-xsd-features.md]
@@ -81,3 +81,20 @@ None.
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+- `src/lib/xsd/utils/notLoaded.ts` holds the rule. `unloadedNamespaces` gives the namespace of each `xs:import`, and the target namespace
+  when there is an `xs:include` or `xs:redefine`. `Definitions.unloaded` keeps the result for the validator. `Schema.isImported` and
+  `knownNamespaces` are gone, and `LocatedNamespaces` only adds what `xsi:schemaLocation` names.
+- `mustDeclare`, in the same module, is the rule for a reference in the schema. It differs in one way: a reference into another namespace
+  without its `xs:import` stays accepted, because ADR-034 says so. So the first case gives `SCHEMA_INVALID` for a name in the target
+  namespace (or in none, or in that of XSD). The missing key of an `xs:keyref` is likewise `SCHEMA_INVALID` in the target namespace, and
+  `REFERENCE_VIOLATION` in a namespace without an `xs:import`.
+- An `xs:keyref` finds its key by namespace. When the key may be in a schema that is not loaded, its fields are not evaluated at all, so a
+  field without a simple type is not reported either.
+- `targetNamespaceOf` (`src/lib/xsd/utils/nodes.ts`) trims for every reader. checkr now rejects schemas with spaces around the
+  `targetNamespace` that it accepted by mistake.
+- An `xsi:type` with a prefix that is not declared stays `TYPE_MISMATCH`, also with an `xs:include` in a schema without a target namespace.
+- The price: with an `xs:include` or `xs:redefine`, a typing mistake in a name of the target namespace under a strict wildcard or in an
+  `xsi:type` is no longer found.
+- Left out: an element that only a schema that is not loaded puts in a substitution group is still `UNEXPECTED_ELEMENT` in a content model,
+  as it was for an `xs:import`.

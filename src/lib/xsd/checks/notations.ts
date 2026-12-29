@@ -1,8 +1,8 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Definitions, childrenOf } from "@lib/xsd/checks/definitions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
-import { knownNamespaces } from "@lib/xsd/checks/names.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { mustDeclare } from "@lib/xsd/utils/notLoaded.js";
 
 const NOTATION = "xs:NOTATION";
 
@@ -22,8 +22,6 @@ export const checkNotations = (
   definitions: Definitions,
   simpleTypes: SimpleTypes,
 ): ValidationError[] => {
-  const known = knownNamespaces(definitions.root, definitions.targetNamespace);
-
   const checkUse = (node: Element, attribute: string): ValidationError[] =>
     definitions
       .typesIn(node, attribute)
@@ -37,7 +35,10 @@ export const checkNotations = (
     const [, prefix = ""] = (enumeration.getAttribute("value") ?? "").trim().split(":").reverse();
     const namespace = enumeration.lookupNamespaceURI(prefix) ?? "";
     if (prefix && !namespace) return prefix !== "xml";
-    return known.has(namespace) && !definitions.find("notation", enumeration, "value");
+    return (
+      !definitions.find("notation", enumeration, "value") &&
+      mustDeclare(definitions.root, namespace)
+    );
   };
 
   const checkValues = (restriction: Element): ValidationError[] =>

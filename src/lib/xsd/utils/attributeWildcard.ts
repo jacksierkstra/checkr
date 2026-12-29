@@ -1,3 +1,5 @@
+import { targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
+
 /** How strictly a wildcard checks what it allows, by its `processContents`. */
 export const PROCESS_STRENGTH = { skip: 0, lax: 1, strict: 2 };
 
@@ -19,11 +21,11 @@ export interface AttributeWildcard {
 const tokensOf = (constraint: string): string[] => constraint.split(/\s+/).filter(Boolean);
 
 /** The constraint without tokens that depend on the target namespace of the schema. */
-const resolveNamespaceTokens = (constraint: string, targetNs: string | null): string =>
+const resolveNamespaceTokens = (constraint: string, targetNs: string): string =>
   tokensOf(constraint)
     .map((token) => {
       if (token === "##targetNamespace") return targetNs || "##local";
-      return token === "##other" ? `##other:${targetNs ?? ""}` : token;
+      return token === "##other" ? `##other:${targetNs}` : token;
     })
     .join(" ");
 
@@ -31,7 +33,7 @@ const resolveNamespaceTokens = (constraint: string, targetNs: string | null): st
 export const namespaceConstraintOf = (wildcard: Element): string | undefined => {
   const constraint = wildcard.getAttribute("namespace");
   if (constraint === null || constraint.trim() === "##any") return undefined;
-  const targetNs = wildcard.ownerDocument.documentElement.getAttribute("targetNamespace");
+  const targetNs = targetNamespaceOf(wildcard.ownerDocument.documentElement);
   return resolveNamespaceTokens(constraint, targetNs);
 };
 

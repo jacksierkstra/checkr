@@ -12,7 +12,6 @@ import {
   namespaceConstraintOf,
 } from "@lib/xsd/utils/attributeWildcard.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
-import { directXsdChildren } from "@lib/xsd/utils/nodes.js";
 
 /** What an xs:element says about the elements that match it. */
 export interface ElementDeclaration {
@@ -62,24 +61,13 @@ export class Schema {
   private declarations = new Map<Element, ElementDeclaration>();
   private wildcards = new Map<Particle, Map<Element, NameTest>>();
   private types = new Map<Type, TypeDefinition>();
-  /** The namespaces that an xs:import names: their declarations are not loaded (ADR-009). */
-  private imported: Set<string>;
 
   constructor(
     readonly definitions: Definitions,
     readonly simpleTypes: SimpleTypes,
     readonly substitutions: Substitutions,
     private attributeUses: AttributeUses,
-  ) {
-    this.imported = new Set(
-      directXsdChildren(definitions.root, "import").map((n) => n.getAttribute("namespace") ?? ""),
-    );
-  }
-
-  /** Whether the namespace can have declarations that are not loaded. */
-  isImported(namespace: string | null): boolean {
-    return this.imported.has(namespace ?? "");
-  }
+  ) {}
 
   /** The global declaration of an element, or undefined. */
   globalElement(node: Element): ElementDeclaration | undefined {

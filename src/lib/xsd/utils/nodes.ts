@@ -13,3 +13,6 @@ const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 /** The namespace of a prefix at a node. The prefix xml needs no declaration, and the DOM then does not know it. */
 export const namespaceOfPrefix = (prefix: string, node: Element): string | null =>
   prefix === "xml" ? XML_NAMESPACE : node.lookupNamespaceURI(prefix);
+
+export const targetNamespaceOf = (root: Element): string =>
+  root.getAttribute("targetNamespace")?.trim() ?? "";

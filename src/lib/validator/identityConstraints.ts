@@ -3,7 +3,8 @@ import { Assessments, Value, isNamespaceDeclaration, nameKey } from "@lib/valida
 import { Selected, selectNodes } from "@lib/validator/identityPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { valueKey } from "@lib/validator/valueKey.js";
-import { childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
+import { childrenOf, localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
+import { Schema } from "@lib/xsd/schema.js";
 import { directChildElements, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 // Never part of a value: XML does not allow this character.
@@ -44,6 +45,7 @@ class IdentityChecker {
   readonly errors: ValidationError[] = [];
 
   constructor(
+    private schema: Schema,
     private assessments: Assessments,
     private located: LocatedNamespaces,
   ) {}
@@ -85,10 +87,14 @@ class IdentityChecker {
   }
 
   private checkKeyref(constraint: Element, scope: Element, keys: KeyValues): void {
-    const refer = (constraint.getAttribute("refer") ?? "").trim().replace(/^.*:/, "");
+    const { definitions } = this.schema;
+    const [refer, prefix = ""] = tokensOf(constraint, "refer")[0].split(":").reverse();
+    const key = definitions.find("key", constraint, "refer");
+    if (!key && definitions.unloaded.has(namespaceOfPrefix(prefix, constraint) ?? "")) return;
+    const values = key && keys.get(refer);
     for (const row of this.rowsOf(constraint, scope)) {
       // An incomplete keyref refers to nothing, so there is nothing to check.
-      if (!row || keys.get(refer)?.has(row.key)) continue;
+      if (!row || values?.has(row.key)) continue;
       const reason = `references the missing value '${row.text}'`;
       this.report("REFERENCE_VIOLATION", constraint, reason, {
         element: scope.localName,
@@ -165,10 +171,11 @@ class IdentityChecker {
 
 export const identityErrors = (
   root: Element,
+  schema: Schema,
   assessments: Assessments,
   located: LocatedNamespaces,
 ): ValidationError[] => {
-  const checker = new IdentityChecker(assessments, located);
+  const checker = new IdentityChecker(schema, assessments, located);
   checker.check(root);
   return checker.errors;
 };

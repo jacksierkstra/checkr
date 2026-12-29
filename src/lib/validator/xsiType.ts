@@ -36,7 +36,11 @@ export const actualType = (
     const [, prefix = ""] = name.split(":").reverse();
     const namespace = node.lookupNamespaceURI(prefix);
     // The document cannot switch off a declaration by naming another schema
-    if (declaration ? schema.isImported(namespace) : !located.isKnown(namespace)) return { type };
+    const isKnown = declaration
+      ? !definitions.unloaded.has(namespace ?? "")
+      : located.isKnown(namespace);
+    const isBound = !prefix || namespace;
+    if (isBound && !isKnown) return { type };
     return report(
       "TYPE_MISMATCH",
       `xsi:type "${name}" is not a type of the schema.`,
