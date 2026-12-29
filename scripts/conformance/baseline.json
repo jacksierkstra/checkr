@@ -18,12 +18,6 @@
    "attP031/attP031.i"
   ],
   "msMeta/DataTypes_w3c.xml": [
-   "QName009_2092/QName009_2092.v",
-   "anyURI_a003_1338/anyURI_a003_1338",
-   "anyURI_b004_1354/anyURI_b004_1354",
-   "anyURI_b006_1356/anyURI_b006_1356",
-   "base64Binary_enumeration003_1321/base64Binary_enumeration003_1321",
-   "dateTime011_2008/dateTime011_2008.i",
    "gMonth002_2061/gMonth002_2061.v",
    "gMonth004_2063/gMonth004_2063.v"
   ],
@@ -55,8 +49,7 @@
    "reS21/reS21.i",
    "reS42/reS42.i",
    "reT63/reT63.i",
-   "reT84/reT84.i",
-   "reZ002/reZ002.i"
+   "reT84/reT84.i"
   ],
   "msMeta/SimpleType_w3c.xml": [
    "stE012/stE012"

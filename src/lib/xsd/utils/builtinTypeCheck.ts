@@ -23,7 +23,8 @@ const integer = (min?: string, max?: string): LexicalCheck => {
   };
 };
 
-const YEAR = String.raw`-?\d{4,}`;
+/** There is no year 0000, and only a year of four digits may start with a zero (Datatypes 1.0, 3.2.7.1). */
+const YEAR = String.raw`-?(?:[1-9]\d{3,}|0(?!000)\d{3})`;
 const MONTH = "(?:0[1-9]|1[0-2])";
 const DAY = String.raw`(?:0[1-9]|[12]\d|3[01])`;
 const TIME = String.raw`(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?|24:00:00(?:\.0+)?)`;
@@ -49,7 +50,23 @@ const calendarDay = (pattern: string): LexicalCheck => {
 const NCNAME = String.raw`[\i-[:]][\c-[:]]*`;
 const isNmtoken = matches(patternToRegExp(String.raw`\c+`));
 const isNcName = matches(patternToRegExp(NCNAME));
-const isQName = matches(patternToRegExp(`(${NCNAME}:)?${NCNAME}`));
+const hasQNameForm = matches(patternToRegExp(`(${NCNAME}:)?${NCNAME}`));
+/** The prefix xmlns stands for no namespace that a document can use. */
+const isQName: LexicalCheck = (value) => hasQNameForm(value) && !value.startsWith("xmlns:");
+/** The bits that the padding leaves over are zero (RFC 2045, 6.8). */
+const isBase64 = matches(
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$/,
+);
+
+/**
+ * A reference by RFC 2396. Characters that do not belong in one are accepted, because they count as escaped (XLink 1.0, 5.4).
+ * What is left are a % that escapes nothing, a colon without a scheme before it or anything after it, and a // without a host.
+ */
+const isUriReference: LexicalCheck = (value) =>
+  !/%(?![0-9A-Fa-f]{2})/.test(value) &&
+  !/^\/\/(?:[/?#]|$)/.test(value) &&
+  (/^[^:/?#]*(?:[/?#]|$)/.test(value) || /^[A-Za-z][A-Za-z0-9+.-]*:[^#]/.test(value));
+
 /** For types that only differ from xs:string in their whitespace. */
 const isAnything: LexicalCheck = () => true;
 // XSD spec §3.2.4–3.2.5: numeric values plus IEEE 754 specials INF, -INF, NaN
@@ -114,11 +131,8 @@ const BUILTIN_TYPES = new Map<string, LexicalCheck>([
   ["xs:gDay", temporal(`---${DAY}`)],
   ["xs:gMonthDay", calendarDay(`--${MONTH}-${DAY}`)],
   ["xs:hexBinary", matches(/^([0-9A-Fa-f]{2})*$/)],
-  [
-    "xs:base64Binary",
-    (value) => /^[A-Za-z0-9+/\s]*={0,2}$/.test(value) && value.replace(/\s/g, "").length % 4 === 0,
-  ],
-  ["xs:anyURI", isAnything],
+  ["xs:base64Binary", (value) => isBase64(value.replace(/ /g, ""))],
+  ["xs:anyURI", isUriReference],
 ]);
 
 /**

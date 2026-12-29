@@ -3,7 +3,7 @@ id: CK-052
 title: Apply the remaining lexical rules of built-in types and patterns
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-050, CK-051]
 required_context: [docs/type-system.md]
 optional_context: []
@@ -62,3 +62,22 @@ CK-050, CK-051. Shrinks the W3C baseline (hence `touches_harness`).
 - `node scripts/agent-check.mjs benchmark`
 
 ## Decision/Outcome
+
+The rules are in `src/lib/xsd/utils/builtinTypeCheck.ts` and `xsdPattern.ts`; that for characters is in `src/lib/xml/parser.ts`.
+
+- W3C: 7 tests fixed and none newly failing; 38,044 to 38,051 of 38,098 pass. The other 4 of this brief were fixed by CK-051, as was
+  the comparison of an enumeration by value.
+- JavaScript in `dist`: 430,728 to 434,286 bytes (+3.6 kB), measured after `npm run clean`.
+- Benchmark: no measurable change for a cold run.
+
+What would surprise you:
+
+- An `xs:anyURI` with a backslash or a space is still accepted: XSD 1.0 counts them as escaped. `anyURI_b006` is rejected for its `//`,
+  which names no host.
+- A year with more than four digits may not start with a zero: `02026` is rejected as well.
+- Characters are checked in Node.js only. A browser already rejects them. A document that declares XML 1.1 may hold references to
+  more characters.
+
+Release as `feat!:`. Rejected now, and accepted before: a value with a `_` where a pattern has `\w`; an `xs:anyURI` such as `:a`, `a:`, `100%` or
+`//`; the year 0000; an `xs:QName` with the prefix `xmlns`; an `xs:base64Binary` such as `ab==`; and a document or schema with a character that XML 1.0
+does not allow, such as `&#1;`.

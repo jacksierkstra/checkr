@@ -52,7 +52,11 @@ describe("the value of an element with a simple type", () => {
     ["xs:string", "b", { pattern1: "a", pattern2: "b" }, []],
     ["xs:string", "b", { enumeration1: "a", enumeration2: "b" }, []],
     ["xs:string", "c", { enumeration1: "a", enumeration2: "b" }, TYPE],
+    // An enumeration is compared by value
     ["xs:decimal", "1.0", { enumeration: "1" }, []],
+    ["xs:dateTime", "2002-01-01T12:01:01Z", { enumeration: "2002-01-01T12:01:01-00:00" }, []],
+    ["xs:dateTime", "2002-01-01T12:01:01", { enumeration: "2002-01-01T12:01:01Z" }, TYPE],
+    ["xs:string", "first_last", { pattern: "\\w+" }, PATTERN],
   ])("%s '%s' with %o gives %j", (type, value, facets, expected) => {
     expect(codes(value, type, facets)).toEqual(expected);
   });

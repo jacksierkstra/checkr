@@ -36,4 +36,23 @@ describe("XML parsing", () => {
       });
     }
   });
+
+  describe.each(["native DOMParser", "xmldom, as in Node.js"])("a character, with %s", (dom) => {
+    beforeEach(() => {
+      if (dom !== "native DOMParser") vi.stubGlobal("DOMParser", undefined);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each(["\u0001", "&#1;", "&#x1F;", "&#xFFFE;", "&#xD800;"])("rejects %j", (text) => {
+      expect(() => new XMLParserImpl().parse(`<r>${text}</r>`)).toThrow();
+      expect(() => new XMLParserImpl().parse(`<r a="${text}"/>`)).toThrow();
+    });
+
+    it.each(["\t\r\n", "&#9;&#xA;", "\u{1F600}&#x1F600;", "<![CDATA[&#1;]]>", "<!-- &#1; -->"])(
+      "accepts %j",
+      (text) => {
+        expect(() => new XMLParserImpl().parse(`<r>${text}</r>`)).not.toThrow();
+      },
+    );
+  });
 });

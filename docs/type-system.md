@@ -38,8 +38,8 @@ document names a schema in `xsi:schemaLocation`. The latter only counts for what
 ## Facets
 
 - **String facets**:
-  - `xs:pattern` - Regular expression in the XSD dialect; it matches the whole value, so `^` and `$` are plain characters
-  - `xs:enumeration` - List of allowed values
+  - `xs:pattern` - Regular expression in the XSD dialect; it matches the whole value, so `^` and `$` are plain characters, and `\w` does not match `_`
+  - `xs:enumeration` - List of allowed values, compared as values: `1.0` fits `1` for an `xs:decimal`
   - `xs:minLength` - Minimum string length
   - `xs:maxLength` - Maximum string length
   - `xs:length` - Exact string length
@@ -52,6 +52,9 @@ document names a schema in `xsi:schemaLocation`. The latter only counts for what
   - `xs:maxExclusive` - Maximum value (exclusive)
   - `xs:totalDigits` - Maximum total significant digits
   - `xs:fractionDigits` - Maximum digits after the decimal point
+
+An `xs:anyURI` is only rejected for a `%` that escapes nothing (`100%`), a colon without a scheme before it or anything after it
+(`:a`, `a:`), and a `//` without a host. XSD 1.0 counts all other characters that do not belong in a URI as escaped.
 
 ### Whitespace and empty elements
 

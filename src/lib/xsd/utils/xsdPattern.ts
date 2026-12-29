@@ -16,9 +16,9 @@ const ESCAPES: Record<string, string> = {
   "\\D": String.raw`\P{Nd}`,
   "\\s": String.raw`\t\n\r\u{20}`,
   "\\S": String.raw`\u{0}-\u{8}\u{B}\u{C}\u{E}-\u{1F}\u{21}-\u{10FFFF}`,
-  // XSD excludes the underscore, JavaScript includes it: kept, because schemas rely on it
-  "\\w": String.raw`\p{L}\p{M}\p{N}\p{S}_`,
-  "\\W": String.raw`\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}\p{Z}\p{C}\u{203F}\u{2040}\u{2054}\u{FE33}\u{FE34}\u{FE4D}-\u{FE4F}\u{FF3F}`,
+  // Unlike in JavaScript, the underscore is not in it: that is punctuation
+  "\\w": String.raw`\p{L}\p{M}\p{N}\p{S}`,
+  "\\W": String.raw`\p{P}\p{Z}\p{C}`,
 };
 
 const TOKENS = /\\[pP]\{[^}]*\}|\\[^]|[^]/gu;
