@@ -7,8 +7,11 @@ How checkr reads a schema and validates a document with it. Decision: [ADR-035](
 `XSDParserImpl` parses a schema, checks it, and returns a `Schema` (`src/lib/xsd/schema.ts`). That holds the nodes of the schema document.
 It works out a type when it is first needed and remembers it. Nothing is expanded, so an element, type or group may contain itself.
 
-The validator only asks `Schema`: for an `ElementDeclaration`, an `AttributeDeclaration` or a `TypeDefinition`, which elements a particle
-accepts, and whether an `xsi:type` may be used. The classes behind it are private, and the schema checks use them directly:
+The validator asks `Schema` for an `ElementDeclaration`, an `AttributeDeclaration` or a `TypeDefinition`, which elements a particle
+accepts, whether an `xsi:type` may be used, which key an `xs:keyref` refers to, and whether a namespace is loaded in full. It still reads
+some schema nodes itself: those of identity constraints, the `processContents` of an `xs:any`, and names for its messages.
+
+The classes behind `Schema` are private, and the schema checks use them directly:
 
 - `Definitions` finds what a name refers to, and the base of a type.
 - `SimpleTypes` gives a simple type with all that it inherits: every facet, the patterns of each step, and the types of list items and

@@ -36,7 +36,7 @@ The following XSD features were **explicitly out of scope** at the time of this 
 - `xs:group`, `xs:attributeGroup` — ✅ **Implemented** (two-phase parse + `GroupResolver` module via ADR-026)
 - `xs:substitutionGroup` — ✅ **Implemented** (`SubstitutionGroupResolver` via ADR-027)
 
-Only `xs:import`, `xs:include`, and `xs:redefine` remain out of scope. If Checkr encounters these constructs it silently ignores them.
+Only `xs:import`, `xs:include`, and `xs:redefine` remain out of scope. Checkr does not load the schemas that they name, and gives no message about that. A name that such a schema may declare is not checked: one in the namespace of an `xs:import`, or one in the target namespace when there is an `xs:include` or `xs:redefine`.
 
 ---
 
@@ -45,4 +45,4 @@ Only `xs:import`, `xs:include`, and `xs:redefine` remain out of scope. If Checkr
 - **Positive:** Users receive predictably correct results for the supported XSD subset rather than subtly wrong results for unsupported features.
 - **Positive:** The codebase remains focused; contributors are not tempted to add speculative partial support.
 - **Negative:** Checkr cannot validate documents that rely on these features. Users with such schemas must be aware of this limitation.
-- **Negative:** Silent ignoring of unsupported constructs means users may not realise their schema uses a deferred feature until they notice missing constraints.
+- **Negative:** Not loading these schemas without a message means users may not realise their schema uses a deferred feature until they notice missing constraints.
