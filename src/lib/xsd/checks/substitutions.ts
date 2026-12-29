@@ -68,9 +68,7 @@ export class Substitutions {
     );
     if (members.length === 0) return members;
     const type = this.definitions.typeOf(head);
-    const blocked = [head, ...(typeof type === "object" ? [type] : [])].flatMap((node) =>
-      this.definitions.blockOf(node),
-    );
+    const blocked = this.definitions.blockedBy(head);
     if (blocked.includes("substitution")) return [];
     return members.filter((node) =>
       isDerivedFrom(this.definitions.typeOf(node), type, this.definitions, blocked),

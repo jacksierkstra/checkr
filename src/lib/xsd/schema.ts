@@ -21,7 +21,7 @@ export interface ElementDeclaration {
   isNillable: boolean;
   default?: string;
   fixed?: string;
-  /** The derivations that an xsi:type may not use. */
+  /** The derivations that an xsi:type may not use, by the element or its type. */
   block: string[];
   /** The xs:key, xs:unique and xs:keyref nodes. */
   constraints: Element[];
@@ -87,7 +87,7 @@ export class Schema {
         isNillable: isTrue(element, "nillable"),
         default: element.getAttribute("default") ?? undefined,
         fixed: element.getAttribute("fixed") ?? undefined,
-        block: this.definitions.blockOf(element),
+        block: this.definitions.blockedBy(element),
         constraints: childrenOf(element).filter(
           ({ localName, namespaceURI }) =>
             namespaceURI === XSD_NAMESPACE && /^(key|unique|keyref)$/.test(localName),

@@ -3,7 +3,7 @@ id: CK-056
 title: Combine the block of an element and its type in one place
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [docs/type-system.md]
 optional_context: []
@@ -75,3 +75,12 @@ None.
 - `node scripts/agent-check.mjs conformance`
 
 ## Decision/Outcome
+
+- `Definitions.blockedBy` (`src/lib/xsd/checks/definitions.ts`) says which derivations an element blocks, itself or by its complex type.
+  `Substitutions.substitutesOf` uses it, and `Schema.declarationOf` puts it in `ElementDeclaration.block`, where `actualType` reads it.
+- `blockOf` stays: it is the block of one node alone. `checkRestrictions` compares it between two elements, and `membersOf` reads it to see
+  whether a member passes on its own members.
+- What would surprise you: `ElementDeclaration.block` now includes the block of the type, so do not add that again.
+- The schema checks use `Substitutions` too. A member that was blocked by mistake now counts in `checkContentModels` and
+  `checkRestrictions`, so a schema with such a `blockDefault` can be found ambiguous where it was accepted before. No W3C test changes.
+- Left out: the `block` of a type between that of the member and that of the head (see Out of Scope).

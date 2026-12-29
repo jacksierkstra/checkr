@@ -14,6 +14,8 @@ It works out a type when it is first needed and remembers it. Nothing is expande
 - `contentModelOf` gives its particles in order, with groups and what an extension inherits.
 - `Substitutions` gives the elements that may stand in for another, by `block` and the derivation of their types. An element that
   blocks substitution passes on no members to the head of its own group.
+- `Definitions.blockedBy` gives the derivations that an element blocks, itself or by its type, for substitution groups and `xsi:type`
+  alike. Only a complex type has a `block`, and it ignores `substitution` in `blockDefault`.
 
 A name is a built-in type when its prefix is bound to the XSD namespace where the name is written, whatever the prefix.
 `normalizeBuiltinNames` rewrites those names to `xs:` right after parsing, so the rest of the code only sees `xs:`.

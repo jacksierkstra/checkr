@@ -47,11 +47,7 @@ export const actualType = (
       "a known type",
     );
   }
-  const isComplex = typeof declared === "object" && declared.localName === "complexType";
-  const blocked = [
-    ...(declaration?.block ?? []),
-    ...(isComplex ? definitions.blockOf(declared) : []),
-  ];
+  const blocked = declaration?.block ?? [];
   const isDerived = isDerivedFrom(type, declared, definitions);
   // A blocked derivation is reported as such, also when the type does not derive from the declared one
   if (!isDerivedFrom(type, isDerived ? declared : "xs:anyType", definitions, blocked))

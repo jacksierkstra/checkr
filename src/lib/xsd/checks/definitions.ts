@@ -116,6 +116,15 @@ export class Definitions {
     return block.includes("#all") ? ["extension", "restriction", "substitution"] : block;
   }
 
+  /** The derivations that an element blocks, itself or by its complex type (Structures 1.0, 3.3.4 and 3.3.6). */
+  blockedBy(element: Element): string[] {
+    const type = this.typeOf(element);
+    const isComplex = typeof type === "object" && type.localName === "complexType";
+    // Only an element can block substitution: a type ignores it in `blockDefault` (3.4.2)
+    const byType = isComplex ? this.blockOf(type).filter((name) => name !== "substitution") : [];
+    return [...new Set([...this.blockOf(element), ...byType])];
+  }
+
   /** The type that a type derives from. A list, a union and a primitive type derive from xs:anySimpleType. */
   baseOf(type: Type): Type {
     if (type === undefined || type === "xs:anyType") return undefined;
