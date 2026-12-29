@@ -12,13 +12,14 @@
 // the baseline. The check fails when one of them starts to pass.
 //
 // The suite records only valid or invalid, so a test can pass for the wrong reason.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { print } from "../lib/print.mjs";
-import { explainFailures, rate, toHtml, toMarkdown } from "./results.mjs";
+import { aboutRun, writeReport } from "../lib/report.mjs";
+import { conformanceReport, explainFailures, rate } from "./results.mjs";
 import { SUITE_COMMIT, fetchSuite, reader, testSets, testsInSet } from "./suite.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -169,24 +170,6 @@ const inSets = (bySet, filter) => Object.fromEntries(Object.entries(bySet).filte
 
 const readUnreachable = (filter) => inSets(JSON.parse(readFileSync(UNREACHABLE, "utf8")).tests, filter);
 
-/** What was measured, and with what. CI sets the GITHUB_ variables. */
-function aboutRun({ GITHUB_SHA: sha, GITHUB_RUN_ID: runId, GITHUB_REPOSITORY: repo }) {
-  const { version } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  const about = [
-    { label: "Date", text: new Date().toISOString().slice(0, 10) },
-    { label: "checkr", text: version },
-    { label: "W3C suite commit", text: SUITE_COMMIT, url: `https://github.com/w3c/xsdtests/tree/${SUITE_COMMIT}` },
-    { label: "Node.js", text: process.version },
-  ];
-  if (!runId) return about;
-  const home = `https://github.com/${repo}`;
-  return [
-    ...about,
-    { label: "checkr commit", text: sha, url: `${home}/commit/${sha}` },
-    { label: "CI run", text: runId, url: `${home}/actions/runs/${runId}` },
-  ];
-}
-
 function writeResults(dir, { run, perSet, skipped, failures }) {
   const results = {
     run,
@@ -194,11 +177,13 @@ function writeResults(dir, { run, perSet, skipped, failures }) {
     contributors: perContributor(perSet),
     skipped: byCount(skipped),
     failures: explainFailures(failures, readUnreachable(""), readBaseline().failures),
-    about: aboutRun(process.env),
+    about: aboutRun(process.env, {
+      label: "W3C suite commit",
+      text: SUITE_COMMIT,
+      url: `https://github.com/w3c/xsdtests/tree/${SUITE_COMMIT}`,
+    }),
   };
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "index.html"), toHtml(results));
-  writeFileSync(path.join(dir, "summary.md"), toMarkdown(results));
+  writeReport(dir, conformanceReport(results));
 }
 
 /** Compare with the baseline and print every difference; true when there is none. */

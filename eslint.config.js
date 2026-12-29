@@ -5,7 +5,7 @@ import prettier from "eslint-plugin-prettier";
 
 export default [
   {
-    ignores: ["node_modules/**", "dist/**", "coverage/**", "src/benchmark/**"],
+    ignores: ["node_modules/**", "dist/**", "coverage/**"],
   },
   {
     files: ["src/**/*.ts"],

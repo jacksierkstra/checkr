@@ -18,7 +18,6 @@
     "dev:prettier",
     "dev:rimraf",
     "dev:ts-patch",
-    "dev:tsx",
     "dev:typescript",
     "dev:typescript-transform-paths",
     "dev:vitest"

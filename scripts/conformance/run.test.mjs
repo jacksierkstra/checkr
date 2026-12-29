@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { explainFailures, toHtml, toMarkdown } from "./results.mjs";
+import { renderHtml, renderMarkdown } from "../lib/report.mjs";
+import { conformanceReport, explainFailures } from "./results.mjs";
 import { compare, judge, perContributor, setApart, shrink } from "./run.mjs";
 import { decode, testSets, testsInSet } from "./suite.mjs";
 
@@ -154,12 +155,12 @@ test("the results show the figures of the run and every failure, escaped", () =>
     failures: [{ set: "a/x", id: "g|<i>", reason: "New failure." }],
     about: [{ label: "CI run", text: "42", url: "https://example.org/42" }],
   };
-  const html = toHtml(results);
+  const html = renderHtml(conformanceReport(results));
   assert.match(html, /passed: 3\/4 \(75\.0%\)/);
   assert.match(html, /<td>XSD 1\.1 only<\/td><td>7<\/td>/);
   assert.match(html, /<td>a\/x<\/td><td>g\|&lt;i&gt;<\/td><td>New failure\.<\/td>/);
   assert.match(html, /<a href="https:\/\/example\.org\/42">42<\/a>/);
-  const markdown = toMarkdown(results);
+  const markdown = renderMarkdown(conformanceReport(results));
   assert.match(markdown, /passed: 3\/4 \(75\.0%\)/);
   assert.match(markdown, /\| a\/x \| g\\\|&lt;i&gt; \| New failure\. \|/);
 });

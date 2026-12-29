@@ -11,18 +11,18 @@ export const CHECKS = {
   structure: { cmds: () => [[node, ["scripts/validate-structure.mjs"]]] },
   guardrails: { cmds: () => [[node, ["scripts/guardrails/check.mjs"]]] },
   generated: { cmds: () => [[node, ["scripts/check-generated.mjs"]]] },
-  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/conformance/run.test.mjs"]]] },
-  // format:check also covers src/benchmark, which ESLint ignores.
+  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/conformance/run.test.mjs", "scripts/benchmark/run.test.mjs"]]] },
   lint: { needs: npm, cmds: () => [["npm", ["run", "format:check"]], ["npm", ["run", "lint"]]] },
   maintainability: { needs: npm, cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
-  // The build type-checks src/ (tests and benchmark excluded); there is no separate typecheck script.
+  // The build type-checks src/ (tests excluded); there is no separate typecheck script.
   build: { needs: npm, cmds: () => [["npm", ["run", "build"]]] },
   test: { needs: npm, cmds: () => [["npm", ["test"]]] },
 };
 
 // Explicit-only: run when named, never by `auto` or `full`.
 export const EXPLICIT = {
-  benchmark: { needs: npm, cmds: () => [["npm", ["run", "benchmark"]]] },
+  // Compares with HEAD; the first run downloads the schemas.
+  benchmark: { needs: ["node_modules", "npm", "git", "tar"], cmds: () => [["npm", ["run", "benchmark"]]] },
   // W3C XSD test suite; the first run downloads it.
   conformance: { needs: ["node_modules", "npm", "git"], cmds: () => [["npm", ["run", "conformance"]]] },
 };
@@ -41,7 +41,6 @@ export const RULES = [
   { re: /^[^/]+\.md$/, targets: [], why: "root docs; always-on structure check covers them" },
   { re: /(^|\/)(AGENTS|CLAUDE)\.md$/, targets: [], why: "nested agent docs; always-on checks cover them" },
   { re: /^\.scratch\//, targets: [], why: "owner scratch notes, not built" },
-  { re: /^src\/benchmark\//, targets: ["lint", "maintainability"], why: "benchmark; not built or tested" },
   { re: /^src\/.*\.test\.ts$/, targets: ["lint", "maintainability", "test"], why: "tests; excluded from the build" },
   { re: /^src\//, targets: ["lint", "maintainability", "build", "test"], why: "library source" },
   { re: /^scripts\//, targets: FULL, why: "harness scripts" },

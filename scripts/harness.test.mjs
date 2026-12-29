@@ -37,7 +37,6 @@ const SAMPLES = {
   "src/AGENTS.md": ALWAYS_ON,
   "src/CLAUDE.md": ALWAYS_ON,
   ".scratch/notes.md": ALWAYS_ON,
-  "src/benchmark/run.ts": [...ALWAYS_ON, "lint", "maintainability"],
   "src/lib/xml/parser.test.ts": [...ALWAYS_ON, "lint", "maintainability", "test"],
   "src/index.ts": [...ALWAYS_ON, "lint", "maintainability", "build", "test"],
   "scripts/agent-check.mjs": ORDER,

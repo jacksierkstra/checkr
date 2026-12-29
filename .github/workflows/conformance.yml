@@ -1,4 +1,4 @@
-name: W3C conformance
+name: Conformance and benchmark
 
 on:
   push:
@@ -34,12 +34,44 @@ jobs:
         run: cat .cache/conformance-results/summary.md >> "$GITHUB_STEP_SUMMARY"
       - id: upload
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('.cache/conformance-results/index.html') != '' }}
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
+          name: conformance-results
           path: .cache/conformance-results
 
+  # A slower result does not fail this job; a wrong verdict does.
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The whole history: the version to compare with is an earlier commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      # schemas.mjs pins the schemas by checksum, so its hash changes when they do.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/benchmark/schemas
+          key: benchmark-schemas-${{ hashFiles('scripts/benchmark/schemas.mjs') }}
+      - run: npm ci
+      # A pull request is compared with its base, and main with the latest release.
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run benchmark -- --ref "${BASE:-$(git describe --tags --abbrev=0 --match 'v*')}" --out .cache/benchmark/results
+      - run: cat .cache/benchmark/results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: .cache/benchmark/results
+
+  # One job for both: a deployment replaces the whole site.
   publish:
-    needs: conformance
+    needs: [conformance, benchmark]
     if: ${{ !cancelled() && needs.conformance.outputs.uploaded == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -51,5 +83,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: conformance-results
+          path: site
+      - if: ${{ needs.benchmark.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: benchmark-results
+          path: site/benchmark
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
       - id: deploy
         uses: actions/deploy-pages@v5

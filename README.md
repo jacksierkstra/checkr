@@ -1,7 +1,7 @@
 # Checkr
 
 [![CI](https://github.com/jacksierkstra/checkr/actions/workflows/ci.yml/badge.svg)](https://github.com/jacksierkstra/checkr/actions/workflows/ci.yml)
-[![W3C conformance](https://github.com/jacksierkstra/checkr/actions/workflows/conformance.yml/badge.svg)](https://jacksierkstra.github.io/checkr/)
+[![Conformance and benchmark](https://github.com/jacksierkstra/checkr/actions/workflows/conformance.yml/badge.svg)](https://jacksierkstra.github.io/checkr/)
 [![npm](https://img.shields.io/npm/v/@jacksierkstra/checkr)](https://www.npmjs.com/package/@jacksierkstra/checkr)
 [![License](https://img.shields.io/github/license/jacksierkstra/checkr)](LICENSE)
 
@@ -71,6 +71,12 @@ To run it yourself, clone this repository, then:
 npm ci
 npm run conformance
 ```
+
+## Benchmark
+
+CI also compares the speed and memory use of `main` with the latest release, on published schemas such as ISO 20022 bank statements.
+**[See the latest results](https://jacksierkstra.github.io/checkr/benchmark/)**, or run `npm run benchmark` in a clone to compare your
+changes with the last commit.
 
 ## More
 

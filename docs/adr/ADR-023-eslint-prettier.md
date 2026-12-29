@@ -30,7 +30,7 @@ The project uses ESLint's **flat config format** (`eslint.config.js`). Rules ena
 - `@typescript-eslint/no-floating-promises` — catches unawaited Promises.
 - `@typescript-eslint/no-unused-vars` — catches unused variables (with `^_` ignore pattern for intentionally unused parameters).
 
-`no-console` is disabled for `src/**/*.test.ts`. Benchmark scripts (`src/benchmark/**`) are excluded entirely via the `ignores` configuration.
+`no-console` is disabled for `src/**/*.test.ts`.
 
 ### Prettier configuration (`.prettierrc`)
 
@@ -55,4 +55,4 @@ Both `npm run lint` and `npm run format:check` are added as CI steps that block 
 - **Positive:** New contributors get real-time feedback in their IDE via the ESLint/Prettier plugins.
 - **Negative:** Initial setup requires fixing all existing lint violations before CI passes.
 - **Negative:** Stricter formatting means existing code diffs will show whitespace-only changes on first Prettier pass.
-- **Constraint:** `no-console` applies to all source files (`src/**`) except test files and benchmark scripts.
+- **Constraint:** `no-console` applies to all source files (`src/**`) except test files.

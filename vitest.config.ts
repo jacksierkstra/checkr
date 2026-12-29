@@ -12,14 +12,6 @@ export default defineConfig({
         find: /^@lib\/(.*)$/,
         replacement: fileURLToPath(new URL("./src/lib/$1.ts", import.meta.url)),
       },
-      {
-        find: /^@benchmark\/(.*)\.js$/,
-        replacement: fileURLToPath(new URL("./src/benchmark/$1.ts", import.meta.url)),
-      },
-      {
-        find: /^@benchmark\/(.*)$/,
-        replacement: fileURLToPath(new URL("./src/benchmark/$1.ts", import.meta.url)),
-      },
     ],
   },
   test: {

@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "scripts/*.{mjs,workflow.js}",
+    "scripts/benchmark/*.mjs",
     "scripts/conformance/*.mjs",
     "scripts/guardrails/*.mjs",
     "scripts/maintainability/*.mjs",
@@ -10,9 +11,7 @@
   "project": ["src/**/*.ts", "scripts/**/*.{js,mjs}"],
   "paths": {
     "@lib/*.js": ["./src/lib/*.ts"],
-    "@lib/*": ["./src/lib/*.ts"],
-    "@benchmark/*.js": ["./src/benchmark/*.ts"],
-    "@benchmark/*": ["./src/benchmark/*.ts"]
+    "@lib/*": ["./src/lib/*.ts"]
   },
   "ignoreDependencies": ["jscpd", "typescript-transform-paths"]
 }

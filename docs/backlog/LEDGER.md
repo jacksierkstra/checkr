@@ -61,3 +61,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-055 | Decide in one place what is not loaded | done | P2 |
 | CK-056 | Combine the block of an element and its type in one place | done | P2 |
 | CK-057 | Let Schema answer questions about attributes | done | P3 |
+| CK-058 | Benchmark on real-world schemas | done | P2 |

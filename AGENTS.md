@@ -84,7 +84,8 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | Dependencies or `src/index.ts` exports | `guardrails` |
 | Harness scripts or config | `harness-tests` |
 
-Explicit-only (never run by `auto` or `full`): `benchmark`, when a change targets performance;
+Explicit-only (never run by `auto` or `full`): `benchmark`, when a change targets performance (it compares
+the working copy with `HEAD`, or with another commit through `npm run benchmark -- --ref <ref>`, and the first run downloads schemas);
 `conformance`, the W3C XSD tests (the first run downloads them), when a change alters validation or parsing.
 
 `auto` rule table, generated from `RULES` in `scripts/agent-check.config.mjs`. After changing `RULES`,
@@ -98,7 +99,6 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^[^/]+\.md$` | always-on only | root docs; always-on structure check covers them |
 | `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on checks cover them |
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
-| `^src\/benchmark\/` | `lint`, `maintainability` | benchmark; not built or tested |
 | `^src\/.*\.test\.ts$` | `lint`, `maintainability`, `test` | tests; excluded from the build |
 | `^src\/` | `lint`, `maintainability`, `build`, `test` | library source |
 | `^scripts\/` | everything | harness scripts |
@@ -106,7 +106,7 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^(package(-lock)?\.json\|tsconfig(\.build)?\.json\|(vitest\|eslint)\.config\.[jt]s\|\.prettier(rc\|ignore)\|knip\.json\|\.dependency-cruiser\.cjs\|eslint\.maintainability\.config\.mjs)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
-CI runs raw commands, never `agent-check`: today `npm test` and `npm run conformance`, so `lint` is proven
+CI runs raw commands, never `agent-check`: today `npm test`, `npm run conformance` and `npm run benchmark`, so `lint` is proven
 locally.
 
 ## Maintainability

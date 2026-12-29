@@ -112,12 +112,6 @@
       ],
       "@lib/*": [
         "./src/lib/*"
-      ],
-      "@benchmark/*.js": [
-        "./src/benchmark/*.ts"
-      ],
-      "@benchmark/*": [
-        "./src/benchmark/*"
       ]
     },
     "plugins": [
