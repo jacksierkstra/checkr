@@ -15,8 +15,8 @@ const asIs = (text: string): string => text;
 /** For each primitive type, one text for all spellings of a value. Dates and times are left as they are. */
 const PRIMITIVES = new Map<string, (text: string) => string>([
   ["xs:decimal", canonicalDecimal],
-  ["xs:float", (text) => String(Math.fround(Number(parseNumericValue(text))))],
-  ["xs:double", (text) => String(Number(parseNumericValue(text)))],
+  ["xs:float", (text) => String(Math.fround(parseNumericValue(text)))],
+  ["xs:double", (text) => String(parseNumericValue(text))],
   ["xs:boolean", (text) => String(text === "true" || text === "1")],
   ["xs:hexBinary", (text) => text.toUpperCase()],
   ["xs:base64Binary", (text) => text.replace(/\s/g, "")],

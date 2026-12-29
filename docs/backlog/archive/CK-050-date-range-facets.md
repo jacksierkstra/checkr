@@ -3,7 +3,7 @@ id: CK-050
 title: Apply range facets to dates, times and durations
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [docs/type-system.md]
 optional_context: []
@@ -60,3 +60,21 @@ Shrinks the W3C baseline (hence `touches_harness`).
 - `node scripts/agent-check.mjs benchmark`
 
 ## Decision/Outcome
+
+`rangeFaults` in `src/lib/validator/utils/rangeFacets.ts` checks the range facets of elements, attributes, list items and union members,
+with `compareValues`. `XSDFacets` now holds the limits as text. Tests: `src/lib/core/rangeFacets.test.ts`.
+
+- W3C: 872 tests fixed and none newly failing; 37,004 to 37,876 of 38,098 pass. The whole NIST set passes.
+- JavaScript in `dist`: 691,200 to 684,858 bytes (-6.3 kB), measured after `npm run clean`.
+- Benchmark: no measurable change for a cold run (10.2 to 10.8 ms, against 10.1 ms).
+
+What would surprise you:
+
+- `P31D` and `P30D` do not fit `minInclusive="P1M"`, because a month can be longer or shorter. The same goes for a time without a timezone
+  that is less than 14 hours from a limit with one. `checkFacets` accepts such a pair of facets in a schema, on purpose.
+- `expected` and `actual` of a `RANGE_VIOLATION` on an attribute are now text instead of a number. For an element they are new.
+- An attribute whose value does not fit its type no longer gets a second error about the range.
+- `NumericValue` and the bigint in `parseNumericValue` are gone: decimals are compared as text, floats as numbers.
+
+Release as `feat!:`. Rejected now, and accepted before: a date, time or duration outside the range facets of its type, and a decimal that is
+only outside them after more digits than a number holds.

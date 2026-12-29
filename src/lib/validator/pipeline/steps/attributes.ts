@@ -10,7 +10,7 @@ import { matchesSchemaAttribute } from "@lib/validator/utils/schemaMatch.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 import { valueLength } from "@lib/xsd/utils/valueLength.js";
 import { includesNamespace } from "@lib/xsd/utils/attributeWildcard.js";
-import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
+import { rangeFaults } from "@lib/validator/utils/rangeFacets.js";
 
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
@@ -107,44 +107,14 @@ function validateAttrFacets(
     });
   }
 
-  const numVal = parseNumericValue(value);
-  if (!Number.isNaN(numVal)) {
-    if (attr.minInclusive != null && numVal < attr.minInclusive) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Attribute '${attrName}' in element <${elementName}> must be >= ${attr.minInclusive}, but found ${numVal}.`,
-        element: elementName,
-        expected: Number(attr.minInclusive),
-        actual: Number(numVal),
-      });
-    }
-    if (attr.maxInclusive != null && numVal > attr.maxInclusive) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Attribute '${attrName}' in element <${elementName}> must be <= ${attr.maxInclusive}, but found ${numVal}.`,
-        element: elementName,
-        expected: Number(attr.maxInclusive),
-        actual: Number(numVal),
-      });
-    }
-    if (attr.minExclusive != null && numVal <= attr.minExclusive) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Attribute '${attrName}' in element <${elementName}> must be > ${attr.minExclusive}, but found ${numVal}.`,
-        element: elementName,
-        expected: Number(attr.minExclusive),
-        actual: Number(numVal),
-      });
-    }
-    if (attr.maxExclusive != null && numVal >= attr.maxExclusive) {
-      errors.push({
-        code: "RANGE_VIOLATION",
-        message: `Attribute '${attrName}' in element <${elementName}> must be < ${attr.maxExclusive}, but found ${numVal}.`,
-        element: elementName,
-        expected: Number(attr.maxExclusive),
-        actual: Number(numVal),
-      });
-    }
+  for (const { relation, limit } of rangeFaults(value, attr.type, attr)) {
+    errors.push({
+      code: "RANGE_VIOLATION",
+      message: `Attribute '${attrName}' in element <${elementName}> must be ${relation} ${limit}, but found ${value}.`,
+      element: elementName,
+      expected: limit,
+      actual: value,
+    });
   }
 
   return errors;

@@ -53,7 +53,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-047 | Reject a schema with an ambiguous content model | done | P2 |
 | CK-048 | Reject a schema with an invalid restriction of a content model | done | P3 |
 | CK-049 | Reject a schema with an invalid identity constraint or notation | done | P3 |
-| CK-050 | Apply range facets to dates, times and durations | todo | P1 |
+| CK-050 | Apply range facets to dates, times and durations | done | P1 |
 | CK-051 | Validate documents against the model of the schema checks | todo | P1 |
 | CK-052 | Apply the remaining lexical rules of built-in types and patterns | todo | P2 |
 | CK-053 | Add the last schema checks, and notQName and notNamespace | todo | P3 |

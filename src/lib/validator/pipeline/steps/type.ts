@@ -1,5 +1,5 @@
 import { NodeValidationStep, ValidationError } from "@lib/types/validation.js";
-import { NumericValue, XSDAttribute, XSDElement, XSDFacets, XSDVariety } from "@lib/types/xsd.js";
+import { XSDAttribute, XSDElement, XSDFacets, XSDVariety } from "@lib/types/xsd.js";
 import {
   isNumericType,
   isValidBuiltinType,
@@ -8,7 +8,7 @@ import {
 import { elementValue, isNil } from "@lib/validator/utils/elementValue.js";
 import { valueLength } from "@lib/xsd/utils/valueLength.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
-import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
+import { rangeFaults } from "@lib/validator/utils/rangeFacets.js";
 
 /**
  * Type validation step to enforce XSD-defined types and constraints.
@@ -180,11 +180,11 @@ function validateScalar(raw: string, schema: XSDElement): ValidationError[] {
       element: schema.name,
     });
   } else if (isNumericType(schema.type)) {
-    validateRangeFacets(text, schema, errors);
     validateDigitFacets(text, schema, errors);
   } else if (schema.type === "xs:NOTATION") {
     validateNotationDeclared(text, schema, errors);
   }
+  validateRangeFacets(text, schema, errors);
 
   return errors;
 }
@@ -256,27 +256,16 @@ function validateNotationDeclared(
   });
 }
 
-/**
- * Range facets. Each test states what must hold, so NaN, which compares false with everything, fails.
- */
 function validateRangeFacets(text: string, schema: XSDElement, errors: ValidationError[]): void {
-  const value = parseNumericValue(text);
-  const check = (
-    limit: NumericValue | undefined,
-    holds: (limit: NumericValue) => boolean,
-    relation: string,
-  ): void => {
-    if (limit === undefined || holds(limit)) return;
+  for (const { relation, limit } of rangeFaults(text, schema.type, schema)) {
     errors.push({
       code: "RANGE_VIOLATION",
       message: `Element <${schema.name}> must have a value ${relation} ${limit}, but found ${text}.`,
       element: schema.name,
+      expected: limit,
+      actual: text,
     });
-  };
-  check(schema.minInclusive, (limit) => value >= limit, "greater than or equal to");
-  check(schema.maxInclusive, (limit) => value <= limit, "less than or equal to");
-  check(schema.minExclusive, (limit) => value > limit, "greater than");
-  check(schema.maxExclusive, (limit) => value < limit, "less than");
+  }
 }
 
 /**

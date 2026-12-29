@@ -1,4 +1,4 @@
-import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
+import { primitiveOf } from "@lib/xsd/utils/builtinBase.js";
 import {
   INTEGER_BOUNDS,
   isValidBuiltinType,
@@ -34,11 +34,6 @@ const BUILTIN_LISTS = new Map([
   ["xs:IDREFS", "xs:IDREF"],
   ["xs:ENTITIES", "xs:ENTITY"],
 ]);
-
-const primitiveOf = (type: string): string => {
-  const base = BUILTIN_BASES[type];
-  return base && base !== "xs:anyType" ? primitiveOf(base) : type;
-};
 
 const facet = (value: string, fixed = false): Facet => ({ value, fixed });
 

@@ -176,7 +176,7 @@ describe("PropertyMerger", () => {
         minLength: 1, // Should be overridden
         maxLength: 100, // Should be overridden
         pattern: "[A-Z]+", // Should be preserved
-        minInclusive: 0, // Should be preserved
+        minInclusive: "0", // Should be preserved
       };
 
       const merged = merger.mergeTypeDefinition(element, typeDef);
@@ -187,7 +187,7 @@ describe("PropertyMerger", () => {
 
       // TypeDef values should be preserved when not in element
       expect(merged.pattern).toBe("[A-Z]+");
-      expect(merged.minInclusive).toBe(0);
+      expect(merged.minInclusive).toBe("0");
     });
 
     it("should clear processing flags (extension and restriction)", () => {

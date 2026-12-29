@@ -49,10 +49,10 @@ describe("parseRestrictionFacets", () => {
       <xs:fractionDigits value="2" />
     `);
     const facets = parseRestrictionFacets(el);
-    expect(facets.minInclusive).toBe(0);
-    expect(facets.maxInclusive).toBe(100);
-    expect(facets.minExclusive).toBe(-1);
-    expect(facets.maxExclusive).toBe(101);
+    expect(facets.minInclusive).toBe("0");
+    expect(facets.maxInclusive).toBe("100");
+    expect(facets.minExclusive).toBe("-1");
+    expect(facets.maxExclusive).toBe("101");
     expect(facets.totalDigits).toBe(5);
     expect(facets.fractionDigits).toBe(2);
   });

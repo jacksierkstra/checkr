@@ -62,8 +62,8 @@ describe("ParseUnionStep", () => {
     expect(result.unionInlineMembers).toHaveLength(2);
     expect(result.unionInlineMembers![0]).toMatchObject({
       type: "xs:integer",
-      minInclusive: 0,
-      maxInclusive: 100,
+      minInclusive: "0",
+      maxInclusive: "100",
     });
     expect(result.unionInlineMembers![1]).toMatchObject({
       type: "xs:string",

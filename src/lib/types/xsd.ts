@@ -1,6 +1,3 @@
-/** A numeric facet bound: a bigint when it is an integer that a number cannot hold exactly. */
-export type NumericValue = number | bigint;
-
 export interface XSDSchema {
   targetNamespace?: string;
   elementFormDefault?: "qualified" | "unqualified";
@@ -98,11 +95,11 @@ export interface XSDElement extends XSDVariety {
   fixed?: string;
   /** True when an element declares its type in place, simple or complex: no other type derives from it */
   hasAnonymousType?: boolean;
-  // Numeric constraints that can be applied directly to elements
-  minInclusive?: NumericValue;
-  maxInclusive?: NumericValue;
-  minExclusive?: NumericValue;
-  maxExclusive?: NumericValue;
+  // The limits of a range are text: what they mean depends on the type
+  minInclusive?: string;
+  maxInclusive?: string;
+  minExclusive?: string;
+  maxExclusive?: string;
   totalDigits?: number;
   fractionDigits?: number;
   identityConstraints?: XSDIdentityConstraint[];
@@ -142,10 +139,10 @@ export interface XSDFacets {
   minLength?: number;
   maxLength?: number;
   length?: number;
-  minInclusive?: NumericValue;
-  maxInclusive?: NumericValue;
-  minExclusive?: NumericValue;
-  maxExclusive?: NumericValue;
+  minInclusive?: string;
+  maxInclusive?: string;
+  minExclusive?: string;
+  maxExclusive?: string;
   totalDigits?: number;
   fractionDigits?: number;
   whiteSpace?: "preserve" | "replace" | "collapse";
@@ -182,10 +179,10 @@ export interface XSDAttribute extends XSDVariety {
   minLength?: number;
   maxLength?: number;
   length?: number;
-  minInclusive?: NumericValue;
-  maxInclusive?: NumericValue;
-  minExclusive?: NumericValue;
-  maxExclusive?: NumericValue;
+  minInclusive?: string;
+  maxInclusive?: string;
+  minExclusive?: string;
+  maxExclusive?: string;
   totalDigits?: number;
   fractionDigits?: number;
   whiteSpace?: "preserve" | "replace" | "collapse";

@@ -43,8 +43,8 @@ describe("TypeRestrictor", () => {
       NumberType: {
         name: "NumberType",
         type: "xsd:integer",
-        minInclusive: 0,
-        maxInclusive: 100,
+        minInclusive: "0",
+        maxInclusive: "100",
       },
     },
   };
@@ -163,20 +163,20 @@ describe("TypeRestrictor", () => {
         name: "WithAllFacets",
         restriction: {
           base: "NumberType",
-          minInclusive: 10,
-          maxInclusive: 50,
-          minExclusive: 9,
-          maxExclusive: 51,
+          minInclusive: "10",
+          maxInclusive: "50",
+          minExclusive: "9",
+          maxExclusive: "51",
           enumeration: ["10", "20", "30", "40", "50"],
         },
       };
 
       const resolved = restrictor.resolveRestriction(element);
 
-      expect(resolved.minInclusive).toBe(10);
-      expect(resolved.maxInclusive).toBe(50);
-      expect(resolved.minExclusive).toBe(9);
-      expect(resolved.maxExclusive).toBe(51);
+      expect(resolved.minInclusive).toBe("10");
+      expect(resolved.maxInclusive).toBe("50");
+      expect(resolved.minExclusive).toBe("9");
+      expect(resolved.maxExclusive).toBe("51");
       expect(resolved.enumeration).toEqual(["10", "20", "30", "40", "50"]);
     });
 
@@ -316,7 +316,7 @@ describe("TypeRestrictor", () => {
         name: "RestrictedMoney",
         restriction: {
           base: "MoneyBase",
-          maxInclusive: 1000,
+          maxInclusive: "1000",
           // Only restrict 'currency' to required; 'unit' should be inherited unchanged
           attributes: [{ name: "currency", type: "xs:string", use: "required" }],
         },
@@ -331,7 +331,7 @@ describe("TypeRestrictor", () => {
       expect(names).toContain("unit");
       // restriction's version of currency wins
       expect(resolved.attributes!.find((a) => a.name === "currency")?.use).toBe("required");
-      expect(resolved.maxInclusive).toBe(1000);
+      expect(resolved.maxInclusive).toBe("1000");
     });
 
     it("should inherit the base attributes that the restriction does not mention", () => {

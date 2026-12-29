@@ -247,10 +247,10 @@ describe("ParseRestrictionsStep", () => {
       .documentElement?.getElementsByTagName("xs:element")[0];
     const result = step.execute(element!);
     expect(result.restriction).toBeDefined();
-    expect(result.restriction!.minInclusive).toBe(0);
-    expect(result.restriction!.maxInclusive).toBe(100);
-    expect(result.restriction!.minExclusive).toBe(-1);
-    expect(result.restriction!.maxExclusive).toBe(101);
+    expect(result.restriction!.minInclusive).toBe("0");
+    expect(result.restriction!.maxInclusive).toBe("100");
+    expect(result.restriction!.minExclusive).toBe("-1");
+    expect(result.restriction!.maxExclusive).toBe("101");
   });
 
   it("should parse xs:integer restriction with minInclusive/maxInclusive onto element (bug fix)", () => {
@@ -271,8 +271,8 @@ describe("ParseRestrictionsStep", () => {
       .documentElement?.getElementsByTagName("xs:element")[0];
     const result = step.execute(element!);
     expect(result.type).toBe("xs:integer");
-    expect(result.minInclusive).toBe(0);
-    expect(result.maxInclusive).toBe(120);
+    expect(result.minInclusive).toBe("0");
+    expect(result.maxInclusive).toBe("120");
     expect(result.restriction).toBeUndefined();
   });
 
@@ -294,8 +294,8 @@ describe("ParseRestrictionsStep", () => {
       .documentElement?.getElementsByTagName("xs:element")[0];
     const result = step.execute(element!);
     expect(result.type).toBe("xs:decimal");
-    expect(result.minExclusive).toBe(0);
-    expect(result.maxExclusive).toBe(1000);
+    expect(result.minExclusive).toBe("0");
+    expect(result.maxExclusive).toBe("1000");
   });
 
   it("should parse xs:length facet onto element", () => {

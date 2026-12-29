@@ -111,13 +111,13 @@ describe("validateType step", () => {
   describe("numeric constraints", () => {
     it("should pass when value satisfies minInclusive", () => {
       const node = createElementWithText("Score", "5");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", minInclusive: 5 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", minInclusive: "5" };
       expect(validateType(node, schema)).toEqual([]);
     });
 
     it("should fail when value is below minInclusive", () => {
       const node = createElementWithText("Score", "4");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", minInclusive: 5 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", minInclusive: "5" };
       const errors = validateType(node, schema);
       expect(errors).toHaveLength(1);
       expect(errors[0].code).toBe("RANGE_VIOLATION");
@@ -126,13 +126,13 @@ describe("validateType step", () => {
 
     it("should pass when value satisfies maxInclusive", () => {
       const node = createElementWithText("Score", "10");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", maxInclusive: 10 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", maxInclusive: "10" };
       expect(validateType(node, schema)).toEqual([]);
     });
 
     it("should fail when value exceeds maxInclusive", () => {
       const node = createElementWithText("Score", "11");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", maxInclusive: 10 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", maxInclusive: "10" };
       const errors = validateType(node, schema);
       expect(errors).toHaveLength(1);
       expect(errors[0].code).toBe("RANGE_VIOLATION");
@@ -141,7 +141,7 @@ describe("validateType step", () => {
 
     it("should fail when value equals minExclusive boundary", () => {
       const node = createElementWithText("Score", "0");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", minExclusive: 0 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", minExclusive: "0" };
       const errors = validateType(node, schema);
       expect(errors).toHaveLength(1);
       expect(errors[0].code).toBe("RANGE_VIOLATION");
@@ -150,7 +150,7 @@ describe("validateType step", () => {
 
     it("should fail when value equals maxExclusive boundary", () => {
       const node = createElementWithText("Score", "100");
-      const schema: XSDElement = { name: "Score", type: "xs:integer", maxExclusive: 100 };
+      const schema: XSDElement = { name: "Score", type: "xs:integer", maxExclusive: "100" };
       const errors = validateType(node, schema);
       expect(errors).toHaveLength(1);
       expect(errors[0].code).toBe("RANGE_VIOLATION");
@@ -162,8 +162,8 @@ describe("validateType step", () => {
       const schema: XSDElement = {
         name: "Score",
         type: "xs:integer",
-        minInclusive: 0,
-        maxInclusive: 100,
+        minInclusive: "0",
+        maxInclusive: "100",
       };
       const errors = validateType(node, schema);
       expect(errors).toHaveLength(1);
@@ -175,8 +175,8 @@ describe("validateType step", () => {
       const schema: XSDElement = {
         name: "Rate",
         type: "xs:decimal",
-        minInclusive: 0,
-        maxExclusive: 1,
+        minInclusive: "0",
+        maxExclusive: "1",
       };
       expect(validateType(node, schema)).toEqual([]);
     });
@@ -187,8 +187,8 @@ describe("validateType step", () => {
       const schema: XSDElement = {
         name: "Score",
         type: "xs:integer",
-        minInclusive: 0,
-        maxInclusive: 100,
+        minInclusive: "0",
+        maxInclusive: "100",
       };
       const errors = validateType(node, schema);
       // Only one type mismatch error, not additional range errors
@@ -198,19 +198,19 @@ describe("validateType step", () => {
   });
 
   describe("facets on every numeric base type", () => {
-    const big = BigInt("9223372036854775806");
+    const big = "9223372036854775806";
 
     it.each<[string, string, Partial<XSDElement>, boolean]>([
-      ["xs:int", "4", { minInclusive: 5 }, false],
-      ["xs:int", "+5", { minInclusive: 5 }, true],
-      ["xs:long", "4", { minInclusive: 5 }, false],
-      ["xs:positiveInteger", "11", { maxInclusive: 10 }, false],
+      ["xs:int", "4", { minInclusive: "5" }, false],
+      ["xs:int", "+5", { minInclusive: "5" }, true],
+      ["xs:long", "4", { minInclusive: "5" }, false],
+      ["xs:positiveInteger", "11", { maxInclusive: "10" }, false],
       ["xs:integer", "1234", { totalDigits: 3 }, false],
       ["xs:integer", "-0123", { totalDigits: 3 }, true],
       ["xs:decimal", "+1.50", { totalDigits: 2, fractionDigits: 1 }, true],
-      ["xs:double", "1.5E3", { minInclusive: 1000 }, true],
-      ["xs:double", "INF", { maxInclusive: 10 }, false],
-      ["xs:double", "NaN", { maxInclusive: 10 }, false],
+      ["xs:double", "1.5E3", { minInclusive: "1000" }, true],
+      ["xs:double", "INF", { maxInclusive: "10" }, false],
+      ["xs:double", "NaN", { maxInclusive: "10" }, false],
       // Exact above 2^53, where a number would round both sides to the same value
       ["xs:long", "9223372036854775807", { minExclusive: big }, true],
       ["xs:long", "9223372036854775807", { maxInclusive: big }, false],

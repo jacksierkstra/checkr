@@ -442,8 +442,8 @@ describe("XSDParser", () => {
     parseAndExpect(xsd, (schema) => {
       expect(schema.types["AgeType"]).toBeDefined();
       expect(schema.types["AgeType"].type).toBe("xs:integer");
-      expect(schema.types["AgeType"].minInclusive).toBe(0);
-      expect(schema.types["AgeType"].maxInclusive).toBe(120);
+      expect(schema.types["AgeType"].minInclusive).toBe("0");
+      expect(schema.types["AgeType"].maxInclusive).toBe("120");
     });
   });
 
@@ -463,8 +463,8 @@ describe("XSDParser", () => {
       const ageEl = schema.elements.find((el) => el.name === "Age");
       expect(ageEl).toBeDefined();
       expect(ageEl!.type).toBe("xs:integer");
-      expect(ageEl!.minInclusive).toBe(0);
-      expect(ageEl!.maxInclusive).toBe(120);
+      expect(ageEl!.minInclusive).toBe("0");
+      expect(ageEl!.maxInclusive).toBe("120");
     });
   });
 });

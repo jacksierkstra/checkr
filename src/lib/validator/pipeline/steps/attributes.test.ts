@@ -252,7 +252,13 @@ describe("validateAttributes", () => {
     const schema: XSDElement = {
       name: "score",
       attributes: [
-        { name: "value", type: "xs:integer", use: "required", minInclusive: 0, maxInclusive: 100 },
+        {
+          name: "value",
+          type: "xs:integer",
+          use: "required",
+          minInclusive: "0",
+          maxInclusive: "100",
+        },
       ],
     };
     // In-range value passes
@@ -269,7 +275,7 @@ describe("validateAttributes", () => {
     const schema: XSDElement = {
       name: "temp",
       attributes: [
-        { name: "celsius", type: "xs:decimal", minExclusive: -273.15, maxExclusive: 1000 },
+        { name: "celsius", type: "xs:decimal", minExclusive: "-273.15", maxExclusive: "1000" },
       ],
     };
     expect(validateAttributes(createElement("temp", { celsius: "0" }), schema)).toEqual([]);

@@ -99,7 +99,7 @@ const compareDurations = (a: string, b: string): Order => {
 };
 
 const compareFloats = (a: string, b: string, round: (value: number) => number): Order => {
-  const [first, second] = [a, b].map((text) => round(Number(parseNumericValue(text))));
+  const [first, second] = [a, b].map((text) => round(parseNumericValue(text)));
   if (first === second) return 0;
   return first < second ? -1 : first > second ? 1 : undefined;
 };

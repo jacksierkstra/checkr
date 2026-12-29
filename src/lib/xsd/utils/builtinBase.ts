@@ -27,6 +27,12 @@ export const BUILTIN_BASES: Record<string, string> = {
   "xs:unsignedByte": "xs:unsignedShort",
 };
 
+/** The primitive type that a built-in type derives from. A type that is not known is its own. */
+export const primitiveOf = (type: string): string => {
+  const base = BUILTIN_BASES[type];
+  return base && base !== "xs:anyType" ? primitiveOf(base) : type;
+};
+
 /** Stands for every list: a length facet counts the items, whatever their type is. */
 export const LIST_TYPE = "xs:NMTOKENS";
 

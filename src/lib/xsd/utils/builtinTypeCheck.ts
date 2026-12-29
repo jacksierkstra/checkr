@@ -122,7 +122,7 @@ const BUILTIN_TYPES = new Map<string, LexicalCheck>([
   ["xs:anyURI", isAnything],
 ]);
 
-/** Whether the range and digit facets apply to the given XSD built-in type. */
+/** Whether the digit facets apply to the given XSD built-in type. */
 export function isNumericType(type: string): boolean {
   return NUMERIC_TYPES.has(type);
 }
