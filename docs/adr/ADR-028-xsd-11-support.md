@@ -1,50 +1,41 @@
 # ADR-028: XSD 1.1 Support Strategy
 
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
 ## Context
 
-XSD 1.1 (W3C Recommendation, 2012) is the successor to XSD 1.0. It is largely additive and backward-compatible: any valid XSD 1.0 schema is also a valid XSD 1.1 schema. Key new features include:
+XSD 1.1 (W3C Recommendation, 2012) succeeds XSD 1.0. It adds assertions, conditional types, open content, a freer `xs:all`, and new types and
+facets. It is not purely additive: a schema or document can be valid in one version and invalid in the other. In the W3C suite, 78 tests with one
+schema document have a different result per version. For example, 1.1 accepts the year 0000 and an element next to a wildcard that also matches it, and
+forbids a union that contains itself.
 
-| Feature | Description |
-|---------|-------------|
-| `xs:assert` | XPath 2.0 assertions on element/attribute values |
-| `xs:alternative` | Conditional type assignment using XPath |
-| `xs:openContent` / `xs:defaultOpenContent` | Wildcard open content models |
-| `xs:override` | Supersedes `xs:redefine`; allows overriding named schema components |
-| Relaxed `xs:all` | `xs:all` children may have `maxOccurs > 1` |
-| `xs:sequence` / `xs:choice` on `xs:all` | Mixed compositors inside `xs:all` |
+checkr supports 1.0. Measured against the 1.1 results of the suite, 1,264 of 40,074 tests fail ([research](../research/xsd-11.md)).
 
 ---
 
 ## Decision
 
-### Version detection
-XSD 1.1 is signalled by the `vc:minVersion="1.1"` attribute on `xs:schema` (using the XSD version control namespace `http://www.w3.org/2007/XMLSchema-versioning`). Checkr should detect this attribute and activate 1.1-specific parsing and validation behaviour.
+Decided by the owner on 2026-12-31.
 
-Alternatively, an API-level option (`{ version: "1.1" }`) can be passed to `Checkr` to force 1.1 mode. Both mechanisms should be supported.
-
-### Additive implementation strategy
-XSD 1.1 features are implemented as **opt-in extensions** to the existing pipeline:
-- New parse steps registered only in 1.1 mode.
-- New validation steps registered only in 1.1 mode.
-- The existing XSD 1.0 pipeline is unchanged.
-
-### Features requiring separate ADRs
-- **`xs:assert` and `xs:alternative`** depend on XPath evaluation — see ADR-029.
-- **`xs:override`** depends on `xs:include` — implement only after `xs:include` is supported (currently deferred).
-
-### Features implementable without XPath
-- `xs:openContent` / `xs:defaultOpenContent` — extended wildcard; implementable as a variation of `xs:any`.
-- Relaxed `xs:all` (`maxOccurs > 1` on children) — extend the `xs:all` semantics from ADR-025.
+- **The caller chooses the version:** `new Checkr({ xsdVersion: "1.1" })`. The default is `"1.0"`, and 1.0 results do not change.
+- **No detection.** `vc:minVersion="1.1"` on a schema only tells an older processor to skip it. If it switched the version, a schema would change what
+  is valid without a change in the code that uses it.
+- **One model.** Both versions use the model of [ADR-035](./ADR-035-one-schema-model.md). A rule that differs asks for the version where it is applied; there
+  is no second parser or validator.
+- **No silent gaps.** What 1.1 has and checkr does not support yet is `SCHEMA_INVALID`, as it is in 1.0 mode.
+- **One schema document.** `xs:override` needs several, like `xs:include`. It follows [ADR-009](./ADR-009-deferred-xsd-features.md): not loaded, and what it may
+  declare is not checked. CK-074 looks at this limit again.
+- XPath: [ADR-029](./ADR-029-xpath-evaluation.md).
 
 ---
 
 ## Consequences
 
-- **Positive:** XSD 1.1 features are available without breaking existing XSD 1.0 consumers.
-- **Positive:** The additive pipeline strategy keeps XSD 1.0 and 1.1 code clearly separated.
-- **Negative:** Version detection adds a conditional branch to schema loading. Tests must cover both modes.
-- **Negative:** `xs:assert` and `xs:alternative` block on ADR-029 (XPath evaluation). Until that ADR is resolved, XSD 1.1 support is partial.
+- **Positive:** Nothing changes for who does not ask for 1.1, so each step can be released as a feature.
+- **Positive:** The W3C suite measures both versions, each with its own baseline.
+- **Negative:** Tests and schema checks have to cover two versions for as long as 1.0 stays.
+- **Negative:** Who needs 1.1 must know it. The error for a 1.1 construct in 1.0 mode should name the option.
+- **Negative:** Without several schema documents checkr does not conform fully to XSD 1.1, as it does not to 1.0.
+- **Follow-up:** CK-060 to CK-075.

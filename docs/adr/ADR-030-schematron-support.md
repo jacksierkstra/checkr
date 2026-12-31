@@ -45,7 +45,7 @@ For each `<sch:rule context="...">`, the validator:
 3. Failed assertions produce `ValidationError` with a new code: `ASSERTION_FAILED`.
 
 ### XPath dependency
-Uses the `XPathEvaluator` abstraction from ADR-029. XPath 1.0 covers most Schematron use cases. XPath 2.0 expressions will not be evaluated without the optional library (see ADR-029).
+Uses checkr's own engine for a subset of XPath 2.0 (see ADR-029). Schematron patterns match nodes in the whole document, so it may need more of XPath than XSD 1.1 does.
 
 ### Output format
 `ValidationResult` (same as XSD) is used for output. SVRL (Schematron Validation Report Language) output is **out of scope** for the initial implementation.
