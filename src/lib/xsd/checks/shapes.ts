@@ -43,8 +43,21 @@ const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
 const TARGET = "targetNamespace:anyURI";
 const TARGET_CONFLICTS = { targetNamespace: "ref form" };
 
-/** The rows of elements, with the type of `substitutionGroup`, what comes after the type and the attributes of a local one that only one version has. */
-const elementRows = (heads: string, afterType = "", more = "", conflicts = {}): Row[] => {
+/** What differs between the versions for an xs:element. */
+interface ElementParts {
+  /** The type of `substitutionGroup`. */
+  heads: string;
+  /** How often one may occur in an xs:all. */
+  occursInAll: string;
+  /** The children after the type. */
+  afterType?: string;
+  /** The attributes of a local one that only this version has, and what they cannot be together with. */
+  more?: string;
+  conflicts?: Record<string, string>;
+}
+
+const elementRows = (parts: ElementParts): Row[] => {
+  const { heads, occursInAll, afterType = "", more = "", conflicts } = parts;
   const content = `(simpleType|complexType)? ${afterType} (unique|key|keyref)*`;
   const ref = "type nillable block default fixed form simpleType complexType unique key keyref";
   const local: Row[3] = {
@@ -59,12 +72,7 @@ const elementRows = (heads: string, afterType = "", more = "", conflicts = {}): 
       { conflicts: TYPE_ONCE },
     ],
     ["element", `${ELEMENT} ref:QName form:form ${OCCURS} ${more}`, content, local],
-    [
-      "all/element",
-      `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne ${more}`,
-      content,
-      local,
-    ],
+    ["all/element", `${ELEMENT} ref:QName form:form ${occursInAll} ${more}`, content, local],
   ];
 };
 
@@ -126,7 +134,7 @@ const ROWS: Row[] = [
   ["appinfo documentation", "source:anyURI"],
   ["notation", "name!:NCName public:token system:anyURI"],
 
-  ...elementRows("QName"),
+  ...elementRows({ heads: "QName", occursInAll: "minOccurs:zeroOrOne maxOccurs:zeroOrOne" }),
   ["unique key", "name!:NCName", "selector field+"],
   ["keyref", "name!:NCName refer!:QName", "selector field+"],
   ["selector field", "xpath!:token"],
@@ -168,7 +176,13 @@ const ROWS: Row[] = [
 const ROWS_OF_11: Row[] = [
   ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`, SCHEMA_CONTENT],
   ...typeRows(FACET_NAMES["1.1"], "assert*", "defaultAttributesApply:boolean"),
-  ...elementRows("qnames", "alternative*", TARGET, TARGET_CONFLICTS),
+  ...elementRows({
+    heads: "qnames",
+    occursInAll: OCCURS,
+    afterType: "alternative*",
+    more: TARGET,
+    conflicts: TARGET_CONFLICTS,
+  }),
   [
     "alternative",
     "test:string type:QName xpathDefaultNamespace:anyURI",
@@ -176,6 +190,9 @@ const ROWS_OF_11: Row[] = [
     { oneOf: "type simpleType complexType" },
   ],
   ...attributeRows("inheritable:boolean", TARGET, TARGET_CONFLICTS),
+  ["group/all", "", "(element|any|group)*"],
+  ["all", "minOccurs:zeroOrOne maxOccurs:zeroOrOne", "(element|any|group)*"],
+  ["all/group", "ref!:QName minOccurs:one maxOccurs:one"],
   ["assert assertion", "test!:string xpathDefaultNamespace:anyURI"],
   [
     "schema/simpleType redefine/simpleType",

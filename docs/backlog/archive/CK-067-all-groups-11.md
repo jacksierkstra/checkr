@@ -3,7 +3,7 @@ id: CK-067
 title: Support xs:all as in XSD 1.1
 area: validator
 priority: P1
-status: todo
+status: done
 depends_on: [CK-066]
 required_context: [docs/research/xsd-11.md, docs/type-system.md, docs/adding-an-xsd-feature.md]
 optional_context: [docs/adr/ADR-025-xs-all-full-semantics.md]
@@ -65,3 +65,21 @@ CK-066. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has all that Deliver lists. `particleOf` and `contentModelOf` make one flat `xs:all` of groups and extensions, and `allEnds` in `contentMatch.ts` counts
+each particle: first the elements, then the wildcards. It does not use `matchPath`.
+
+- W3C: 118 tests for XSD 1.1 are fixed, and `baseline-1.1.json` went from 459 to 341 tests. XSD 1.0 has the same results.
+- `allGroup.testSet` passes. In `All.testSet` 8 tests fail: `all216`, `all221`, `all225`, `all226`, `all231`, `all232`, `all234` and `all237`. All are valid restrictions that the table of 1.0
+  rejects, so they need CK-069, as do `wild049` and `wild050`.
+- 10,000 children in an `xs:all` of 50 elements take 33 ms, 20,000 take 73 ms, 40,000 take 134 ms and 80,000 take 264 ms. With mistakes it is 2 to 12 times as much, and grows in the same way.
+- The JavaScript in `dist` grows by 1.5%, from 316,601 to 321,492 characters without source maps.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+What would surprise you:
+
+- An `xs:all` cannot extend mixed content without child elements in 1.1 (`all308`): that is an empty `xs:sequence`. 1.0 mode still accepts it.
+- The table of restrictions has three additions for 1.1, which CK-069 can drop: any order in an `xs:all`, a single `xs:any` as a restriction of one, and `takes`. That last one rejects `wild069`, where an
+  `xs:any` in the restriction accepts an element that the base declares and the restriction leaves out. Without it that test would have become a new failure.
+- Left as it is, because 1.0 mode may not change: an optional `xs:sequence` of an unbounded `a` and a `b` reports `OCCURRENCE_VIOLATION` for a single `a`, where `b` is missing (`roundsOf` in
+  `contentErrors.ts`). An `xs:all` reports it right.

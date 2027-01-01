@@ -63,10 +63,20 @@ have it, so the union can allow a name that neither of them allows (Structures 1
 An `xs:element` and an `xs:any` may compete in 1.1. The `xs:element` takes the child, also when only the `xs:any` would let the rest fit: `(a?, any)`
 rejects a single `a` and accepts two (Structures 1.1, 3.8.4.2). `matchPath` (`src/lib/validator/contentPath.ts`) does this for a content model with an
 `xs:any`. It goes through the children from first to last with all places that fit, and keeps only those of an `xs:element` when there is one.
-All other content goes to `matchContent`.
+All other content, and an `xs:all`, goes to `matchContent`.
 
 An element that a strict or lax `xs:any` accepts must have a type that derives from that of an `xs:element` with its name in the content of the type or
 its base. Without a declaration of its own it gets that type. Attributes do not have this check.
+
+### `xs:all` in XSD 1.1
+
+An `xs:all` can have elements that repeat, `xs:any`, and an `xs:group` that holds an `xs:all`. `particleOf` puts the parts of such a group in the outer
+`xs:all`. `contentModelOf` makes one `xs:all` of a base and its extension when both have the same `minOccurs`. So the validator only sees elements and wildcards in it.
+
+`matchContent` goes through the children once and counts. Each child goes to the `xs:element` that accepts it and has room, or else to the `xs:any`.
+No other choice can be better, because two elements, or two wildcards, may not compete.
+
+An `xs:all` cannot extend mixed content without child elements: that counts as an empty `xs:sequence` (Structures 1.1, 3.4.2.3.3).
 
 ## Facets
 
@@ -199,14 +209,15 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
     change `inheritable` either. In an extension it finds an
     `xs:anyAttribute` that in XSD 1.0 no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.
 11. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
-    (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type and the same alternatives, and an `xs:all` is the whole content. A member of a
+    (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type and the same alternatives, and an `xs:all` is the whole content; in 1.1 it may also be in [another one](#xsall-in-xsd-11). A member of a
     substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
     (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
     inherits. In XSD 1.0 an `xs:any` with `notNamespace` or `notQName` is not compared. In XSD 1.1 an `xs:element` and an `xs:any` may match the same element, and an element must also have the same alternatives as the global one with its
     name, when an `xs:any` next to it accepts that one. Two tests are the same when they compile to the same expression.
 12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
-    when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. See [ADR-034](./adr/ADR-034-schema-validation.md).
+    when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. In XSD 1.1 the order in an `xs:all` does not matter, and an
+    element that the restriction leaves out may not fit an `xs:any` in it that checks it in another way. See [ADR-034](./adr/ADR-034-schema-validation.md).
 
 Steps 4 to 12 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.

@@ -83,13 +83,14 @@ class Restrictions {
   /** The table of Structures 1.0, 3.9.6: Particle Valid (Restriction). */
   private fits(own: Particle, base: Particle): boolean {
     if (base.kind === "any") return this.fitsWildcard(own, base);
-    if (own.kind === "any") return false;
+    if (own.kind === "any") return base.kind === "all" && this.fitsAsGroup(own, base);
     if (own.kind === "element") {
       if (base.kind === "element") return this.fitsElement(own, base);
       return this.fitsAsGroup(own, base);
     }
     switch (`${own.kind}:${base.kind}`) {
       case "all:all":
+        return isInRange(own, base) && this.fitsAll(own.parts, base.parts);
       case "sequence:sequence":
         return isInRange(own, base) && this.fitsInOrder(own.parts, base.parts);
       case "choice:choice":
@@ -117,10 +118,7 @@ class Restrictions {
     const [node, baseNode] = [own, base].map(
       (particle) => this.definitions.find("element", particle.node) ?? particle.node,
     );
-    const [[name], [baseName]] = [own, base].map((particle) => [
-      ...this.substitutions.matchesOf(particle.node).keys(),
-    ]);
-    if (name !== baseName || !isInRange(own, base)) return false;
+    if (this.keyOf(own) !== this.keyOf(base) || !isInRange(own, base)) return false;
     if (node === baseNode) return true;
     const [block, baseBlock] = [node, baseNode].map((n) => this.definitions.blockOf(n));
     return (
@@ -168,6 +166,13 @@ class Restrictions {
     return next === parts.length;
   }
 
+  /** The order in an xs:all only matters in 1.0. */
+  private fitsAll(parts: Particle[], baseParts: Particle[]): boolean {
+    return this.definitions.xsdVersion === "1.1"
+      ? this.fitsUnordered(parts, baseParts)
+      : this.fitsInOrder(parts, baseParts);
+  }
+
   /** RecurseLax. */
   private fitsAlternatives(parts: Particle[], baseParts: Particle[]): boolean {
     let next = 0;
@@ -175,14 +180,47 @@ class Restrictions {
     return next === parts.length;
   }
 
-  /** RecurseUnordered. */
+  /** RecurseUnordered. An xs:any is only in an xs:all in 1.1, and what else the base has goes before it. */
   private fitsUnordered(parts: Particle[], baseParts: Particle[]): boolean {
-    const left = new Set(baseParts);
+    const isAny = ({ kind }: Particle): boolean => kind === "any";
+    const left = new Set([...baseParts.filter((p) => !isAny(p)), ...baseParts.filter(isAny)]);
     const fitsOne = (part: Particle): boolean => {
       const base = [...left].find((candidate) => this.fits(part, candidate));
       return base !== undefined && left.delete(base);
     };
-    return parts.every(fitsOne) && [...left].every(isEmptiable);
+    return (
+      parts.every(fitsOne) &&
+      [...left].every((base) => isEmptiable(base) && !parts.some((part) => this.takes(part, base)))
+    );
+  }
+
+  /**
+   * Whether a part of a restriction accepts an element that the base validates with a declaration which that part does not
+   * keep to (Structures 1.1, 3.4.6.4). An xs:any keeps to it when the global declaration does.
+   */
+  private takes(part: Particle, left: Particle): boolean {
+    return [left, ...left.parts].some((base) => {
+      if (base.kind !== "element") return false;
+      if (part.kind !== "any")
+        return part.kind === "element" && this.keyOf(part) === this.keyOf(base);
+      if (!this.isAllowedBy(base, part.node)) return false;
+      if (processContentsOf(part.node) === "skip") return true;
+      const { node } = base;
+      if (node.hasAttribute("ref")) return false;
+      const { definitions } = this;
+      const global = definitions.global(
+        "element",
+        definitions.namespaceOf(node),
+        localNameOf(node),
+      );
+      return !global || !this.fitsElement({ ...base, node: global }, base);
+    });
+  }
+
+  /** The namespace and name of an xs:element. */
+  private keyOf({ node }: Particle): string {
+    const [name] = this.substitutions.matchesOf(node).keys();
+    return name;
   }
 
   /** MapAndSum: each part of the sequence is a round of the choice. */

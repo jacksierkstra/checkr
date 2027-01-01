@@ -77,7 +77,9 @@ class ContentDiagnosis {
     if (present.some((i) => others.some((leaf) => this.accepts(leaf, i)))) return { min, max };
     const needed = group.parts.map((part) => {
       const count = this.indexesOf(part).length;
-      return isLeaf(part) ? Math.ceil(count / part.max) : Math.min(count, 1);
+      // An xs:all has one round at most
+      const isCounted = isLeaf(part) && group.kind !== "all";
+      return isCounted ? Math.ceil(count / part.max) : Math.min(count, 1);
     });
     const rounds = Math.min(Math.max(min, ...needed), max);
     return { min: rounds, max: rounds };
@@ -115,12 +117,18 @@ class ContentDiagnosis {
 
   /** One error for each name of which there are too many. A name that is only in a choice is up to that choice. */
   private tooMany(leaves: Demand[]): ValidationError[] {
+    const parts = leavesOf(this.model);
     const byName = new Map<string, number[]>();
     this.children.forEach((child, i) => {
-      // An xs:any accepts any number of names, so what only that accepts counts together
-      const isNamed = leavesOf(this.model).some((l) => l.kind === "element" && this.accepts(l, i));
-      const key = isNamed ? nameKey(child) : "";
-      byName.set(key, [...(byName.get(key) ?? []), i]);
+      const accepting = parts.filter((leaf) => this.accepts(leaf, i));
+      const isNamed = accepting.some(({ kind }) => kind === "element");
+      // An xs:any accepts any number of names, so what only that accepts counts together: for each xs:any in an xs:all,
+      // where no two of them compete
+      const wildcard = this.model.kind === "all" ? parts.indexOf(accepting[0]) : "any";
+      const key = isNamed ? nameKey(child) : String(wildcard);
+      const indexes = byName.get(key);
+      if (indexes) indexes.push(i);
+      else byName.set(key, [i]);
     });
     return [...byName.values()].flatMap(([first, ...others]) => {
       const name = this.children[first].localName;

@@ -1,4 +1,4 @@
-import { ownParticle } from "@lib/xsd/checks/content.js";
+import { contentOf, ownParticle } from "@lib/xsd/checks/content.js";
 import {
   Definitions,
   Type,
@@ -41,14 +41,26 @@ export const particleOf = (node: Element, definitions: Definitions): Particle | 
     return { ...(content ?? { kind: "unknown", node, parts: [] }), ...occurs };
   }
   const kind = node.localName as Particle["kind"];
-  const parts = kind === "element" ? [] : childrenOf(node);
-  return {
-    kind,
-    node,
-    ...occurs,
-    parts: parts.flatMap((part) => particleOf(part, definitions) ?? []),
-  };
+  const children = kind === "element" ? [] : childrenOf(node);
+  const parts = children.flatMap((part) => particleOf(part, definitions) ?? []);
+  // An xs:all in an xs:all, by an xs:group of XSD 1.1, occurs once: its parts are those of the outer one
+  const flat = parts.flatMap((part) =>
+    kind === "all" && part.kind === "all" ? part.parts : [part],
+  );
+  return { kind, node, ...occurs, parts: flat };
 };
+
+/** The content model of an extension of a base with content, by something that has content itself. */
+const extensionOf = (base: Particle, own: Particle, { xsdVersion }: Definitions): Particle => {
+  // Structures 1.1, 3.4.2.3.3 and 3.9.6.2. In any other case `checkContentModels` rejects the xs:all in the xs:sequence
+  const isOneAll = xsdVersion === "1.1" && [base, own].every(({ kind }) => kind === "all");
+  if (isOneAll && base.min === own.min) return { ...own, parts: [...base.parts, ...own.parts] };
+  return { kind: "sequence", node: own.node, min: 1, max: 1, parts: [base, own] };
+};
+
+/** Whether a type has mixed content without child elements: in 1.1 that is an empty xs:sequence, which no xs:all can extend. */
+const isMixedSequence = (type: Type, definitions: Definitions): boolean =>
+  definitions.xsdVersion === "1.1" && contentOf(type, definitions)?.kind === "mixed";
 
 /** The content model of a type with what an extension inherits; undefined without child elements. */
 export const contentModelOf = (type: Type, definitions: Definitions): Particle | undefined => {
@@ -64,6 +76,8 @@ export const contentModelOf = (type: Type, definitions: Definitions): Particle |
     baseType === "xs:anyType"
       ? { kind: "any", node: derivation, min: 0, max: Infinity, parts: [] }
       : contentModelOf(baseType, definitions);
-  if (!own || !base) return own ?? base;
-  return { kind: "sequence", node: own.node, min: 1, max: 1, parts: [base, own] };
+  if (own && base) return extensionOf(base, own, definitions);
+  if (own?.kind === "all" && isMixedSequence(baseType, definitions))
+    return { kind: "sequence", node: own.node, min: 1, max: 1, parts: [own] };
+  return own ?? base;
 };

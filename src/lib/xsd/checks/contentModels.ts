@@ -1,4 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Ambiguities } from "@lib/xsd/checks/ambiguity.js";
 import { Definitions, childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
@@ -16,11 +17,21 @@ import { NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 const partsWithin = (particle: Particle): Particle[] =>
   particle.parts.flatMap((part) => [part, ...partsWithin(part)]);
 
-/** Structures 1.0, 3.8.6: All Group Limited. The structure of the schema covers the rest of that rule. */
+/**
+ * Structures 1.0, 3.8.6, and 1.1, 3.8.6.2: All Group Limited. The structure of the schema covers the rest of that rule, and a
+ * content model has an xs:all that may be in another one, or extend it, as one with that.
+ */
 const misplacedAll = (model: Particle): Particle[] => [
   ...(model.kind === "all" && model.max > 1 ? [model] : []),
   ...partsWithin(model).filter(({ kind }) => kind === "all"),
 ];
+
+/** The groups of another kind that an xs:all gets by an xs:group. */
+const misplacedGroups = ({ kind, parts }: Particle): Particle[] =>
+  parts.flatMap((part) => [
+    ...(kind === "all" && (part.kind === "choice" || part.kind === "sequence") ? [part] : []),
+    ...misplacedGroups(part),
+  ]);
 
 /** Structures 1.0, 3.8.6: Element Declarations Consistent. In 1.1 the alternatives count as well. */
 const inconsistentElements = (
@@ -70,6 +81,12 @@ const conflictsWithWildcard = (
   );
 };
 
+const MISPLACED_ALL: Record<XsdVersion, string> = {
+  "1.0": "must be the whole content of a type, and occur once",
+  "1.1":
+    "must be the whole content of a type and occur once, and can only extend an xs:all with the same minOccurs",
+};
+
 /** Reports each content model that breaks a rule of Structures 1.0, 3.8.6. */
 export const checkContentModels = (
   definitions: Definitions,
@@ -83,9 +100,10 @@ export const checkContentModels = (
     if (!errors.has(node)) errors.set(node, invalid(`${tagOf(node)} ${reason}.`, name));
   };
   const check = (model: Particle): void => {
-    const misplaced = misplacedAll(model);
-    for (const all of misplaced) report(all, "must be the whole content of a type, and occur once");
-    if (misplaced.length > 0) return;
+    const [misplaced, groups] = [misplacedAll(model), misplacedGroups(model)];
+    for (const all of misplaced) report(all, MISPLACED_ALL[definitions.xsdVersion]);
+    for (const group of groups) report(group, "cannot be in an xs:all");
+    if (misplaced.length + groups.length > 0) return;
     for (const element of inconsistentElements(model, substitutions, alternatives))
       report(
         element,

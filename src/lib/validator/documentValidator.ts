@@ -3,7 +3,13 @@ import { AssertedElement, unboundNames, validValuesOf } from "@lib/validator/ass
 import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
-import { Accepts, ContentMatch, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
+import {
+  Accepts,
+  ContentMatch,
+  elementsFirst,
+  leavesOf,
+  matchContent,
+} from "@lib/validator/contentMatch.js";
 import { matchPath } from "@lib/validator/contentPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { actualType, nameOf } from "@lib/validator/xsiType.js";
@@ -220,7 +226,7 @@ export class DocumentValidator {
     }
     const accepts = this.schema.acceptsIn(model, children);
     const { isValid, particles } = this.match(model, children.length, accepts);
-    const leaves = leavesOf(model);
+    const leaves = isValid ? [] : elementsFirst(leavesOf(model));
     if (!isValid && content) this.reportContent(node, children, model);
     children.forEach((child, i) => {
       // Behind a mistake the name decides
@@ -232,15 +238,12 @@ export class DocumentValidator {
   }
 
   private hasPrecedence(model: Particle): boolean {
-    return (
-      this.schema.elementsWin &&
-      model.kind !== "all" &&
-      leavesOf(model).some(({ kind }) => kind === "any")
-    );
+    return this.schema.elementsWin && leavesOf(model).some(({ kind }) => kind === "any");
   }
 
   private match(model: Particle, count: number, accepts: Accepts): ContentMatch {
-    return (this.hasPrecedence(model) ? matchPath : matchContent)(model, count, accepts);
+    const needsPath = model.kind !== "all" && this.hasPrecedence(model);
+    return (needsPath ? matchPath : matchContent)(model, count, accepts);
   }
 
   private reportContent(node: Element, children: Element[], model: Particle): void {

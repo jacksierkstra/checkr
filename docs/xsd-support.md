@@ -26,6 +26,9 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
   See [how the two compete](./type-system.md#wildcards-in-xsd-11)
 - ✅ An element that an `xs:any` accepts must have a type that fits an `xs:element` with its name in the same content
 - ✅ `notNamespace` and `notQName` count when wildcards are compared or combined, and a prefix in `notQName` must be declared
+- ✅ `xs:all` with elements that repeat, `xs:any`, and an `xs:group` that holds an `xs:all` itself. An `xs:all` can extend one with the same
+  `minOccurs`, and together they are one. See [how it works](./type-system.md#xsall-in-xsd-11)
+- 🚧 A restriction of an `xs:all` by another kind of group, or that spreads one element or `xs:any` of the base over several, is often rejected
 - ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
 - 🚧 `xpathDefaultNamespace` on an `xs:schema` that has identity constraints, or on their `xs:selector` and `xs:field`
 - 🚧 Everything else that only 1.1 has, such as `xs:override` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0

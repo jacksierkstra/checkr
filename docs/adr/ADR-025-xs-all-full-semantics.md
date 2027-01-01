@@ -32,6 +32,7 @@ Implement full `xs:all` semantics by:
 
 ### Out of scope for this ADR
 - `xs:all` with `maxOccurs > 1` on the `xs:all` group itself (XSD 1.1 feature).
+- `maxOccurs` above 1 on an element in an `xs:all`, also XSD 1.1. Brief CK-067 covers it, for `xsdVersion: "1.1"` only.
 - Changing the `inAll` flag shape or the `XSDElement` type beyond what is needed.
 
 ---
