@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.1.0](https://github.com/jacksierkstra/checkr/compare/v1.0.2...v1.1.0) (2027-01-01)
+
+
+### Features
+
+* add the xsdVersion option and measure XSD 1.1 ([0c915d9](https://github.com/jacksierkstra/checkr/commit/0c915d9085cf0ee37914cab5401303bb204d3ddc))
+* **CK-062:** apply the pattern dialect of XSD 1.1 ([86e2248](https://github.com/jacksierkstra/checkr/commit/86e2248c9aa18fb1a38039989da38d494b537e6f))
+* **CK-063:** apply the rules for xs:ID and xs:ENTITY of XSD 1.1 ([10948da](https://github.com/jacksierkstra/checkr/commit/10948da416d9f879e66390716dc7ff1dd0a74635))
+* **CK-065:** apply identity constraints by XSD 1.1 ([53707b4](https://github.com/jacksierkstra/checkr/commit/53707b463aeddf438bf0c262366fd094c2b3608d))
+* **CK-067:** support xs:all as in XSD 1.1 ([0fea3ba](https://github.com/jacksierkstra/checkr/commit/0fea3ba5a709d81e35931142880435d4fc40ab9d))
+* **CK-068:** support open content of XSD 1.1 ([1870ac3](https://github.com/jacksierkstra/checkr/commit/1870ac325deeb8536177759da14e0369769c2de2))
+* **CK-069:** compare a restriction with its base by the rule of XSD 1.1 ([748623c](https://github.com/jacksierkstra/checkr/commit/748623cf549a65f30bda2d911b8eade18d8e3e5b))
+* **CK-070:** compile XPath 2.0 expressions ([3bfbe30](https://github.com/jacksierkstra/checkr/commit/3bfbe30fad047b386141e241a3c45534d543ad98))
+* **CK-071:** evaluate XPath 2.0 expressions on typed values ([1429be8](https://github.com/jacksierkstra/checkr/commit/1429be8b1725a83b94a41eeee382b861377b01ee))
+* **CK-072:** support xs:assert and xs:assertion ([36a2229](https://github.com/jacksierkstra/checkr/commit/36a222963856f9b140d99c9930f7adcec61731e8))
+* **CK-073:** support xs:alternative and inheritable attributes ([ffc1e7d](https://github.com/jacksierkstra/checkr/commit/ffc1e7d56fefdc0084f177a2900a47d606192eca))
+* support the attribute and element declarations of XSD 1.1 ([1970ba5](https://github.com/jacksierkstra/checkr/commit/1970ba5d6e34094d732d5bae78b0671d79c20ed7))
+* support the simple types of XSD 1.1 ([cbc55bc](https://github.com/jacksierkstra/checkr/commit/cbc55bc1fdb377c1b7de21be4cea70cab66187c9))
+* support the wildcards of XSD 1.1 ([422948f](https://github.com/jacksierkstra/checkr/commit/422948f5c7950a8efc88a3968da0e6bd4b4a3903))
+* support xs:import with schemas from the caller ([d6888c9](https://github.com/jacksierkstra/checkr/commit/d6888c9ada5283a966a67d8cbbdca60ee45106d7))
+* support xs:include with schemas from the caller ([63439aa](https://github.com/jacksierkstra/checkr/commit/63439aa5c458535e6f5602d807638a439cbf15b8))
+* support xs:override of XSD 1.1 with schemas from the caller ([e4e1277](https://github.com/jacksierkstra/checkr/commit/e4e1277b7883235b23aec89bf9cb72230f233834))
+* support xs:redefine with schemas from the caller ([cef0cb7](https://github.com/jacksierkstra/checkr/commit/cef0cb776d454caf50d6ddbdc69f846299321442))
+
+
+### Bug Fixes
+
+* compare names in values by their namespace ([403c1aa](https://github.com/jacksierkstra/checkr/commit/403c1aac06c196dad9631b60cb6f6fff1d7b5b61))
+* compare wildcards of XSD 1.1 the same in any order of the elements ([be5e3a5](https://github.com/jacksierkstra/checkr/commit/be5e3a5b52567b4fa903b301730006a3a7ba3425))
+* give an xs:float in XPath its shortest text ([2d55708](https://github.com/jacksierkstra/checkr/commit/2d55708d870f21d9b3013aa87bd8467775aa87f2))
+* give collection(()) in XPath no documents, like collection() ([b82f419](https://github.com/jacksierkstra/checkr/commit/b82f419f5ca54880c9e561ea1282c14a1ec2fc5d))
+* treat a list of one item as that item in an XSD 1.1 enumeration ([eb55381](https://github.com/jacksierkstra/checkr/commit/eb553818b6f80e5c8aec4bdf62f57631cf24928c))
+
 ## [1.0.2](https://github.com/jacksierkstra/checkr/compare/v1.0.1...v1.0.2) (2026-12-29)
 
 
