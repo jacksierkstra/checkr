@@ -32,11 +32,11 @@ const isSpecial = (type: Type): boolean =>
   type === "xs:anySimpleType" || type === "xs:anyAtomicType";
 
 /** The ways to derive from a declaration that its `final`, or else the `finalDefault` of the schema, forbids. */
-const finalOf = (node: Type, { root }: Definitions): string[] => {
+const finalOf = (node: Type, definitions: Definitions): string[] => {
   if (typeof node !== "object") return node === "xs:error" ? ALL_METHODS : []; // Structures 1.1, 3.16.7.3
   const final = node.hasAttribute("final")
     ? tokensOf(node, "final")
-    : tokensOf(root, "finalDefault");
+    : tokensOf(definitions.rootOf(node), "finalDefault");
   return final.includes("#all") ? ALL_METHODS : final;
 };
 

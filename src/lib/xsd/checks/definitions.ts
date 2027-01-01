@@ -48,33 +48,68 @@ export const derivationOf = (complexType: Element): Element | undefined => {
 
 /** Finds what the names in a schema refer to. The names must exist, and those of built-in types start with `xs:`. */
 export class Definitions {
+  /** Those of all schema documents. */
   readonly nodes: Element[];
-  readonly targetNamespace: string;
   /** Where a name that is not found may be declared in a schema that is not loaded. */
   readonly unloaded: Set<string>;
-  /** The xs:defaultOpenContent of the schema. */
-  readonly defaultOpenContent?: Element;
-  /** The global declarations and the identity constraints, by kind and name. */
-  private declared = new Map<string, Element>();
+  /** The target namespace of each xs:schema. */
+  private namespaces: Map<Element, string>;
+  /** The xs:defaultOpenContent of each xs:schema that has one. */
+  private defaultOpenContents = new Map<Element, Element>();
+  /** The global declarations and the identity constraints of each namespace, by kind and name. */
+  private declared = new Map<string, Map<string, Element>>();
 
   constructor(
-    readonly root: Element,
+    /** The xs:schema of each schema document. */
+    readonly roots: Element[],
     /** For a rule that differs per version: the checks and `Schema` ask for it where they apply the rule (ADR-028). */
     readonly xsdVersion: XsdVersion,
   ) {
-    this.nodes = schemaNodes(root);
-    this.targetNamespace = targetNamespaceOf(root);
-    this.unloaded = unloadedNamespaces(root);
-    for (const node of directChildElements(root)) {
-      if (node.localName === "defaultOpenContent") this.defaultOpenContent = node;
-      const kind = node.localName.replace(/^(simple|complex)Type$/, "type");
-      this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
+    this.nodes = roots.flatMap(schemaNodes);
+    this.namespaces = new Map(roots.map((root) => [root, targetNamespaceOf(root)]));
+    this.unloaded = new Set(roots.flatMap((root) => [...unloadedNamespaces(root)]));
+    for (const node of roots.flatMap(directChildElements)) {
+      if (node.localName === "defaultOpenContent")
+        this.defaultOpenContents.set(this.rootOf(node), node);
+      this.declare(node.localName.replace(/^(simple|complex)Type$/, "type"), node);
     }
     for (const node of this.nodes) {
       const kind = CONSTRAINTS.get(node.localName);
-      if (kind && node.hasAttribute("name"))
-        this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
+      if (kind && node.hasAttribute("name")) this.declare(kind, node);
     }
+  }
+
+  private declare(kind: string, node: Element): void {
+    const namespace = this.targetNamespaceAt(node);
+    const declared = this.declared.get(namespace) ?? new Map<string, Element>();
+    this.declared.set(
+      namespace,
+      declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node),
+    );
+  }
+
+  /** The xs:schema that a node is in. Its defaults, such as `blockDefault`, apply to the node. */
+  rootOf(node: Element): Element {
+    return node.ownerDocument.documentElement;
+  }
+
+  /** The target namespace of the xs:schema that a node is in. */
+  targetNamespaceAt(node: Element): string {
+    return this.namespaces.get(this.rootOf(node)) ?? "";
+  }
+
+  /** Whether one of the schema documents has this target namespace. */
+  hasNamespace(namespace: string): boolean {
+    return [...this.namespaces.values()].includes(namespace);
+  }
+
+  isGlobal(node: Element): boolean {
+    return node.parentNode === this.rootOf(node);
+  }
+
+  /** The xs:defaultOpenContent of the xs:schema that a node is in. */
+  defaultOpenContentAt(node: Element): Element | undefined {
+    return this.defaultOpenContents.get(this.rootOf(node));
   }
 
   /** The declaration that an attribute of a node refers to; undefined when it is not loaded. */
@@ -137,9 +172,9 @@ export class Definitions {
     }
     if (node.hasAttribute("targetNamespace")) return targetNamespaceOf(node);
     const formDefault = `${node.localName}FormDefault`;
-    const [form] = [...tokensOf(node, "form"), ...tokensOf(this.root, formDefault)];
-    const isQualified = node.parentNode === this.root || form === "qualified";
-    return isQualified ? this.targetNamespace : "";
+    const [form] = [...tokensOf(node, "form"), ...tokensOf(this.rootOf(node), formDefault)];
+    const isQualified = this.isGlobal(node) || form === "qualified";
+    return isQualified ? this.targetNamespaceAt(node) : "";
   }
 
   /** The namespace of names without a prefix in an XPath expression on a node, by `xpathDefaultNamespace` (Structures 1.1, 3.13.2). */
@@ -147,10 +182,10 @@ export class Definitions {
     const attribute = "xpathDefaultNamespace";
     const [namespace = "##local"] = [
       ...tokensOf(node, attribute),
-      ...tokensOf(this.root, attribute),
+      ...tokensOf(this.rootOf(node), attribute),
     ];
     if (namespace === "##defaultNamespace") return namespaceOfPrefix("", node) ?? "";
-    if (namespace === "##targetNamespace") return this.targetNamespace;
+    if (namespace === "##targetNamespace") return this.targetNamespaceAt(node);
     return namespace === "##local" ? "" : namespace;
   }
 
@@ -158,7 +193,7 @@ export class Definitions {
   blockOf(node: Element): string[] {
     const block = node.hasAttribute("block")
       ? tokensOf(node, "block")
-      : tokensOf(this.root, "blockDefault");
+      : tokensOf(this.rootOf(node), "blockDefault");
     return block.includes("#all") ? ["extension", "restriction", "substitution"] : block;
   }
 
@@ -189,15 +224,12 @@ export class Definitions {
 
   /** The global declaration of a name. */
   global(kind: Kind, namespace: string, localName: string): Element | undefined {
-    return namespace === this.targetNamespace
-      ? this.declared.get(`${kind} ${localName}`)
-      : undefined;
+    return this.declared.get(namespace)?.get(`${kind} ${localName}`);
   }
 
   private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
     const [localName, prefix = ""] = qname.split(":").reverse();
-    if (prefix === "xml" || (node.lookupNamespaceURI(prefix) ?? "") !== this.targetNamespace)
-      return undefined;
-    return this.global(kind, this.targetNamespace, localName);
+    if (prefix === "xml") return undefined;
+    return this.global(kind, node.lookupNamespaceURI(prefix) ?? "", localName);
   }
 }

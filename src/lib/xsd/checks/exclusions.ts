@@ -12,10 +12,10 @@ import {
 } from "@lib/xsd/utils/attributeWildcard.js";
 import { namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
-const excludedNamespaces = (wildcard: Element, { targetNamespace }: Definitions): string[] =>
+const excludedNamespaces = (wildcard: Element, definitions: Definitions): string[] =>
   tokensOf(wildcard, "notNamespace").map((token) => {
     if (token === "##local") return "";
-    return token === "##targetNamespace" ? targetNamespace : token;
+    return token === "##targetNamespace" ? definitions.targetNamespaceAt(wildcard) : token;
   });
 
 const excludedNames = (wildcard: Element) =>
@@ -46,8 +46,11 @@ const exclusionsOf = (
   // 1.0 has no union of wildcards that leaves out the keyword, so there it stands for the names themselves
   const isListed = hasDefined && definitions.xsdVersion === "1.0";
   const globals = definitions.nodes
-    .filter((node) => isListed && node.localName === kind && node.parentNode === definitions.root)
-    .map((node) => ({ namespace: definitions.targetNamespace, localName: localNameOf(node) }));
+    .filter((node) => isListed && node.localName === kind && definitions.isGlobal(node))
+    .map((node) => ({
+      namespace: definitions.targetNamespaceAt(node),
+      localName: localNameOf(node),
+    }));
   return {
     namespaces: excludedNamespaces(wildcard, definitions),
     names: [...excludedNames(wildcard), ...globals],

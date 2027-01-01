@@ -10,9 +10,12 @@ import { targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
 /** Reports a `targetNamespace` other than that of the schema outside a restriction (Structures 1.1, 3.2.3 and 3.3.3). */
-const checkTarget = (node: Element, { targetNamespace }: Definitions): ValidationError[] => {
+const checkTarget = (node: Element, definitions: Definitions): ValidationError[] => {
   const namespace = targetNamespaceOf(node);
-  if (!node.hasAttribute("targetNamespace") || (namespace && namespace === targetNamespace))
+  if (
+    !node.hasAttribute("targetNamespace") ||
+    (namespace && namespace === definitions.targetNamespaceAt(node))
+  )
     return [];
   let holder = node.parentNode as Element;
   while (!/^(restriction|complexType|schema)$/.test(holder.localName))

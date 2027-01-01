@@ -19,6 +19,8 @@ export interface Name {
   localName: string;
 }
 
+const nameOf = ({ namespace, localName }: Omit<Name, "key">): string => `${namespace} ${localName}`;
+
 /** Which names each xs:element and xs:any accepts. */
 export type Accepted = Map<Particle, Set<Name>>;
 
@@ -28,18 +30,22 @@ const ANY_OTHER = "*";
 /** The names that the wildcards of two models treat in their own way, when `isKnown` tells those that their elements have. */
 const wildcardNames = (
   constraints: NameConstraint[],
-  { root, nodes, targetNamespace }: Definitions,
-  isKnown: (localName: string) => boolean,
+  definitions: Definitions,
+  isKnown: (name: Omit<Name, "key">) => boolean,
 ): Omit<Name, "key">[] => {
   if (constraints.length === 0) return [];
-  // One that `##defined` keeps out; the others are like it
-  const global = nodes.find(
-    (node) =>
-      node.parentNode === root && node.localName === "element" && !isKnown(localNameOf(node)),
-  );
+  const names = constraints.flatMap(({ excludes }) => excludes.names);
+  // One of each namespace that `##defined` keeps out; the others are like it
+  const globals = definitions.nodes
+    .filter((node) => node.localName === "element" && definitions.isGlobal(node))
+    .map((node) => ({
+      namespace: definitions.targetNamespaceAt(node),
+      localName: localNameOf(node),
+    }))
+    .filter((name) => !isKnown(name));
   return [
-    ...constraints.flatMap(({ excludes }) => excludes.names),
-    ...(global ? [{ namespace: targetNamespace, localName: localNameOf(global) }] : []),
+    ...names,
+    ...new Map(globals.map((name) => [name.namespace, name])).values(),
     ...distinctNamespaces(constraints).map((namespace) => ({ namespace, localName: ANY_OTHER })),
   ];
 };
@@ -52,7 +58,7 @@ export const namesIn = (
 ): { names: Name[]; accepted: Accepted } => {
   const names = new Map<string, Name>();
   const add = (namespace: string, localName: string): void => {
-    const key = `${namespace} ${localName}`;
+    const key = nameOf({ namespace, localName });
     names.set(key, names.get(key) ?? { key, namespace, localName });
   };
   const elements = models.flatMap(leavesOf).filter(({ kind }) => kind === "element");
@@ -70,8 +76,7 @@ export const namesIn = (
         wildcardConstraintOf(any.node, model, definitions, isSibling),
       ]);
   });
-  const isKnown = (localName: string): boolean =>
-    names.has(`${definitions.targetNamespace} ${localName}`);
+  const isKnown = (name: Omit<Name, "key">): boolean => names.has(nameOf(name));
   const limits = constraints.map(([, constraint]) => constraint);
   for (const { namespace, localName } of wildcardNames(limits, definitions, isKnown))
     add(namespace, localName);

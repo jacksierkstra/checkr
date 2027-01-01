@@ -38,7 +38,7 @@ export const checkNotations = (
     if (prefix && !namespace) return prefix !== "xml";
     return (
       !definitions.find("notation", enumeration, "value") &&
-      mustDeclare(definitions.root, namespace)
+      mustDeclare(definitions.rootOf(enumeration), namespace)
     );
   };
 

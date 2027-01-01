@@ -57,7 +57,7 @@ export class XSDParserImpl implements XSDParser {
     throwIfAny(checkStructure(root, this.xsdVersion), checkNames(root, this.xsdVersion));
 
     normalizeBuiltinNames(doc);
-    const definitions = new Definitions(root, this.xsdVersion);
+    const definitions = new Definitions([root], this.xsdVersion);
     throwIfAny(checkCycles(definitions));
     const assertions = new Assertions(definitions);
     throwIfAny(

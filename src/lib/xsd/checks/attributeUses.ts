@@ -149,7 +149,7 @@ export class AttributeUses {
     const choice = "defaultAttributesApply";
     return (
       owner.localName === "complexType" &&
-      this.definitions.root.hasAttribute("defaultAttributes") &&
+      this.definitions.rootOf(owner).hasAttribute("defaultAttributes") &&
       (!owner.hasAttribute(choice) || isTrue(owner, choice))
     );
   }
@@ -159,7 +159,7 @@ export class AttributeUses {
     const seen = new Set([owner]);
     const nodes = this.declarationsIn(holder, seen);
     if (this.hasDefaults(owner))
-      nodes.push(...this.expand(this.definitions.root, "defaultAttributes", seen));
+      nodes.push(...this.expand(this.definitions.rootOf(owner), "defaultAttributes", seen));
 
     const result: Attributes = {
       uses: new Map(),

@@ -94,7 +94,7 @@ export const openContentNodeOf = (
     ({ localName }) => localName === "openContent",
   );
   if (own) return tokensOf(own, "mode")[0] === "none" ? undefined : own;
-  const { defaultOpenContent } = definitions;
+  const defaultOpenContent = definitions.defaultOpenContentAt(complexType);
   return defaultOpenContent && isByDefault(defaultOpenContent) ? defaultOpenContent : undefined;
 };
 

@@ -85,7 +85,7 @@ const remembered = <K, V>(known: Map<K, V>, key: K, find: () => V): V => {
   return value;
 };
 
-/** The classes that read the schema document. */
+/** The classes that read the schema documents. */
 interface SchemaParts {
   definitions: Definitions;
   simpleTypes: SimpleTypes;
@@ -152,7 +152,7 @@ export class Schema {
    */
   isComplete(namespace: string): boolean | undefined {
     if (this.definitions.unloaded.has(namespace)) return false;
-    return namespace === this.definitions.targetNamespace ? true : undefined;
+    return this.definitions.hasNamespace(namespace) ? true : undefined;
   }
 
   /** The key that an xs:keyref refers to. It is not loaded when only another schema may declare it (ADR-009). */

@@ -127,7 +127,7 @@ export const checkContentModels = (
   };
 
   for (const node of definitions.nodes) {
-    const isGroup = node.localName === "group" && node.parentNode === definitions.root;
+    const isGroup = node.localName === "group" && definitions.isGlobal(node);
     const model = isGroup
       ? particleOf(childrenOf(node)[0], definitions)
       : contentModelOf(node, definitions);
