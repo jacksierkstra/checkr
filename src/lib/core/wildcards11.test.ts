@@ -100,6 +100,17 @@ describe("an element that an xs:any accepts and the content also declares", () =
   });
 });
 
+describe("an xs:any that a restriction makes wider", () => {
+  it.each(["x y r", "y r x", "r x y"])("is a mistake in any order of the elements: %s", (order) => {
+    const derivation =
+      `<xs:complexType name="B">${sequence(any('notQName="##defined"'))}</xs:complexType>` +
+      '<xs:complexType name="R"><xs:complexContent><xs:restriction base="B">' +
+      `${sequence(any('notQName="x"'))}</xs:restriction></xs:complexContent></xs:complexType>`;
+    const globals = order.split(" ").map((name) => element(name, 'type="R"'));
+    expect(codesOf("<r><z/></r>", derivation + globals.join(""))).toEqual(INVALID);
+  });
+});
+
 describe("the xs:anyAttribute of a derived type", () => {
   const derived = (kind: string, base: string, own: string): string =>
     `<xs:complexType name="B"><xs:anyAttribute processContents="skip" ${base}/></xs:complexType>` +

@@ -35,14 +35,16 @@ const wildcardNames = (
 ): Omit<Name, "key">[] => {
   if (constraints.length === 0) return [];
   const names = constraints.flatMap(({ excludes }) => excludes.names);
-  // One of each namespace that `##defined` keeps out; the others are like it
+  const isNamed = (name: Omit<Name, "key">): boolean =>
+    names.some((other) => nameOf(other) === nameOf(name));
+  // One of each namespace that `##defined` keeps out, and nothing else does; the others are like it
   const globals = definitions.nodes
     .filter((node) => node.localName === "element" && definitions.isGlobal(node))
     .map((node) => ({
       namespace: definitions.targetNamespaceAt(node),
       localName: localNameOf(node),
     }))
-    .filter((name) => !isKnown(name));
+    .filter((name) => !isKnown(name) && !isNamed(name));
   return [
     ...names,
     ...new Map(globals.map((name) => [name.namespace, name])).values(),
