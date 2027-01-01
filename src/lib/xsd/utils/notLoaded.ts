@@ -1,12 +1,23 @@
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 
+/** Which definitions the xs:redefine elements of a schema replace (Structures 1.0, 4.2.2). */
+export interface Redefinitions {
+  /** All children of each xs:schema and xs:redefine, without the definitions that are replaced. */
+  globals: Element[];
+  /** What the reference of a redefinition to its own name stands for; undefined when that is not loaded. */
+  originals: Map<Element, Element | undefined>;
+  /** Each group and attribute group without such a reference, with the one that it replaces and has to restrict. */
+  restricted: Map<Element, Element>;
+}
+
 /** The documents that form one schema. */
 export interface SchemaDocuments {
   /** The xs:schema of each. */
   roots: Element[];
   /** The namespaces in which a name that no document declares may be declared in a schema that is not loaded. */
   unloaded: Set<string>;
+  redefinitions: Redefinitions;
   /** Whether the caller supplies further documents (ADR-036). If not, those are skipped (ADR-009). */
   isResolved: boolean;
 }

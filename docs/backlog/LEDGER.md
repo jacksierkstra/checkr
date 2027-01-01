@@ -81,5 +81,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-075 | Account for the last W3C tests and state the conformance | todo | P3 |
 | CK-076 | Take schema documents from the caller, and support xs:import | done | P1 |
 | CK-077 | Support xs:include | done | P1 |
-| CK-078 | Support xs:redefine | todo | P2 |
+| CK-078 | Support xs:redefine | done | P2 |
 | CK-079 | Support xs:override | todo | P2 |

@@ -155,14 +155,6 @@ describe("an imported schema", () => {
     const other = schema("b", element("e", 'type="xs:date"'));
     expect(codesOf("<x/>", main, { "1/b.xsd": B, "2/b.xsd": other })).toEqual(INVALID);
   });
-
-  it("may not have an xs:redefine yet", () => {
-    const main = schema("a", '<xs:redefine schemaLocation="o.xsd"/>');
-    expect(codesOf("<x/>", main, {})).toEqual(INVALID);
-    expect(new Checkr().validate("<x/>", main).errors).not.toContainEqual(
-      expect.objectContaining({ code: "SCHEMA_INVALID" }),
-    );
-  });
 });
 
 describe("a reference to another namespace", () => {
@@ -429,6 +421,186 @@ describe("an included schema", () => {
     expect(codesOf(xml("s", "", ""), main, files, "1.1")).toEqual(["ATTRIBUTE_MISSING"]);
     expect(codesOf(xml("r", "", ""), main, files, "1.1")).toEqual([]);
     expect(codesOf(xml("r", "", "<z/>"), main, files, "1.1")).toHaveLength(1);
+  });
+});
+
+describe("a redefined schema", () => {
+  const redefine = (body: string, location = "o.xsd") =>
+    `<xs:redefine schemaLocation="${location}">${body}</xs:redefine>`;
+  const simple = (facets: string, base = "a:t") =>
+    `<xs:simpleType name="t"><xs:restriction base="${base}">${facets}</xs:restriction></xs:simpleType>`;
+  const complex = (method: string, content: string, base = "a:c") =>
+    `<xs:complexType name="c"><xs:complexContent><xs:${method} base="${base}">${content}</xs:${method}></xs:complexContent></xs:complexType>`;
+  const local = (name: string, attributes = "") => `<xs:element name="${name}" ${attributes}/>`;
+  const group = (content: string) => `<xs:group name="g">${content}</xs:group>`;
+  const attributes = (content: string) =>
+    `<xs:attributeGroup name="h">${content}</xs:attributeGroup>`;
+  const attribute = (name: string, more = "") => `<xs:attribute name="${name}" ${more}/>`;
+  const r = (content: string, attribute = "") =>
+    `<a:r xmlns:a="urn:a" ${attribute}>${content}</a:r>`;
+
+  const INT = schema(
+    "a",
+    simple('<xs:minInclusive value="1"/>', "xs:int") + element("r", 'type="a:t"'),
+  );
+  const TYPE = schema(
+    "a",
+    `<xs:complexType name="c">${sequence(local("x") + local("y", 'minOccurs="0"'))}</xs:complexType>` +
+      element("r", 'type="a:c"'),
+  );
+  const GROUPS = schema(
+    "a",
+    group(sequence(local("x") + local("y", 'minOccurs="0"'))) +
+      attributes(attribute("p", 'use="required"') + attribute("q")) +
+      element("r", "", holding('<xs:group ref="a:g"/><xs:attributeGroup ref="a:h"/>')),
+  );
+  const codes = (xml: string, body: string, o: string, version?: Version) =>
+    codesOf(xml, schema("a", redefine(body)), { "o.xsd": o }, version);
+
+  it("uses the new simple type, which derives from the old one, for its own elements", () => {
+    const body = simple('<xs:maxInclusive value="9"/>');
+    expect(codes(r("5"), body, INT)).toEqual([]);
+    for (const value of ["0", "10", "x"]) expect(codes(r(value), body, INT)).toHaveLength(1);
+  });
+
+  it("uses the new complex type, as an extension or a restriction", () => {
+    const more = complex("extension", sequence(local("z")));
+    expect(codes(r("<x/><z/>"), more, TYPE)).toEqual([]);
+    expect(codes(r("<x/>"), more, TYPE)).toHaveLength(1);
+    const less = complex("restriction", sequence(local("x")));
+    expect(codes(r("<x/>"), less, TYPE)).toEqual([]);
+    expect(codes(r("<x/><y/>"), less, TYPE)).toHaveLength(1);
+    expect(codes(r("<x/>"), complex("restriction", sequence(local("z"))), TYPE)).toEqual(INVALID);
+  });
+
+  it("uses the new type for an xsi:type", () => {
+    const xsi = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="a:t"';
+    const any = INT.replace('name="r" type="a:t"', 'name="r" type="xs:int"');
+    expect(codes(r("10", xsi), simple('<xs:maxInclusive value="9"/>'), any)).toHaveLength(1);
+  });
+
+  it.each<Version>(["1.0", "1.1"])(
+    "uses a group that holds the old one or restricts it in %s",
+    (version) => {
+      const check = (xml: string, body: string) => codes(xml, body, GROUPS, version);
+      const more = group(sequence('<xs:group ref="a:g"/>' + local("z")));
+      expect(check(r("<x/><z/>", 'p="1"'), more)).toEqual([]);
+      expect(check(r("<x/>", 'p="1"'), more)).toHaveLength(1);
+      const less = group(sequence(local("x")));
+      expect(check(r("<x/>", 'p="1"'), less)).toEqual([]);
+      expect(check(r("<x/><y/>", 'p="1"'), less)).toHaveLength(1);
+      expect(check(r("<x/>", 'p="1"'), group(sequence(local("z"))))).toEqual(INVALID);
+    },
+  );
+
+  it("may have a group with itself in an element of that group", () => {
+    const inner = element("x", "", holding('<xs:group ref="a:g" minOccurs="0"/>'));
+    const any = GROUPS.replace(local("x"), '<xs:any processContents="skip"/>');
+    const body = group(sequence(inner));
+    expect(codes(r("<x><x/></x>", 'p="1"'), body, any)).toEqual([]);
+    expect(codes(r("<x><z/></x>", 'p="1"'), body, any)).toHaveLength(1);
+  });
+
+  it.each<Version>(["1.0", "1.1"])(
+    "uses an attribute group that holds the old one or restricts it in %s",
+    (version) => {
+      const check = (given: string, body: string) =>
+        codes(r("<x/>", given), attributes(body), GROUPS, version);
+      const self = '<xs:attributeGroup ref="a:h"/>';
+      expect(check('p="1" q="1" s="1"', self + attribute("s"))).toEqual([]);
+      expect(check('s="1"', self + attribute("s"))).toEqual(["ATTRIBUTE_MISSING"]);
+      expect(check('p="1" q="1"', attribute("p", 'use="required"'))).toHaveLength(1);
+      expect(check('p="1"', attribute("p"))).toEqual(INVALID);
+      expect(check('p="1"', attribute("q"))).toEqual(INVALID);
+      expect(check('p="1"', attribute("p", 'use="required"') + attribute("s"))).toEqual(INVALID);
+    },
+  );
+
+  it.each([
+    ["a type that does not exist", simple("").replace('"t"', '"u"').replace("a:t", "a:u")],
+    ["a type that derives from another", simple("", "xs:int")],
+    ["a type that is a list", '<xs:simpleType name="t"><xs:list itemType="a:t"/></xs:simpleType>'],
+    ["a complex type without a base", `<xs:complexType name="t">${sequence("")}</xs:complexType>`],
+    ["a group that does not exist", group(sequence(""))],
+    ["an attribute group that does not exist", attributes("")],
+  ])("may not have %s", (_, body) => {
+    expect(codes("<x/>", body, INT)).toEqual(INVALID);
+  });
+
+  it("may not have a group that holds itself more than once", () => {
+    const self = (more = "") => `<xs:group ref="a:g" ${more}/>`;
+    for (const content of [self() + self(), self('minOccurs="0"'), self('maxOccurs="2"')])
+      expect(codes("<x/>", group(sequence(content)), GROUPS)).toContain("SCHEMA_INVALID");
+  });
+
+  it("can be redefined again, and each version derives from the one before", () => {
+    const main = schema("a", redefine(simple('<xs:maxInclusive value="5"/>'), "m.xsd"));
+    const files = {
+      "m.xsd": schema("a", '<xs:include schemaLocation="n.xsd"/>'),
+      "n.xsd": schema("a", redefine(simple('<xs:maxInclusive value="9"/>'))),
+      "o.xsd": INT,
+    };
+    expect(codesOf(r("5"), main, files)).toEqual([]);
+    for (const value of ["0", "6"]) expect(codesOf(r(value), main, files)).toHaveLength(1);
+    const wider = main.replace('value="5"', 'value="10"');
+    expect(codesOf(r("5"), wider, files)).toEqual(INVALID);
+  });
+
+  it("may not be redefined by two schemas, nor by itself through another one", () => {
+    const body = redefine(simple(""));
+    const two = schema("a", body + '<xs:include schemaLocation="m.xsd"/>');
+    expect(codesOf("<x/>", two, { "o.xsd": INT, "m.xsd": schema("a", body + "<!-- -->") })).toEqual(
+      INVALID,
+    );
+    const circle = schema("a", redefine(simple(""), "main.xsd") + simple("", "xs:int"));
+    const main = schema("a", body);
+    expect(codesOf("<x/>", main, { "o.xsd": circle, "main.xsd": main })).toContain(
+      "SCHEMA_INVALID",
+    );
+  });
+
+  it("can redefine something else in the schema that redefines it", () => {
+    const main = schema(
+      "a",
+      redefine(simple('<xs:maxInclusive value="9"/>')) + group(sequence(local("x"))),
+    );
+    const other = INT.replace(
+      "<xs:simpleType",
+      `${redefine(group(sequence(local("x"))), "main.xsd")}<xs:simpleType`,
+    );
+    const files = { "o.xsd": other, "main.xsd": main };
+    expect(codesOf(r("9"), main, files)).toEqual([]);
+    expect(codesOf(r("10"), main, files)).toHaveLength(1);
+  });
+
+  it("gets the namespace of the schema that redefines it, when it has none", () => {
+    const plain = `<xs:schema ${XS}>${simple("", "xs:int")}${element("r", 'type="t"')}</xs:schema>`;
+    const body = simple('<xs:maxInclusive value="9"/>');
+    expect(codes(r("9"), body, plain)).toEqual([]);
+    expect(codes(r("10"), body, plain)).toHaveLength(1);
+  });
+
+  it("keeps the defaults of its own schema, and the redefinition those of the other", () => {
+    const main = schema(
+      "a",
+      redefine(complex("extension", sequence(local("z")))),
+      'elementFormDefault="qualified"',
+    );
+    expect(codesOf(r("<x/><a:z/>"), main, { "o.xsd": TYPE })).toEqual([]);
+    expect(codesOf(r("<x/><z/>"), main, { "o.xsd": TYPE })).toContain("UNEXPECTED_ELEMENT");
+  });
+
+  it("may only be left out when nothing in it is redefined", () => {
+    const annotation = "<xs:annotation/>";
+    expect(codesOf("<r/>", schema("a", redefine(annotation)), {})).toEqual(["UNEXPECTED_ELEMENT"]);
+    expect(codesOf("<r/>", schema("a", redefine(simple(""))), {})).toEqual(INVALID);
+    const rest = schema("a", '<xs:include schemaLocation="none.xsd"/>');
+    expect(codes("<r/>", simple(""), rest)).toEqual(["UNEXPECTED_ELEMENT"]);
+  });
+
+  it("is skipped without resolveSchema", () => {
+    const main = schema("a", redefine(simple("")) + element("r", 'type="a:t"'));
+    expect(new Checkr().validate(r("x"), main).errors).toEqual([]);
   });
 });
 

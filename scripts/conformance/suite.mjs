@@ -11,7 +11,7 @@ export const SUITE_COMMIT = "7bc3365c652a322f3d762021b3879eb92dae7e30";
 const XLINK = "http://www.w3.org/1999/xlink";
 const XSD = "http://www.w3.org/2001/XMLSchema";
 /** Schema constructs that pull in another document, and that checkr does not support yet (ADR-036). */
-const UNSUPPORTED = ["redefine", "override"];
+const UNSUPPORTED = ["override"];
 
 /** Download the pinned commit into `dir`, unless it is there already. Git verifies the content. */
 export function fetchSuite(dir) {
@@ -78,7 +78,7 @@ function rootOf(xsd, parse) {
   }
 }
 
-/** Whether a schema, or one that it imports or includes, has a construct that checkr does not support yet. */
+/** Whether a schema, or one that it imports, includes or redefines, has a construct that checkr does not support yet. */
 function isUnsupported(file, { read, parse }, seen = new Set()) {
   if (seen.has(file)) return false;
   seen.add(file);
@@ -88,7 +88,7 @@ function isUnsupported(file, { read, parse }, seen = new Set()) {
   const constructs = Array.from(root.childNodes).filter((n) => n.namespaceURI === XSD);
   if (constructs.some((n) => UNSUPPORTED.includes(n.localName))) return true;
   return constructs
-    .filter((n) => ["import", "include"].includes(n.localName) && n.hasAttribute("schemaLocation"))
+    .filter((n) => ["import", "include", "redefine"].includes(n.localName) && n.hasAttribute("schemaLocation"))
     .map((n) => n.getAttribute("schemaLocation").trim())
     .filter(isRelative)
     .some((location) => isUnsupported(path.posix.join(path.posix.dirname(file), location), { read, parse }, seen));
@@ -116,7 +116,7 @@ function groupSchema(schemaTests, resolve, io) {
   const docs = [...new Set(schemaTests.flatMap((t) => children(t, "schemaDocument").map(resolve)))];
   if (docs.length === 0) return { skip: "no schema document" };
   if (docs.some((doc) => io.read(doc) === null)) return { skip: "file missing from the suite" };
-  if (docs.some((doc) => isUnsupported(doc, io))) return { skip: "redefine or override (CK-078, CK-079)" };
+  if (docs.some((doc) => isUnsupported(doc, io))) return { skip: "override (CK-079)" };
   const expected = expectedValidity(schemaTests[0], io.version);
   if (docs.length > 1) return { xsd: importing(docs, io), resolveSchema: resolverIn("", io.read), expected };
   return { xsd: io.read(docs[0]), resolveSchema: resolverIn(path.posix.dirname(docs[0]), io.read), expected };

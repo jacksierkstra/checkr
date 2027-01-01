@@ -14,7 +14,7 @@ Validates XML documents against XSD 1.0 schemas, in Node.js and the browser. Wri
 - Test that the XML your code generates fits its schema.
 - Find mistakes in a schema itself.
 
-A schema can use others through `xs:import` and `xs:include`, when you [supply them](#schemas-in-several-files). `xs:redefine` is not supported yet.
+A schema can use others through `xs:import`, `xs:include` and `xs:redefine`, when you [supply them](#schemas-in-several-files).
 
 ## Install
 
@@ -61,7 +61,7 @@ false [
 
 ### Schemas in several files
 
-Checkr never reads a file or URL itself. It calls `resolveSchema` for each `xs:import` and `xs:include`, and you return the text of that schema. From a folder:
+Checkr never reads a file or URL itself. It calls `resolveSchema` for each `xs:import`, `xs:include` and `xs:redefine`, and you return the text of that schema. From a folder:
 
 ```ts
 import { readFileSync } from "node:fs";
@@ -86,7 +86,7 @@ new Checkr({ resolveSchema: ({ location = "" }) => schemas.get(location) });
 
 The function must return the text at once, so load files that you have to wait for beforehand. What it throws, `validate` throws too. Return `undefined` for a schema
 that you do not have. That is no error, as XSD says: names that Checkr then cannot find are not checked, so a forgotten file can hide mistakes. Throw an error if you
-do not want that. Without `resolveSchema` every `xs:import` and `xs:include` is skipped like this.
+do not want that. Without `resolveSchema` every `xs:import`, `xs:include` and `xs:redefine` is skipped like this. With it, a schema of which an `xs:redefine` changes something must be there.
 
 ### XSD 1.1
 

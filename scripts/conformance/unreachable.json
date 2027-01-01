@@ -15,6 +15,10 @@
    "gMonth004_2063/gMonth004_2063.v": {
     "versions": "1.0 1.1",
     "reason": "Uses the notation --MM-- of xs:gMonth, which an erratum replaced by --MM. W3C status: queried (bug 6901)."
+   },
+   "anyURI_a004_1339/anyURI_a004_1339.i": {
+    "versions": "1.0 1.1",
+    "reason": "Expects a valid document to be invalid: all its values are in the enumeration. The suite itself says that the URIs that cannot be resolved do not make it invalid."
    }
   },
   "msMeta/Element_w3c.xml": {

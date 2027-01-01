@@ -19,6 +19,7 @@ import {
   Particle,
   contentModelOf,
   leavesOf,
+  particleOf,
   processContentsOf,
 } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
@@ -58,21 +59,35 @@ class Restrictions {
     private alternatives: Alternatives,
   ) {}
 
-  /** What is wrong with the content of a type; undefined when it allows nothing that its base does not. What is not loaded counts as fitting. */
-  faultOf(complexType: Element): string | undefined {
+  /** What is wrong with the content of a type; undefined when it allows nothing that its base does not. */
+  faultOfType(complexType: Element): string | undefined {
     const baseType = this.definitions.baseOf(complexType);
     const [own, base] = [complexType, baseType].map((type) =>
       contentModelOf(type, this.definitions),
     );
+    const isUnknown =
+      this.definitions.xsdVersion === "1.1" && !contentOf(baseType, this.definitions);
     // An empty restriction is compared with its base by `checkDerivations`
-    if (!own || !isLoaded(own) || (base && !isLoaded(base))) return undefined;
+    return own && !isUnknown ? this.faultOf(own, base) : undefined;
+  }
+
+  /** The same for a group that replaces another one in an xs:redefine (Structures 1.0, 4.2.2, 6.2.2). */
+  faultOfGroup(group: Element, original: Element): string | undefined {
+    const [own, base] = [group, original].map((node) =>
+      particleOf(childrenOf(node)[0], this.definitions),
+    );
+    return own && this.faultOf(own, base);
+  }
+
+  /** What is not loaded counts as fitting. */
+  private faultOf(own: ContentModel, base?: ContentModel): string | undefined {
+    if (!isLoaded(own) || (base && !isLoaded(base))) return undefined;
     const isNew = this.definitions.xsdVersion === "1.1";
-    if (isNew && !contentOf(baseType, this.definitions)) return undefined;
     const isWithin = isNew ? this.isWithin(own, base) : this.fitsTable(own, base);
     if (isWithin) return undefined;
     return isWithin === undefined
-      ? "is too large to compare with that of its base"
-      : "allows what that of its base does not";
+      ? "is too large to compare with that of"
+      : "allows what is not in that of";
   }
 
   /** The rule of Structures 1.1, 3.4.6.4. Undefined when it takes too much work to find out. */
@@ -255,7 +270,7 @@ class Restrictions {
   }
 }
 
-/** Reports each restriction of complex content that allows what its base does not. Needs content that is not ambiguous. */
+/** Reports each restriction of complex content, and each redefined group, that allows what its base does not. Needs content that is not ambiguous. */
 export const checkRestrictions = (
   definitions: Definitions,
   simpleTypes: SimpleTypes,
@@ -263,15 +278,25 @@ export const checkRestrictions = (
   alternatives: Alternatives,
 ): ValidationError[] => {
   const restrictions = new Restrictions(definitions, simpleTypes, substitutions, alternatives);
-  return definitions.nodes.flatMap((node) => {
+  const ofGroups = [...definitions.documents.redefinitions.restricted].flatMap(
+    ([node, original]) => {
+      const fault = node.localName === "group" && restrictions.faultOfGroup(node, original);
+      const name = localNameOf(node);
+      return fault ? [invalid(`The content of ${tagOf(node)} ${fault} the original.`, name)] : [];
+    },
+  );
+  const ofTypes = definitions.nodes.flatMap((node) => {
     if (node.localName !== "complexType" || childrenOf(node)[0]?.localName !== "complexContent")
       return [];
     const derivation = derivationOf(node)!;
     const isChecked =
       derivation.localName === "restriction" && definitions.baseOf(node) !== undefined;
     if (!isChecked || definitions.baseOf(node) === "xs:anyType") return [];
-    const fault = restrictions.faultOf(node);
+    const fault = restrictions.faultOfType(node);
     const name = tokensOf(derivation, "base")[0];
-    return fault ? [invalid(`The content of ${tagOf(derivation)} ${fault}, "${name}".`, name)] : [];
+    return fault
+      ? [invalid(`The content of ${tagOf(derivation)} ${fault} its base "${name}".`, name)]
+      : [];
   });
+  return [...ofGroups, ...ofTypes];
 };

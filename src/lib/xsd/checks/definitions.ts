@@ -66,7 +66,7 @@ export class Definitions {
     const { roots } = documents;
     this.nodes = roots.flatMap(schemaNodes);
     this.namespaces = new Map(roots.map((root) => [root, targetNamespaceOf(root)]));
-    for (const node of roots.flatMap(directChildElements)) {
+    for (const node of documents.redefinitions.globals) {
       if (node.localName === "defaultOpenContent")
         this.defaultOpenContents.set(this.rootOf(node), node);
       this.declare(node.localName.replace(/^(simple|complex)Type$/, "type"), node);
@@ -102,7 +102,9 @@ export class Definitions {
   }
 
   isGlobal(node: Element): boolean {
-    return node.parentNode === this.rootOf(node);
+    const parent = node.parentNode as Element;
+    const isRedefined = parent.localName === "redefine" && this.documents.isResolved;
+    return isRedefined || parent === this.rootOf(node);
   }
 
   /** The xs:defaultOpenContent of the xs:schema that a node is in. */
@@ -226,6 +228,8 @@ export class Definitions {
   }
 
   private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
+    const { originals } = this.documents.redefinitions;
+    if (originals.has(node)) return originals.get(node);
     const [localName, prefix = ""] = qname.split(":").reverse();
     return this.global(kind, namespaceOfReference(prefix, node), localName);
   }

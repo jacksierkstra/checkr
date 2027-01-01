@@ -4,7 +4,7 @@
 **Superseded for xs:all by:** [ADR-025](./ADR-025-xs-all-full-semantics.md)  
 **Superseded for xs:group/xs:attributeGroup by:** [ADR-026](./ADR-026-xs-group-attribute-group.md)  
 **Superseded for xs:substitutionGroup by:** [ADR-027](./ADR-027-substitution-group.md)  
-**Superseded for xs:import/xs:include/xs:redefine by:** [ADR-036](./ADR-036-schemas-from-the-caller.md). Until CK-076 to CK-078 are done, and without a `resolveSchema` after that, what is written here is how checkr behaves.
+**Superseded for xs:import/xs:include/xs:redefine by:** [ADR-036](./ADR-036-schemas-from-the-caller.md). Without a `resolveSchema`, what is written here is how checkr behaves.
 
 ---
 

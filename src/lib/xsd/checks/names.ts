@@ -125,12 +125,12 @@ const declareNames = (
 
 /** Reports every reference to something that does not exist, and every name that is declared twice. */
 export const checkNames = (documents: SchemaDocuments, version: XsdVersion): ValidationError[] => {
-  const { roots, unloaded, isResolved } = documents;
+  const { roots, unloaded, redefinitions, isResolved } = documents;
   const nodes = roots.flatMap(schemaNodes);
   const declared: Declared = new Map();
   const duplicates = [
     ...declareNames(
-      roots.flatMap(directChildElements).filter((node) => node.namespaceURI === XSD_NAMESPACE),
+      redefinitions.globals.filter((node) => node.namespaceURI === XSD_NAMESPACE),
       GLOBAL_KINDS,
       declared,
     ),

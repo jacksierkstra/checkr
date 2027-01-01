@@ -95,6 +95,15 @@ export class AttributeUses {
       );
   }
 
+  /** An attribute group that replaces another one gets nothing from it (Structures 1.0, 4.2.2, 7.2.2). */
+  checkRedefinition(group: Element, original: Element): void {
+    const [own, base] = [group, original].map((node) => this.attributesOf(node));
+    this.checkRestriction(group, own, base);
+    for (const [key, use] of base.uses)
+      if (own.isKnown && isRequired(use) && !own.uses.has(key))
+        this.report(group, `must keep the required ${tagOf(use)}`, localNameOf(use));
+  }
+
   private report(node: Element, reason: string, actual: string): void {
     this.errors.set(node, invalid(`${tagOf(node)} ${reason}.`, actual));
   }
@@ -253,7 +262,7 @@ export class AttributeUses {
 
 /** Reports attributes that a type has twice, and those that a restriction may not have. Needs valid fixed values. */
 export const checkAttributes = (
-  { nodes }: Definitions,
+  { nodes, documents }: Definitions,
   attributeUses: AttributeUses,
 ): ValidationError[] => {
   for (const node of nodes) {
@@ -261,5 +270,7 @@ export const checkAttributes = (
     else if (/^(complexType|attributeGroup)$/.test(node.localName))
       attributeUses.attributesOf(node);
   }
+  for (const [node, original] of documents.redefinitions.restricted)
+    if (node.localName === "attributeGroup") attributeUses.checkRedefinition(node, original);
   return [...attributeUses.errors.values()];
 };

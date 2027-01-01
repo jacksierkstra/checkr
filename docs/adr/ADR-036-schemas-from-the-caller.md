@@ -46,7 +46,7 @@ new Checkr({ resolveSchema: ({ location, base, namespace }) => string | undefine
   does an error that the function throws itself.
 - **Without `resolveSchema` nothing changes:** these elements are skipped, and what they may declare is not checked.
 - **With it, a document that is not supplied** is allowed for `xs:import` and `xs:include`, as the specification says (Structures 1.1, 4.2.3 and 4.2.6.2), and names
-  that are not found in that namespace are not checked. For `xs:redefine` and `xs:override` it is `SCHEMA_INVALID`. The owner changed this for `xs:include` on
+  that are not found in that namespace are not checked. For an `xs:redefine` that redefines something (Structures 1.1, 4.2.4) and for `xs:override` it is `SCHEMA_INVALID`. The owner changed this for `xs:include` on
   2027-01-02: it was an error at first, but six W3C tests expect a valid schema. A caller that wants an error throws one.
 - **A document is recognised by its text and target namespace**, not by its location. So a circle of documents ends, and one document by two paths counts once.
 - **`xsi:schemaLocation` is not followed.** The specification leaves that to the processor, and a document should not choose the schema that judges it.

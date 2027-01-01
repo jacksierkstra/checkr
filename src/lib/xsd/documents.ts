@@ -2,11 +2,18 @@ import { ResolveSchema, SchemaRequest } from "@lib/types/resolveSchema.js";
 import { ValidationError } from "@lib/types/validation.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
+import { childrenOf } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { findRedefinitions } from "@lib/xsd/redefinitions.js";
 import { ResolverError, SchemaInvalidError, throwIfAny } from "@lib/xsd/schemaErrors.js";
 import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
 import { resolveLocation, setLocation } from "@lib/xsd/utils/locations.js";
-import { adoptNamespace, directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
+import {
+  adoptNamespace,
+  directChildElements,
+  directXsdChildren,
+  targetNamespaceOf,
+} from "@lib/xsd/utils/nodes.js";
 import { SchemaDocuments, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 
 /** An xs:schema and the location of its document. */
@@ -25,22 +32,20 @@ const checkImport = (node: Element, root: Element): ValidationError[] => {
   return [invalid(`${tagOf(node)} ${reason}.`, namespace)];
 };
 
-const unsupportedIn = (root: Element): ValidationError[] =>
-  directXsdChildren(root, "redefine").map((node) =>
-    invalid(`${tagOf(node)} is not supported yet.`, node.localName),
-  );
-
 const locationOf = (node: Element, base: string | undefined): string | undefined => {
   const hint = node.getAttribute("schemaLocation")?.trim();
   return hint === undefined ? undefined : resolveLocation(hint, base);
 };
 
-/** Reads the documents of one schema: the one that was passed, and those that each xs:import and xs:include asks for. */
+/** Reads the documents of one schema: the one that was passed, and those that each xs:import, xs:include and xs:redefine asks for. */
 class Loading {
+  readonly documents: SchemaDocuments;
   readonly errors: ValidationError[] = [];
-  /** By text, and by the namespace that it got from an xs:include. So a circle ends and a document with two locations counts once. */
+  /** By text, and by the namespace that it got from the schema that includes it. So a circle ends and a document with two locations counts once. */
   private loaded = new Map<string, Loaded>();
   private unloaded = new Set<string>();
+  /** What each xs:include and xs:redefine gives. */
+  private included = new Map<Element, Element>();
   /** The namespaces of each xs:import without a location that gave nothing. */
   private unlocated = new Set<string>();
 
@@ -53,22 +58,30 @@ class Loading {
     this.loaded.set(text, main);
     // The map grows while this goes through it
     for (const document of this.loaded.values()) {
-      this.errors.push(...unsupportedIn(document.root));
       for (const node of directXsdChildren(document.root, "import")) {
         const mistakes = checkImport(node, document.root);
         this.errors.push(...mistakes);
         if (mistakes.length === 0) this.import(node, document.location);
       }
-      for (const node of directXsdChildren(document.root, "include")) this.include(node, document);
+      for (const name of ["include", "redefine"])
+        for (const node of directXsdChildren(document.root, name)) this.include(node, document);
     }
+    this.documents = this.find();
   }
 
-  get documents(): SchemaDocuments {
+  private find(): SchemaDocuments {
     const roots = [...this.loaded.values()].map(({ root }) => root);
     const present = new Set(roots.map(targetNamespaceOf));
     // Without a location it can mean a document that another one imports
     const absent = [...this.unlocated].filter((namespace) => !present.has(namespace));
-    return { roots, unloaded: new Set([...this.unloaded, ...absent]), isResolved: true };
+    const unloaded = new Set([...this.unloaded, ...absent]);
+    const { redefinitions, errors } = findRedefinitions({
+      roots,
+      included: this.included,
+      unloaded,
+    });
+    this.errors.push(...errors);
+    return { roots, unloaded, redefinitions, isResolved: true };
   }
 
   private import(node: Element, base: string | undefined): void {
@@ -86,16 +99,25 @@ class Loading {
     this.errors.push(invalid(`${tagOf(node)} ${reason}.`, found));
   }
 
-  /** Structures 1.0, 4.2.1: Inclusion Constraints and Semantics. */
+  /** Structures 1.0, 4.2.1 and 4.2.2: Inclusion, and Redefinition Constraints and Semantics. */
   private include(node: Element, { root, location: base }: Loaded): void {
     const location = locationOf(node, base);
     const text = this.ask({ location, base });
     const namespace = targetNamespaceOf(root);
     if (text === undefined) {
-      this.unloaded.add(namespace); // No error (Structures 1.1, 4.2.3)
+      this.unloaded.add(namespace); // No error, unless something in it is redefined (Structures 1.1, 4.2.3 and 4.2.4)
+      if (node.localName === "redefine" && childrenOf(node).length > 0)
+        this.errors.push(
+          invalid(
+            `${tagOf(node)} redefines a part of "${location}", which is not there.`,
+            location ?? "",
+          ),
+        );
       return;
     }
-    const found = targetNamespaceOf(this.partOf(text, location, namespace).root);
+    const part = this.partOf(text, location, namespace).root;
+    this.included.set(node, part);
+    const found = targetNamespaceOf(part);
     if (found === namespace) return;
     const reason = `gives a schema with another target namespace: "${found}"`;
     this.errors.push(invalid(`${tagOf(node)} ${reason}.`, found));
@@ -143,7 +165,16 @@ export class SchemaLoader {
         (text, location) => this.read(text, location),
         (request) => this.ask(resolveSchema, request),
       );
-    const documents = { roots: [root], unloaded: unloadedNamespaces(root), isResolved: false };
+    const documents = {
+      roots: [root],
+      unloaded: unloadedNamespaces(root),
+      redefinitions: {
+        globals: directChildElements(root),
+        originals: new Map(),
+        restricted: new Map(),
+      },
+      isResolved: false,
+    };
     return { documents, errors: [] };
   }
 
