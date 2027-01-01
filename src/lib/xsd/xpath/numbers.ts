@@ -41,9 +41,9 @@ export const canonicalDouble = (value: number): string => {
   return `${mantissa.includes(".") ? mantissa : `${mantissa}.0`}E${Number(exponent)}`;
 };
 
-/** The shortest number that is the same xs:float. */
+/** The shortest number that is the same xs:float. Nine digits are always enough. */
 export const shortestFloat = (value: number): number => {
-  for (let digits = 1; digits < 9; digits++) {
+  for (let digits = 1; digits <= 9; digits++) {
     const shorter = Number(value.toPrecision(digits));
     if (Math.fround(shorter) === value) return shorter;
   }

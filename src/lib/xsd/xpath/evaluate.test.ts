@@ -316,6 +316,7 @@ describe("casts", () => {
       "string(1e7) = '1.0E7'",
       "string(1.5e-7) = '1.5E-7'",
       "string(xs:float('0.1')) = '0.1'",
+      "string(xs:float('1000000.06')) = '1.00000006E6'",
       "string(xs:double('-INF')) = '-INF'",
       "string(xs:boolean('1')) = 'true'",
       "string(xs:dateTime('2020-12-31T24:00:00+00:00')) = '2021-01-01T00:00:00Z'",
