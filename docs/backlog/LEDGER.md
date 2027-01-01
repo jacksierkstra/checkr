@@ -73,7 +73,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-067 | Support xs:all as in XSD 1.1 | todo | P1 |
 | CK-068 | Support open content | todo | P2 |
 | CK-069 | Compare a restriction with its base by the rule of XSD 1.1 | todo | P3 |
-| CK-070 | Compile XPath 2.0 expressions | todo | P1 |
+| CK-070 | Compile XPath 2.0 expressions | done | P1 |
 | CK-071 | Evaluate XPath 2.0 expressions on typed values | todo | P1 |
 | CK-072 | Support xs:assert and xs:assertion | todo | P1 |
 | CK-073 | Support xs:alternative and inheritable attributes | todo | P2 |
