@@ -3,7 +3,7 @@ import { XPathStaticError } from "@lib/xsd/xpath/error.js";
 import { NamePattern } from "@lib/xsd/xpath/expression.js";
 
 export const FUNCTION_NAMESPACE = "http://www.w3.org/2005/xpath-functions";
-const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+export const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 /** What the schema gives an expression (XPath 2.0, 2.1.1). */
 export interface StaticContext {

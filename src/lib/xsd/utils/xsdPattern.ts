@@ -95,12 +95,28 @@ const translateToken = (token: string, rest: string[]): string => {
 const COMPILED = new Map<string, RegExp>();
 const MAX_COMPILED = 500;
 
-const compile = (pattern: string): RegExp => {
+/** What a token outside a character class means in a dialect, where that differs from XSD. */
+type Dialect = (token: string, previous: string) => string | undefined;
+
+/** The source of a JavaScript expression with the `u` flag. Throws a SyntaxError for an escape that is not known. */
+export const translatePattern = (pattern: string, dialect: Dialect = () => undefined): string => {
   const tokens = pattern.match(TOKENS) ?? [];
-  const unknown = tokens.find((t) => t.startsWith("\\") && !ESCAPE.test(t) && !blockChars(t));
+  const isUnknown = (token: string): boolean =>
+    token.startsWith("\\") && !ESCAPE.test(token) && !blockChars(token) && !dialect(token, "");
+  const unknown = tokens.find(isUnknown);
   if (unknown) throw new SyntaxError(`Unknown escape ${unknown}`);
   let source = "";
-  while (tokens.length > 0) source += translateToken(tokens.shift()!, tokens);
+  let previous = "";
+  while (tokens.length > 0) {
+    const token = tokens.shift()!;
+    source += dialect(token, previous) ?? translateToken(token, tokens);
+    previous = token;
+  }
+  return source;
+};
+
+const compile = (pattern: string): RegExp => {
+  const source = translatePattern(pattern);
   // Compiled on its own first: the group around it would make `a)(b` correct
   return new RegExp(`^(?:${new RegExp(source, "u").source})$`, "u");
 };

@@ -13,6 +13,26 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ `final="extension"` on an `xs:simpleType`, and no types in the namespace `http://www.w3.org/2001/XMLSchema-datatypes`
 - 🚧 Everything else that only 1.1 has, such as `xs:assert`, `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
 
+## XPath in XSD 1.1
+checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert`, `xs:assertion` and `xs:alternative` will
+use it; today nothing in a schema does. What it supports:
+- ✅ Paths over all axes but `namespace`, with predicates and the node tests `node()`, `text()`, `comment()`, `processing-instruction()`, `element()` and
+  `attribute()`. A path that starts with `/` or `//` gives an error, because an expression sees an element and not its document
+- ✅ `or`, `and`, `=`, `!=`, `<`, `<=`, `>`, `>=`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `is`, `<<`, `>>`, `to`, `+`, `-`, `*`, `div`, `idiv`, `mod`, `union`, `|`,
+  `intersect`, `except`
+- ✅ `if`, `for`, `some`, `every`, `instance of`, `cast as`, `castable as`, and a constructor such as `xs:date()` for each built-in atomic type but
+  `xs:NOTATION`
+- ✅ Arithmetic on decimals, doubles, floats, dates, times and durations. Decimals are not rounded, but a quotient is cut off 20 digits after those of its
+  operands. Seconds of dates, times and durations are rounded to microseconds
+- ✅ Strings: `string`, `concat`, `string-join`, `string-length`, `normalize-space`, `upper-case`, `lower-case`, `starts-with`, `ends-with`, `contains`,
+  `substring`, `substring-before`, `substring-after`, `matches`, `tokenize`
+- ✅ Numbers: `number`, `abs`, `floor`, `ceiling`, `round`, `sum`, `avg`, `min`, `max`
+- ✅ Sequences and booleans: `true`, `false`, `not`, `boolean`, `data`, `empty`, `exists`, `count`, `exactly-one`, `distinct-values`, `index-of`, `position`, `last`
+- ✅ Names: `name`, `local-name`, `namespace-uri`, `node-name`, `in-scope-prefixes`, `resolve-QName`, `namespace-uri-from-QName`
+- ✅ Dates: `current-date`, `current-dateTime`, `implicit-timezone`, and the parts of an `xs:date`, `xs:dateTime` and `xs:time`, such as `year-from-date`
+- ✅ `root`, `default-collation`, and `base-uri` and `static-base-uri`, which are always empty. `doc` and `collection` give an error: checkr loads nothing
+- 🚧 Not supported: `treat as`, `document-node()`, `schema-element()`, `schema-attribute()`, types of the schema itself, collations and other functions
+
 ## Structure and content models
 - ✅ `xs:sequence`, `xs:choice`
 - ✅ `xs:all` — order-independent children, each allowed at most once; per-child `minOccurs`/`maxOccurs` enforced (XSD 1.0: element-only children, no nesting)

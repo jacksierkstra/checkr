@@ -5,7 +5,7 @@ import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 type Order = number | undefined;
 
 /** As a whole number of units of 10^-scale, because a number would round it. */
-const scaled = (text: string, scale: number): bigint => {
+export const scaled = (text: string, scale: number): bigint => {
   const [intPart, fracPart = ""] = text.replace(/^[+-]/, "").split(".");
   const units = BigInt(`0${intPart}${fracPart.padEnd(scale, "0")}`);
   return text.startsWith("-") ? -units : units;
@@ -17,11 +17,11 @@ const compareDecimals = (a: string, b: string): Order => {
   return difference === 0n ? 0 : difference < 0n ? -1 : 1;
 };
 
-const DAY = 86400;
+export const DAY = 86400;
 const MAX_TIMEZONE = 14 * 3600;
 
 /** The seconds from a fixed moment to the start of a day. `month` counts from 0, and may be outside the year. */
-const startOfDay = (year: number, month: number, day: number): number => {
+export const startOfDay = (year: number, month: number, day: number): number => {
   const fullYear = year + Math.floor(month / 12);
   // The calendar repeats every 400 years, which are 146097 days. Date does not have every year of XSD
   const cycles = Math.floor(fullYear / 400);
