@@ -1,6 +1,7 @@
 # ADR-028: XSD 1.1 Support Strategy
 
-**Status:** Accepted
+**Status:** Accepted  
+**Superseded for xs:override by:** [ADR-036](./ADR-036-schemas-from-the-caller.md)
 
 ---
 

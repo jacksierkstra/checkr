@@ -72,6 +72,8 @@ rule for what to drop.
 
 - A later change can make a `Schema` keep something of a document. That would leak memory or change the next result, so the tests go through
   `Checkr.validate` with several documents in a row.
+- CK-076 adds schema documents that the caller supplies (ADR-036). When that is done first, the text of the main schema no longer says enough to
+  reuse it.
 - Someone who makes a new `Checkr` for every call gains nothing. The README is the remedy.
 
 ## Dependencies

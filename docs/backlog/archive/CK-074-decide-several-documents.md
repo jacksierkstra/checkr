@@ -3,7 +3,7 @@ id: CK-074
 title: Decide whether callers can pass several schema documents
 area: docs
 priority: P3
-status: todo
+status: done
 depends_on: []
 required_context: [docs/adr/ADR-009-deferred-xsd-features.md, docs/adr/ADR-028-xsd-11-support.md, docs/research/xsd-11.md]
 optional_context: [docs/adr/ADR-021-narrow-public-api.md]
@@ -56,3 +56,11 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+The owner chose on 2026-12-31 to support schemas in several documents, with the goal of full W3C conformance: ADR-036. The caller supplies them through a function,
+`resolveSchema`. With that option a missing `xs:include`, `xs:redefine` or `xs:override` is an error; without it nothing changes.
+
+The work is split into CK-076 to CK-079. `xs:redefine` and `xs:override` are apart, because they change declarations instead of adding them.
+
+What would surprise you: most of these W3C tests already give the right verdict from the first document alone. Only 124 of 1,308 are wrong for XSD 1.0, and 274 of 1,522 for
+XSD 1.1. The 1,522 in the context above are therefore not failures.

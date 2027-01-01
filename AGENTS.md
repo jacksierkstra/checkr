@@ -43,8 +43,8 @@ files you will change, and the verification command.
 - Imports in `src/lib/` point one way: `core`, `validator`, `xsd`, `xml`, `types`. No cycles. Enforced by
   `maintainability`.
 - Output is ESM-only. Never add a `require` export condition or CJS output (ADR-022).
-- Do not implement `xs:import`, `xs:include` or `xs:redefine`: they need external or multi-document
-  loading, which the API does not support (ADR-009).
+- checkr never reads a file or network. Other schema documents (`xs:import`, `xs:include`, `xs:redefine`,
+  `xs:override`) come only from the caller, through `resolveSchema` (ADR-036).
 - Do not increase complexity or reduce correctness. A change that makes behaviour less predictable is wrong.
 
 ## Generated files — never hand-edit

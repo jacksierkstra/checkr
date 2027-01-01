@@ -1,7 +1,7 @@
 # XSD 1.1: what is missing
 
 Measured on 2026-12-31 on the code of commit `f953e57`, against suite commit `7bc3365c`. Decisions: [ADR-028](../adr/ADR-028-xsd-11-support.md) and
-[ADR-029](../adr/ADR-029-xpath-evaluation.md). Work: CK-060 to CK-075.
+[ADR-029](../adr/ADR-029-xpath-evaluation.md). Work: CK-060 to CK-079.
 
 ## Result
 
@@ -49,8 +49,22 @@ test may need a second feature before it passes, so the numbers say where the wo
 | An `xs:ID` twice for one element | `elemZ016` | CK-063 |
 | A wrong value of a `vc:` attribute | `vc902`, `vc904` | CK-060 |
 
-Not run, because they need more than one schema document (ADR-009): 1,342 tests whose schema composes documents (190 for XSD 1.1 only, 1,152
-for both versions) and 180 with several schema documents (26 and 154). See CK-074.
+### Schemas in several documents
+
+Not in the numbers above: the runner skips a schema that names other documents, and a test with several schema documents. This is how they do today, when
+checkr only gets the first document. Work: CK-076 to CK-079 ([ADR-036](../adr/ADR-036-schemas-from-the-caller.md)).
+
+| Construct in the first document | 1.0: right | 1.0: wrong | 1.1: right | 1.1: wrong |
+| --- | --- | --- | --- | --- |
+| `xs:import` | 849 | 49 | 886 | 65 |
+| `xs:include` | 70 | 14 | 87 | 30 |
+| `xs:redefine` | 103 | 49 | 104 | 58 |
+| `xs:override` | – | – | 8 | 83 |
+| Several of these | 13 | 7 | 12 | 9 |
+| Several schema documents in the test | 149 | 5 | 151 | 29 |
+| Total | 1,184 | 124 | 1,248 | 274 |
+
+`xs:override` includes 5 tests that also have an `xs:import`. Most of these schemas have two to four documents, and the suite has nearly all of them.
 
 ### Limits
 
@@ -85,7 +99,7 @@ From Structures 1.1, appendix G, and Datatypes 1.1, appendix I. Left out: editor
 | `+INF`; year 0000 is 1 BCE; time zones are part of a date | CK-061 |
 | Unions of unions; a union may not contain itself; a union without members | CK-061 |
 | Positive and negative zero are equal but not identical; `NaN` is the same as itself in an enumeration or key | CK-061 |
-| `xs:override` | not without several documents: CK-074 |
+| `xs:override` | CK-079 |
 | XML 1.1 names and characters | optional in the specification; not planned |
 | Types and facets of the implementation's own | optional; not planned |
 
