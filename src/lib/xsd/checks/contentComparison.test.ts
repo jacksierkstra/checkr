@@ -214,7 +214,8 @@ describe("the size of a comparison", () => {
     expect(faults(choice(elements, MANY), all(elements))).toEqual([]);
   });
 
-  it("reports what is too large, unless the table of 1.0 accepts it", () => {
+  // Works until the limit on purpose, which on a busy computer can take more than the 5 seconds of vitest
+  it("reports what is too large, unless the table of 1.0 accepts it", { timeout: 30_000 }, () => {
     const rounds = (content: string): string =>
       sequence(content, 'minOccurs="0" maxOccurs="99999"');
     const elements = times(8, OPTIONAL);
