@@ -112,9 +112,8 @@ const CONFIG = {
     "Read src/AGENTS.md before touching src/, and docs/adding-an-xsd-feature.md before adding an XSD feature.",
     "Validation steps return ValidationError[] with a stable `code`; never throw, never return strings, never log.",
     "Query XSD nodes with getElementsByTagNameNS and the XSD namespace; never by an `xs:` prefix.",
-    "An array field of XSDElement is owned by exactly one parse step: the assembler spreads partials, so a second writer discards the first.",
     "Add a co-located *.test.ts with inline XML/XSD strings and assert on error.code, never on error.message.",
-    "Do not implement xs:import, xs:include or xs:redefine (ADR-009).",
+    "Never read a file or network: further schema documents come only from the caller, through resolveSchema (ADR-036).",
   ],
   // Generated files the implementer and docs agent must never hand-edit.
   generated: "scripts/guardrails/*.json (regenerate only for dependencies the brief approves)",
