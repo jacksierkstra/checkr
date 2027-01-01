@@ -4,7 +4,7 @@ How checkr reads a schema and validates a document with it. Decision: [ADR-035](
 
 ## The model of a schema
 
-`XSDParserImpl` parses a schema, checks it, and returns a `Schema` (`src/lib/xsd/schema.ts`). That holds the nodes of the schema document.
+`XSDParserImpl` parses a schema, checks it, and returns a `Schema` (`src/lib/xsd/schema.ts`). That holds the nodes of the schema document, or of [several](#schemas-in-several-documents).
 It works out a type when it is first needed and remembers it. Nothing is expanded, so an element, type or group may contain itself.
 
 The validator asks `Schema` for an `ElementDeclaration`, an `AttributeDeclaration` or a `TypeDefinition`, which elements a particle
@@ -130,6 +130,20 @@ or the parent of an element with the ID as its value.
 
 In both versions an ID or reference is also found in a list, a union and a derived type. In a union the member type that accepts the value decides.
 
+### Schemas in several documents
+
+`SchemaLoader` (`src/lib/xsd/documents.ts`) asks `resolveSchema` for each `xs:import`, also for those in the schemas that it gets
+([ADR-036](./adr/ADR-036-schemas-from-the-caller.md)). The nodes of all documents form one `Schema`. `Definitions` looks a name up by its namespace, and asks the
+`xs:schema` around a node for its target namespace and for defaults such as `blockDefault`.
+
+- A text counts once, whatever its locations are. So two schemas can import each other. Two different schemas that declare the same name are a mistake.
+- A schema that is not supplied may declare anything in its namespace, so a name that is not found there is not checked. An `xs:import` without a
+  `schemaLocation` can also mean a schema that another one brings in; then that one counts.
+- With `resolveSchema`, a document must import each namespace that it refers to. Without it, such a reference is no error ([ADR-034](./adr/ADR-034-schema-validation.md)).
+  XSD 1.1 needs no `xs:import` for `xsi:type` and the other three `xsi:` attributes.
+- A message about a node in another document has its location. One that is not XML is a `PARSE_ERROR`.
+- In XSD 1.0 a type cannot have two `xs:anyAttribute` for `##other` of two target namespaces: no single one allows what both allow. In 1.1 it can.
+
 ## Facets
 
 - **String facets**:
@@ -236,8 +250,8 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F, or 1.1, appendix G
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
-   namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
-   resolve: those are not loaded (ADR-009). What such a reference refers to is not checked. Only `defaultAttributes` of XSD 1.1 needs the `xs:import`.
+   namespace that needs an `xs:import` is only an error with [`resolveSchema`](#schemas-in-several-documents), nor is one that an `xs:include` or `xs:redefine` in the schema may
+   resolve: those are not loaded (ADR-009, ADR-036). What such a reference refers to is not checked. Only `defaultAttributes` of XSD 1.1 needs the `xs:import`.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
    In 1.1 an attribute group may contain itself: `AttributeUses` reads each group of the circle once.
@@ -327,10 +341,10 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 
 ## Known Limitations
 
-- **A name that an `xs:import`, `xs:include` or `xs:redefine` may declare is not checked**, because its schema is not loaded. With an
+- **A name that an `xs:import`, `xs:include` or `xs:redefine` may declare is not checked** when its schema is not loaded. With an
   `xs:include`, that hides a typing mistake in a name of the target namespace under a strict wildcard or in an `xsi:type`.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD 1.0 does not allow it, but the W3C suite calls such a schema valid
   (`particlesZ007`). XSD 1.1 only forbids to validate a value with it, so there the member accepts no value.
 - **The prefix of an `xs:QName` in `$value` of an `xs:assertion` is looked up in the schema**, not in the document. An `xs:assert` does use the document.
-- `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).
+- **`xs:include` and `xs:redefine` are not supported yet.** See [ADR-036](./adr/ADR-036-schemas-from-the-caller.md).

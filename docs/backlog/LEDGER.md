@@ -79,7 +79,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-073 | Support xs:alternative and inheritable attributes | done | P2 |
 | CK-074 | Decide whether callers can pass several schema documents | done | P3 |
 | CK-075 | Account for the last W3C tests and state the conformance | todo | P3 |
-| CK-076 | Take schema documents from the caller, and support xs:import | todo | P1 |
+| CK-076 | Take schema documents from the caller, and support xs:import | done | P1 |
 | CK-077 | Support xs:include | todo | P1 |
 | CK-078 | Support xs:redefine | todo | P2 |
 | CK-079 | Support xs:override | todo | P2 |

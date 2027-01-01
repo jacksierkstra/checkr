@@ -3,7 +3,7 @@ id: CK-076
 title: Take schema documents from the caller, and support xs:import
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/adr/ADR-036-schemas-from-the-caller.md, docs/type-system.md]
 optional_context: [docs/adr/ADR-021-narrow-public-api.md, docs/research/xsd-11.md]
@@ -74,3 +74,21 @@ CK-060, for the constructor option and the runner with two versions. Changes the
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+`new Checkr({ resolveSchema })` loads each `xs:import`. `SchemaLoader` (`src/lib/xsd/documents.ts`) reads the documents, and `Definitions` asks the `xs:schema` around a node for its
+namespace and defaults. Without the option nothing changes.
+
+- W3C: 1,030 more tests run for XSD 1.0 and 1,084 for XSD 1.1. All pass but `addB194`, which the owner put in `unreachable.json` for both versions on 2027-01-02: it expects a choice between
+  two wildcards that accept the same elements to be valid. The owner made both baselines again with `--init`; their lists of failing tests are the same, 0 and 12.
+- The runner supplies the files of the suite by relative path. It does not supply a URL or an import without a `schemaLocation`. 278 tests for 1.0 and 438 for 1.1 still need `xs:include`,
+  `xs:redefine` or `xs:override`.
+- The JavaScript in `dist` grows by 3.5%, from 350,200 to 362,398 characters without the source map comments.
+- The benchmark, which uses one schema document, shows no clear change.
+
+What would surprise you:
+
+- With the option a document must import each namespace that it refers to, as XSD says. ADR-034 accepts such a reference, and that still holds without the option.
+- An `xs:import` without a `schemaLocation` that gives nothing means the schema of that namespace that another document brings in, when there is one.
+- An error in another document has its location in the message. `setLocation` keeps it as an attribute on the `xs:schema`, next to the other things that are read from there.
+- In XSD 1.0 two `xs:anyAttribute` for `##other` of two target namespaces cannot be combined, which is an error. That could not occur in one document.
+- A schema for the namespace of `xml:` itself now finds its own attributes, also without the option.

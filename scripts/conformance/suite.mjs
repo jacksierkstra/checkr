@@ -1,7 +1,7 @@
 // The W3C XSD test suite: fetching it, and turning its metadata into a flat list of tests.
 // The suite is W3C-licensed and holds 42,000 files, so it is downloaded, never committed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 const SUITE_REPO = "https://github.com/w3c/xsdtests.git";
@@ -10,8 +10,8 @@ export const SUITE_COMMIT = "7bc3365c652a322f3d762021b3879eb92dae7e30";
 
 const XLINK = "http://www.w3.org/1999/xlink";
 const XSD = "http://www.w3.org/2001/XMLSchema";
-/** Schema constructs that pull in another document (ADR-009), plus their XSD 1.1 sibling. */
-const COMPOSITION = ["import", "include", "redefine", "override"];
+/** Schema constructs that pull in another document, and that checkr does not support yet (ADR-036). */
+const UNSUPPORTED = ["include", "redefine", "override"];
 
 /** Download the pinned commit into `dir`, unless it is there already. Git verifies the content. */
 export function fetchSuite(dir) {
@@ -45,7 +45,7 @@ export function decode(bytes) {
 /** A reader of suite files by suite-relative path; null when the file does not exist. */
 export const reader = (dir) => (file) => {
   const full = path.join(dir, file);
-  return existsSync(full) ? decode(readFileSync(full)) : null;
+  return statSync(full, { throwIfNoEntry: false })?.isFile() ? decode(readFileSync(full)) : null;
 };
 
 const children = (el, name) => Array.from(el.childNodes).filter((n) => n.nodeType === 1 && n.localName === name);
@@ -67,25 +67,59 @@ function expectedValidity(test, version) {
   return found.size === 1 && ["valid", "invalid"].includes(only) ? only : null;
 }
 
-function composesDocuments(xsd, parse) {
-  let root;
+const isRelative = (location) => !/^([a-z][a-z0-9+.-]*:|\/)/i.test(location);
+
+/** The root of a schema, or null when it is malformed: then checkr judges it. */
+function rootOf(xsd, parse) {
   try {
-    root = parse(xsd).documentElement;
+    return parse(xsd).documentElement;
   } catch {
-    return false; // Malformed: let checkr judge it.
+    return null;
   }
-  return Array.from(root.childNodes).some((n) => n.namespaceURI === XSD && COMPOSITION.includes(n.localName));
 }
 
-/** The group's one schema as { xsd, expected }, or { skip: reason }. */
-function groupSchema(schemaTests, resolve, { read, parse, version }) {
-  const docs = schemaTests.flatMap((t) => children(t, "schemaDocument").map(resolve));
+/** Whether a schema, or one that it imports, has a construct that checkr does not support yet. */
+function isUnsupported(file, { read, parse }, seen = new Set()) {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const xsd = read(file);
+  const root = xsd === null ? null : rootOf(xsd, parse);
+  if (!root) return false;
+  const constructs = Array.from(root.childNodes).filter((n) => n.namespaceURI === XSD);
+  if (constructs.some((n) => UNSUPPORTED.includes(n.localName))) return true;
+  return constructs
+    .filter((n) => n.localName === "import" && n.hasAttribute("schemaLocation"))
+    .map((n) => n.getAttribute("schemaLocation").trim())
+    .filter(isRelative)
+    .some((location) => isUnsupported(path.posix.join(path.posix.dirname(file), location), { read, parse }, seen));
+}
+
+/** Supplies the files of the suite, by a location relative to `dir`. A URL, or an import without a location, is not supplied. */
+const resolverIn =
+  (dir, read) =>
+  ({ location }) =>
+    location !== undefined && isRelative(location) ? (read(path.posix.join(dir, location)) ?? undefined) : undefined;
+
+const escape = (text) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** A schema that imports each of the files: what a test with several schema documents stands for. */
+function importing(files, { read, parse }) {
+  const imports = files.map((file) => {
+    const namespace = rootOf(read(file), parse)?.getAttribute("targetNamespace")?.trim();
+    return `<xs:import ${namespace ? `namespace="${escape(namespace)}" ` : ""}schemaLocation="${escape(file)}"/>`;
+  });
+  return `<xs:schema xmlns:xs="${XSD}" targetNamespace="urn:checkr:all">${imports.join("")}</xs:schema>`;
+}
+
+/** The group's schema as { xsd, resolveSchema, expected }, or { skip: reason }. */
+function groupSchema(schemaTests, resolve, io) {
+  const docs = [...new Set(schemaTests.flatMap((t) => children(t, "schemaDocument").map(resolve)))];
   if (docs.length === 0) return { skip: "no schema document" };
-  if (docs.length > 1) return { skip: "several schema documents (ADR-009)" };
-  const xsd = read(docs[0]);
-  if (xsd === null) return { skip: "file missing from the suite" };
-  if (composesDocuments(xsd, parse)) return { skip: "import, include, redefine or override (ADR-009)" };
-  return { xsd, expected: expectedValidity(schemaTests[0], version) };
+  if (docs.some((doc) => io.read(doc) === null)) return { skip: "file missing from the suite" };
+  if (docs.some((doc) => isUnsupported(doc, io))) return { skip: "include, redefine or override (CK-077 to CK-079)" };
+  const expected = expectedValidity(schemaTests[0], io.version);
+  if (docs.length > 1) return { xsd: importing(docs, io), resolveSchema: resolverIn("", io.read), expected };
+  return { xsd: io.read(docs[0]), resolveSchema: resolverIn(path.posix.dirname(docs[0]), io.read), expected };
 }
 
 function describeTest(test, inScope, schema, { resolve, read, version }) {

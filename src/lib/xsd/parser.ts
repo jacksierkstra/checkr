@@ -1,5 +1,4 @@
-import { ValidationError } from "@lib/types/validation.js";
-import { XMLDocument } from "@lib/types/xml.js";
+import { ResolveSchema } from "@lib/types/resolveSchema.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
@@ -18,46 +17,39 @@ import { checkRestrictions } from "@lib/xsd/checks/restrictions.js";
 import { checkStructure } from "@lib/xsd/checks/structure.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { checkDeclarations } from "@lib/xsd/checks/values.js";
+import { SchemaLoader } from "@lib/xsd/documents.js";
 import { Schema } from "@lib/xsd/schema.js";
+import { throwIfAny } from "@lib/xsd/schemaErrors.js";
 import { normalizeBuiltinNames } from "@lib/xsd/utils/builtinNames.js";
-import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
 
 export interface XSDParser {
-  /** Throws a SchemaInvalidError for a schema that breaks a rule of XSD, and another Error for one that cannot be read. */
+  /** Throws a SchemaInvalidError for a schema that breaks a rule of XSD, and another Error for one that cannot be read, such as a ResolverError. */
   parse(xsd: string): Schema;
 }
 
-export class SchemaInvalidError extends Error {
-  constructor(readonly errors: ValidationError[]) {
-    super(errors.map(({ message }) => message).join("\n"));
-  }
-}
-
-const throwIfAny = (...found: ValidationError[][]): void => {
-  const errors = found.flat();
-  if (errors.length > 0) throw new SchemaInvalidError(errors);
-};
-
 export class XSDParserImpl implements XSDParser {
-  constructor(
-    private xmlParser: XMLParser,
-    private xsdVersion: XsdVersion,
-  ) {}
+  private loader: SchemaLoader;
 
-  parse(xsd: string): Schema {
-    const doc = this.xmlParser.parse(xsd);
-    if (!doc.documentElement) throw new Error("Invalid XML: No document element found.");
-    throwIfAny(removeExcludedNodes(doc, this.xsdVersion));
-    return this.read(doc);
+  constructor(
+    xmlParser: XMLParser,
+    private xsdVersion: XsdVersion,
+    resolveSchema?: ResolveSchema,
+  ) {
+    this.loader = new SchemaLoader(xmlParser, xsdVersion, resolveSchema);
   }
 
   /** Throws the mistakes in the schema (ADR-034). Each group of checks relies on it that those before found nothing. */
-  private read(doc: XMLDocument): Schema {
-    const root = doc.documentElement;
-    throwIfAny(checkStructure(root, this.xsdVersion), checkNames(root, this.xsdVersion));
+  parse(xsd: string): Schema {
+    const { documents, errors } = this.loader.load(xsd);
+    const { roots } = documents;
+    throwIfAny(
+      errors,
+      roots.flatMap((root) => checkStructure(root, this.xsdVersion)),
+      checkNames(documents, this.xsdVersion),
+    );
 
-    normalizeBuiltinNames(doc);
-    const definitions = new Definitions([root], this.xsdVersion);
+    roots.forEach((root) => normalizeBuiltinNames(root.ownerDocument));
+    const definitions = new Definitions(documents, this.xsdVersion);
     throwIfAny(checkCycles(definitions));
     const assertions = new Assertions(definitions);
     throwIfAny(

@@ -1,8 +1,9 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
-import { directChildElements, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
-import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
-import { mustDeclare, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
+import { directChildElements, namespaceOfPrefix, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
+import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE, XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
+import { placeOf } from "@lib/xsd/utils/locations.js";
+import { SchemaDocuments, isMissing } from "@lib/xsd/utils/notLoaded.js";
 
 /** What a name can stand for. Each kind has its own names; a keyref shares them with the keys, but no `refer` finds it. */
 type Kind =
@@ -71,6 +72,9 @@ const REFERENCES = new Map<string, [attribute: string, kind: Kind][]>([
 /** XSD 1.0 has the built-in types in this namespace as well (Datatypes 1.0, 3.1). In 1.1 that is an error. */
 const DATATYPES_NAMESPACE = "http://www.w3.org/2001/XMLSchema-datatypes";
 
+/** The attributes that XSD 1.1 declares itself, so they need no xs:import (Structures 1.1, 3.2.7 and 3.17.6.2). */
+const XSI_ATTRIBUTES = new Set(["type", "nil", "schemaLocation", "noNamespaceSchemaLocation"]);
+
 const namesIn = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
 
@@ -80,21 +84,27 @@ export const schemaNodes = (node: Element): Element[] =>
     .filter((child) => child.namespaceURI === XSD_NAMESPACE && child.localName !== "annotation")
     .flatMap((child) => [child, ...schemaNodes(child)]);
 
+/** The names of each kind, with the target namespace of the schema in front. */
+type Declared = Map<Kind, Set<string>>;
+
+const rootOf = (node: Element): Element => node.ownerDocument.documentElement;
+
 /** Collects the names that `nodes` declare in `declared`, and reports each name that is there already. */
 const declareNames = (
   nodes: Element[],
   kinds: Map<string, Kind>,
-  declared: Map<Kind, Set<string>>,
+  declared: Declared,
 ): ValidationError[] => {
   const taken = new Set<string>();
   return nodes.flatMap((node): ValidationError[] => {
     const kind = kinds.get(node.localName);
     const [name] = namesIn(node, "name");
     if (!kind || !name) return [];
-    declared.set(kind, (declared.get(kind) ?? new Set<string>()).add(name));
+    const fullName = `${targetNamespaceOf(rootOf(node))} ${name}`;
+    declared.set(kind, (declared.get(kind) ?? new Set<string>()).add(fullName));
 
     const label = kinds === CONSTRAINT_KINDS ? "identity constraint" : kind;
-    const key = `${label} ${name}`;
+    const key = `${label} ${fullName}`;
     if (!taken.has(key)) {
       taken.add(key);
       return [];
@@ -102,7 +112,7 @@ const declareNames = (
     return [
       {
         code: "SCHEMA_INVALID",
-        message: `The schema declares the ${label} "${name}" more than once.`,
+        message: `The schema${placeOf(node)} declares the ${label} "${name}" more than once.`,
         actual: name,
       },
     ];
@@ -110,13 +120,13 @@ const declareNames = (
 };
 
 /** Reports every reference to something that does not exist, and every name that is declared twice. */
-export const checkNames = (root: Element, version: XsdVersion): ValidationError[] => {
-  const targetNamespace = targetNamespaceOf(root);
-  const nodes = schemaNodes(root);
-  const declared = new Map<Kind, Set<string>>();
+export const checkNames = (documents: SchemaDocuments, version: XsdVersion): ValidationError[] => {
+  const { roots, unloaded, isResolved } = documents;
+  const nodes = roots.flatMap(schemaNodes);
+  const declared: Declared = new Map();
   const duplicates = [
     ...declareNames(
-      directChildElements(root).filter((node) => node.namespaceURI === XSD_NAMESPACE),
+      roots.flatMap(directChildElements).filter((node) => node.namespaceURI === XSD_NAMESPACE),
       GLOBAL_KINDS,
       declared,
     ),
@@ -131,8 +141,8 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
     )
       return true;
     const [localName, prefix = ""] = qname.split(":").reverse();
-    if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
-    const namespace = node.lookupNamespaceURI(prefix) ?? "";
+    if (prefix === "xml" && !isResolved) return true;
+    const namespace = namespaceOfPrefix(prefix, node) ?? "";
     if (prefix && !namespace) return false;
     if (
       namespace === XSD_NAMESPACE &&
@@ -140,21 +150,23 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
       BUILTIN_TYPE_NAMES[version].has(localName)
     )
       return true;
-    if (namespace === targetNamespace && declared.get(kind)?.has(localName)) return true;
+    if (version === "1.1" && isResolved && namespace === XSI_NAMESPACE && kind === "attribute")
+      return XSI_ATTRIBUTES.has(localName);
+    const isDeclared = declared.get(kind)?.has(`${namespace} ${localName}`) ?? false;
     // `defaultAttributes` must name a loaded or imported group, unlike other references (ADR-034)
-    if (version === "1.1" && (namespace === DATATYPES_NAMESPACE || node === root))
-      return unloadedNamespaces(root).has(namespace);
-    return !mustDeclare(root, namespace);
+    const isStrict = namespace === DATATYPES_NAMESPACE || roots.includes(node);
+    if (version === "1.1" && isStrict && !isDeclared) return unloaded.has(namespace);
+    return !isMissing(documents, node, namespace, isDeclared);
   };
 
-  const missing = [root, ...nodes].flatMap((node) =>
+  const missing = [...roots, ...nodes].flatMap((node) =>
     (REFERENCES.get(node.localName) ?? []).flatMap(([attribute, kind]) =>
       namesIn(node, attribute)
         .filter((qname) => !exists(qname, kind, node))
         .map(
           (qname): ValidationError => ({
             code: "SCHEMA_INVALID",
-            message: `The schema refers to the ${kind} "${qname}", which does not exist.`,
+            message: `The schema${placeOf(node)} refers to the ${kind} "${qname}", which does not exist.`,
             actual: qname,
           }),
         ),

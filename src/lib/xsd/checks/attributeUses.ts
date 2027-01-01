@@ -19,6 +19,7 @@ import {
   ProcessContents,
   allowsAttribute,
   extendWildcard,
+  hasNoIntersection,
   hasNoUnion,
   intersectWildcards,
   isWithin,
@@ -175,6 +176,8 @@ export class AttributeUses {
       if (tokensOf(node, "use")[0] !== "prohibited") this.add(result, [[key, node]]);
       else if (node.parentNode === holder) result.prohibited.add(key); // In a group it says nothing
     }
+    if (this.definitions.xsdVersion === "1.0" && hasNoIntersection(wildcards))
+      this.report(holder, "has several xs:anyAttribute that cannot be combined", "anyAttribute");
     result.wildcard = intersectWildcards(wildcards);
     return result;
   }

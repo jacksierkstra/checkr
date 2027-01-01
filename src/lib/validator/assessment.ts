@@ -1,5 +1,6 @@
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, TypeDefinition } from "@lib/xsd/schema.js";
+import { XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
 /** The value of an element or attribute, with its default when it has none itself. */
 export interface Value {
@@ -26,8 +27,6 @@ const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 
 export const isNamespaceDeclaration = ({ name, namespaceURI }: Attr): boolean =>
   namespaceURI === XMLNS_NAMESPACE || name === "xmlns" || name.startsWith("xmlns:");
-
-export const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
 /** An attribute that means the same in every document, whatever its prefix is. */
 export const xsiAttribute = (node: Element, name: string): string | undefined =>

@@ -196,6 +196,12 @@
     "versions": "1.1",
     "reason": "Expects a circle of attribute groups to be rejected. XSD 1.1 allows it (Structures 1.1, 3.6.2), and attgC010 expects the opposite."
    }
+  },
+  "msMeta/Additional_w3c.xml": {
+   "addB194/addB194": {
+    "versions": "1.0 1.1",
+    "reason": "Expects a choice between two wildcards that accept the same elements to be valid. Both versions forbid it (Structures 1.0, 3.8.6; 1.1, 3.8.6.4)."
+   }
   }
  }
 }

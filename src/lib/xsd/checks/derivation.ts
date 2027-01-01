@@ -9,6 +9,7 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { placeOf } from "@lib/xsd/utils/locations.js";
 import { directXsdChildren } from "@lib/xsd/utils/nodes.js";
 
 /** The attribute that names what a simple type derives from, by the way it does. */
@@ -125,12 +126,21 @@ const checkSimple = (node: Element, definitions: Definitions): ValidationError[]
     // In 1.1 they cannot be an item or member type either (Structures 1.1, 3.16.6.2, 2.1 and 3.1)
     const mayBeSpecial = method !== "restriction" && definitions.xsdVersion === "1.0";
     if (!isSimple(type) || (isSpecial(type) && !mayBeSpecial))
-      return [invalid(`"${name}" cannot be the ${attribute} of a simple type.`, name)];
+      return [
+        invalid(`"${name}"${placeOf(node)} cannot be the ${attribute} of a simple type.`, name),
+      ];
     if (finalOf(type, definitions).includes(method))
-      return [invalid(`"${name}" is final: no ${method} can derive from it.`, name)];
+      return [
+        invalid(`"${name}"${placeOf(node)} is final: no ${method} can derive from it.`, name),
+      ];
     const parts = [type, ...membersOf(type, definitions)];
     if (method === "list" && parts.some((part) => isList(part, definitions)))
-      return [invalid(`"${name}" is a list: a list cannot have it as its itemType.`, name)];
+      return [
+        invalid(
+          `"${name}"${placeOf(node)} is a list: a list cannot have it as its itemType.`,
+          name,
+        ),
+      ];
     return [];
   });
 };

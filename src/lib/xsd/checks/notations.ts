@@ -2,7 +2,8 @@ import { ValidationError } from "@lib/types/validation.js";
 import { Definitions, childrenOf } from "@lib/xsd/checks/definitions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { mustDeclare } from "@lib/xsd/utils/notLoaded.js";
+import { placeOf } from "@lib/xsd/utils/locations.js";
+import { isMissing } from "@lib/xsd/utils/notLoaded.js";
 
 const NOTATION = "xs:NOTATION";
 
@@ -32,22 +33,25 @@ export const checkNotations = (
       .filter((type) => type?.primitive === NOTATION && !type.enumeration)
       .map(() => invalid(`The ${NOTATION} of ${tagOf(node)} needs an enumeration.`, NOTATION));
 
-  const isMissing = (enumeration: Element): boolean => {
+  const isUnknown = (enumeration: Element): boolean => {
     const [, prefix = ""] = (enumeration.getAttribute("value") ?? "").trim().split(":").reverse();
     const namespace = enumeration.lookupNamespaceURI(prefix) ?? "";
     if (prefix && !namespace) return prefix !== "xml";
-    return (
-      !definitions.find("notation", enumeration, "value") &&
-      mustDeclare(definitions.rootOf(enumeration), namespace)
-    );
+    const isDeclared = definitions.find("notation", enumeration, "value") !== undefined;
+    return isMissing(definitions.documents, enumeration, namespace, isDeclared);
   };
 
   const checkValues = (restriction: Element): ValidationError[] =>
     simpleTypes.typeIn(restriction)?.primitive === NOTATION
       ? childrenOf(restriction)
-          .filter((facet) => facet.localName === "enumeration" && isMissing(facet))
+          .filter((facet) => facet.localName === "enumeration" && isUnknown(facet))
           .map((facet) => facet.getAttribute("value") ?? "")
-          .map((value) => invalid(`The schema does not declare the notation "${value}".`, value))
+          .map((value) =>
+            invalid(
+              `The schema${placeOf(restriction)} does not declare the notation "${value}".`,
+              value,
+            ),
+          )
       : [];
 
   return definitions.nodes.flatMap((node) => {

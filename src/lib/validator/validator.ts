@@ -3,7 +3,8 @@ import { DocumentValidator } from "@lib/validator/documentValidator.js";
 import { identifierErrors } from "@lib/validator/identifiers.js";
 import { identityErrors } from "@lib/validator/identityConstraints.js";
 import { XMLParser } from "@lib/xml/parser.js";
-import { SchemaInvalidError, XSDParser } from "@lib/xsd/parser.js";
+import { XSDParser } from "@lib/xsd/parser.js";
+import { ResolverError, SchemaInvalidError } from "@lib/xsd/schemaErrors.js";
 
 export interface Validator {
   validate(xml: string, xsd: string): ValidationResult;
@@ -19,6 +20,7 @@ const attempt = <T>(
     return { parsed: parse() };
   } catch (error) {
     if (error instanceof SchemaInvalidError) return { errors: error.errors };
+    if (error instanceof ResolverError) throw error.thrown; // A mistake in the code of the caller (ADR-036)
     const reason = error instanceof Error ? error.message : String(error);
     return { errors: [{ code: "PARSE_ERROR", message: `${kind} parse error: ${reason}` }] };
   }

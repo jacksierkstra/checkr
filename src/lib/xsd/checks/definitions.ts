@@ -6,7 +6,7 @@ import {
   namespaceOfPrefix,
   targetNamespaceOf,
 } from "@lib/xsd/utils/nodes.js";
-import { unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
+import { SchemaDocuments } from "@lib/xsd/utils/notLoaded.js";
 import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
 import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
@@ -50,8 +50,6 @@ export const derivationOf = (complexType: Element): Element | undefined => {
 export class Definitions {
   /** Those of all schema documents. */
   readonly nodes: Element[];
-  /** Where a name that is not found may be declared in a schema that is not loaded. */
-  readonly unloaded: Set<string>;
   /** The target namespace of each xs:schema. */
   private namespaces: Map<Element, string>;
   /** The xs:defaultOpenContent of each xs:schema that has one. */
@@ -60,14 +58,13 @@ export class Definitions {
   private declared = new Map<string, Map<string, Element>>();
 
   constructor(
-    /** The xs:schema of each schema document. */
-    readonly roots: Element[],
+    readonly documents: SchemaDocuments,
     /** For a rule that differs per version: the checks and `Schema` ask for it where they apply the rule (ADR-028). */
     readonly xsdVersion: XsdVersion,
   ) {
+    const { roots } = documents;
     this.nodes = roots.flatMap(schemaNodes);
     this.namespaces = new Map(roots.map((root) => [root, targetNamespaceOf(root)]));
-    this.unloaded = new Set(roots.flatMap((root) => [...unloadedNamespaces(root)]));
     for (const node of roots.flatMap(directChildElements)) {
       if (node.localName === "defaultOpenContent")
         this.defaultOpenContents.set(this.rootOf(node), node);
@@ -229,7 +226,6 @@ export class Definitions {
 
   private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
     const [localName, prefix = ""] = qname.split(":").reverse();
-    if (prefix === "xml") return undefined;
-    return this.global(kind, node.lookupNamespaceURI(prefix) ?? "", localName);
+    return this.global(kind, namespaceOfPrefix(prefix, node) ?? "", localName);
   }
 }

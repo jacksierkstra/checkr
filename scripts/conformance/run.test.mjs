@@ -18,7 +18,10 @@ const xsd = (body = "") => `<s:schema xmlns:s="http://www.w3.org/2001/XMLSchema"
 
 const FILES = {
   "data/a.xsd": xsd("<!-- <s:import/> -->"),
-  "data/import.xsd": xsd("<s:import/>"),
+  "data/b.xsd": xsd().replace(" xmlns", ' targetNamespace="urn:b" xmlns'),
+  "data/import.xsd": xsd('<s:import schemaLocation=" ./b.xsd"/>'),
+  "data/include.xsd": xsd("<s:include/>"),
+  "data/indirect.xsd": xsd('<s:import schemaLocation="include.xsd"/><s:import schemaLocation="indirect.xsd"/>'),
   "data/a.xml": "<a/>",
 };
 const doc = (href) => `<schemaDocument xlink:href="../data/${href}"/>`;
@@ -27,12 +30,36 @@ const schemaTest = (body, attrs = "") => `<schemaTest name="s" ${attrs}>${body}<
 const instance = (expected, attrs = "") =>
   `<instanceTest name="i" ${attrs}><instanceDocument xlink:href="../data/a.xml"/>${expected}</instanceTest>`;
 
-/** Tests found in one group, as [id, skip reason or expected validity]. */
-function select(groupBody, setAttrs = "", version = "1.0") {
+/** Tests found in one group. */
+function testsIn(groupBody, setAttrs = "", version = "1.0") {
   const set = `<testSet ${NS} ${setAttrs}><testGroup name="g">${groupBody}</testGroup></testSet>`;
   const read = (file) => (file === "meta/x.testSet" ? set : (FILES[file] ?? null));
-  return [...testsInSet("meta/x.testSet", { read, parse, version })].map((t) => [t.id, t.skip ?? t.expected]);
+  return [...testsInSet("meta/x.testSet", { read, parse, version })];
 }
+
+/** The same, as [id, skip reason or expected validity]. */
+const select = (...group) => testsIn(...group).map((t) => [t.id, t.skip ?? t.expected]);
+
+test("selection: a schema gets the files that it imports, by a path relative to its own", () => {
+  const [{ schema }] = testsIn(schemaTest(doc("import.xsd") + VALID));
+  assert.equal(schema.xsd, FILES["data/import.xsd"]);
+  assert.equal(schema.resolveSchema({ location: "./b.xsd" }), FILES["data/b.xsd"]);
+  for (const location of [undefined, "", "gone.xsd", "http://example.com/b.xsd"])
+    assert.equal(schema.resolveSchema({ location }), undefined);
+});
+
+test("selection: several schema documents become one schema that imports each", () => {
+  const [{ schema }] = testsIn(schemaTest(doc("a.xsd") + doc("b.xsd") + VALID));
+  const imports = Array.from(parse(schema.xsd).documentElement.childNodes);
+  assert.deepEqual(
+    imports.map((node) => [node.getAttribute("namespace"), node.getAttribute("schemaLocation")]),
+    [
+      [null, "data/a.xsd"],
+      ["urn:b", "data/b.xsd"],
+    ],
+  );
+  assert.equal(schema.resolveSchema({ location: "data/b.xsd" }), FILES["data/b.xsd"]);
+});
 
 test("selection: single-document tests run; a commented-out import does not matter", () => {
   assert.deepEqual(select(schemaTest(doc("a.xsd") + VALID) + instance('<expected validity="invalid"/>')), [
@@ -56,8 +83,8 @@ test("selection: version is honoured on set, test and expected", () => {
 
 test("selection: every out-of-scope schema is skipped with its reason", () => {
   const reason = (body) => select(body)[0][1];
-  assert.match(reason(schemaTest(doc("import.xsd") + VALID)), /^import, include/);
-  assert.match(reason(schemaTest(doc("a.xsd") + doc("a.xsd") + VALID)), /^several schema documents/);
+  assert.match(reason(schemaTest(doc("include.xsd") + VALID)), /^include, redefine/);
+  assert.match(reason(schemaTest(doc("indirect.xsd") + VALID)), /^include, redefine/);
   assert.match(reason(schemaTest(doc("gone.xsd") + VALID)), /^file missing/);
   assert.match(reason(instance(VALID)), /^no schema document/);
   assert.match(reason(schemaTest(doc("a.xsd") + '<expected validity="indeterminate"/>')), /^no single expected/);

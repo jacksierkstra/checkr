@@ -2,6 +2,7 @@ import { XMLDocument } from "@lib/types/xml.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 
 export const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+export const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
 const TYPES_OF_10 = (
   "anyType anySimpleType string boolean decimal float double duration dateTime time date gYearMonth gYear " +

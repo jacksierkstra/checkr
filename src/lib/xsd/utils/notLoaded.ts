@@ -1,22 +1,46 @@
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 
+/** The documents that form one schema. */
+export interface SchemaDocuments {
+  /** The xs:schema of each. */
+  roots: Element[];
+  /** The namespaces in which a name that no document declares may be declared in a schema that is not loaded. */
+  unloaded: Set<string>;
+  /** Whether the caller supplies further documents (ADR-036). If not, those are skipped (ADR-009). */
+  isResolved: boolean;
+}
+
+const importedNamespaces = (root: Element): string[] =>
+  directXsdChildren(root, "import").map((node) => node.getAttribute("namespace")?.trim() ?? "");
+
 /**
  * The namespaces in which a name that this document does not declare may be declared in a schema that is not loaded
  * (ADR-009): those of each xs:import, and the target namespace when there is an xs:include or xs:redefine.
  */
 export const unloadedNamespaces = (root: Element): Set<string> => {
-  const imports = directXsdChildren(root, "import");
-  const unloaded = new Set(imports.map((node) => node.getAttribute("namespace")?.trim() ?? ""));
+  const unloaded = new Set(importedNamespaces(root));
   if (["include", "redefine"].some((name) => directXsdChildren(root, name).length > 0))
     unloaded.add(targetNamespaceOf(root));
   return unloaded;
 };
 
+/** Whether a document may refer to a namespace: its own or one that it imports (Structures 1.0, 4.2.3). */
+const isImported = (root: Element, namespace: string): boolean =>
+  [targetNamespaceOf(root), XSD_NAMESPACE, ...importedNamespaces(root)].includes(namespace);
+
 /**
- * Whether a reference in the schema to a name in the namespace that it does not declare is a mistake. One into a
- * namespace that needs an xs:import is not, even when there is none (ADR-034).
+ * Whether a reference on a node to a name in the namespace is a mistake, given whether a document declares the name.
+ * Without `resolveSchema` one into a namespace that needs an xs:import is not, even when there is none (ADR-034).
  */
-export const mustDeclare = (root: Element, namespace: string): boolean =>
-  [targetNamespaceOf(root), "", XSD_NAMESPACE].includes(namespace) &&
-  !unloadedNamespaces(root).has(namespace);
+export const isMissing = (
+  { unloaded, isResolved }: SchemaDocuments,
+  node: Element,
+  namespace: string,
+  isDeclared: boolean,
+): boolean => {
+  const root = node.ownerDocument.documentElement;
+  if (isResolved && !isImported(root, namespace)) return true;
+  if (isDeclared || unloaded.has(namespace)) return false;
+  return isResolved || [targetNamespaceOf(root), "", XSD_NAMESPACE].includes(namespace);
+};

@@ -5,9 +5,8 @@ import { isSimple } from "@lib/xsd/checks/derivation.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { accepts } from "@lib/xsd/checks/simpleType.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
-
-const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 
 /** Reports a `targetNamespace` other than that of the schema outside a restriction (Structures 1.1, 3.2.3 and 3.3.3). */
 const checkTarget = (node: Element, definitions: Definitions): ValidationError[] => {

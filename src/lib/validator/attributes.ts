@@ -1,11 +1,12 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { unboundNames } from "@lib/validator/assertedNodes.js";
-import { Value, XSI_NAMESPACE, isNamespaceDeclaration } from "@lib/validator/assessment.js";
+import { Value, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { ValueFault, faultsOf, isSame, normalizeFor } from "@lib/xsd/checks/simpleType.js";
 import { AttributeDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { AttributeWildcard, allowsAttribute } from "@lib/xsd/utils/attributeWildcard.js";
 import { nameKey } from "@lib/xsd/utils/nodes.js";
+import { XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
 /** An enumeration in an attribute has another code than in an element: callers can depend on it. */
 const CODES: Record<ValueFault["kind"], ValidationError["code"]> = {

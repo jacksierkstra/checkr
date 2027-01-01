@@ -96,10 +96,23 @@ export const allowsAttribute = (
   localName: string,
 ): boolean => Boolean(allowAnyAttribute) && allowsName(constraint, namespace, localName);
 
-/** Structures 1.0, 3.10.6. One schema has one target namespace, so two ##other are always the same. */
+const OTHER = "##other:";
+
+/** The namespaces, apart from that of no namespace, that the ##other in a constraint stand for all but. */
+const othersIn = (constraints: (string | undefined)[]): string[] => [
+  ...new Set(
+    constraints
+      .flatMap((constraint) => tokensOf(constraint ?? ""))
+      .filter((token) => token.startsWith(OTHER))
+      .map((token) => token.slice(OTHER.length)),
+  ),
+];
+
+/** Structures 1.0, 3.10.6. Of two ##other it gives one: what the other leaves out is for `excludes`. */
 const intersect = (a?: string, b?: string): string | undefined => {
   if (a === undefined || a === b) return b;
   if (b === undefined) return a;
+  if (a.startsWith(OTHER) && b.startsWith(OTHER)) return a === OTHER ? b : a;
   const [list, other] = a.startsWith("##other:") ? [b, a] : [a, b];
   return tokensOf(list)
     .filter((token) => includesNamespace(other, token === "##local" ? null : token))
@@ -112,18 +125,33 @@ export const intersectWildcards = (wildcards: AttributeWildcard[]): AttributeWil
   const constraints = wildcards.map(({ constraint = ANY_NAME }) => constraint);
   const namespaces = constraints.map((constraint) => constraint.namespaces).reduce(intersect);
   const excluded = constraints.map(({ excludes }) => excludes);
+  const others = othersIn(constraints.map((constraint) => constraint.namespaces)).filter(Boolean);
   return {
     allowAnyAttribute: namespaces !== "",
     anyAttributeProcessContents: wildcards[0].anyAttributeProcessContents,
     constraint: {
       namespaces,
       excludes: {
-        namespaces: excluded.flatMap((excludes) => excludes.namespaces),
+        namespaces: [
+          ...excluded.flatMap((excludes) => excludes.namespaces),
+          ...(others.length > 1 ? others : []),
+        ],
         names: excluded.flatMap(({ names }) => names),
         isDefined: excluded.find(({ isDefined }) => isDefined)?.isDefined,
       },
     },
   };
+};
+
+/** Whether XSD 1.0 has no wildcard that allows what all of these allow: that is so for ##other of two namespaces (3.10.6). */
+export const hasNoIntersection = (wildcards: AttributeWildcard[]): boolean =>
+  othersIn(wildcards.map(({ constraint }) => constraint?.namespaces)).filter(Boolean).length > 1;
+
+/** The tokens of two constraints. Two ##other together only leave out what has no namespace. */
+const joinNamespaces = (a: string, b: string): string => {
+  const tokens = tokensOf(`${a} ${b}`);
+  if (othersIn(tokens).length < 2) return tokens.join(" ");
+  return [OTHER, ...tokens.filter((token) => !token.startsWith(OTHER))].join(" ");
 };
 
 /**
@@ -149,7 +177,7 @@ export const unionOf = (a: NameConstraint, b: NameConstraint): NameConstraint =>
   ];
   const isLimited = a.namespaces !== undefined && b.namespaces !== undefined;
   return {
-    namespaces: isLimited ? `${a.namespaces} ${b.namespaces}` : undefined,
+    namespaces: isLimited ? joinNamespaces(a.namespaces!, b.namespaces!) : undefined,
     excludes: {
       namespaces: sides.flatMap(({ excludes, other }) =>
         excludes.namespaces.filter((namespace) => !allowsNamespace(other, namespace)),

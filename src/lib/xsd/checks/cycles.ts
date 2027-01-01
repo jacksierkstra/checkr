@@ -57,7 +57,7 @@ export const checkCycles = (definitions: Definitions): ValidationError[] => {
     return false;
   };
 
-  return definitions.roots
+  return definitions.documents.roots
     .flatMap(childrenOf)
     .filter(leadsToItself)
     .map((node) =>

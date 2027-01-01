@@ -151,7 +151,7 @@ export class Schema {
    * loaded may declare it (ADR-009), and undefined when this schema says nothing about the namespace.
    */
   isComplete(namespace: string): boolean | undefined {
-    if (this.definitions.unloaded.has(namespace)) return false;
+    if (this.definitions.documents.unloaded.has(namespace)) return false;
     return this.definitions.hasNamespace(namespace) ? true : undefined;
   }
 

@@ -4,6 +4,7 @@ import { Shape, isAttributeOf11, isElementOf11, shapeFor } from "@lib/xsd/checks
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType, normalizeSpace } from "@lib/xsd/utils/builtinTypeCheck.js";
+import { placeOf } from "@lib/xsd/utils/locations.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
 
 const setOf = (names: string): RegExp => new RegExp(`^(#all|((${names})( (?!$)|$))*)$`);
@@ -58,10 +59,11 @@ export const invalid = (message: string, actual: string): ValidationError => ({
   actual,
 });
 
-/** The start tag of a node in a message, with the attribute that tells it from others. */
+/** The start tag of a node in a message, with the attribute that tells it from others, and its document. */
 export const tagOf = (node: Element): string => {
   const key = ["name", "ref"].find((attribute) => node.hasAttribute(attribute));
-  return key ? `<${node.nodeName} ${key}="${node.getAttribute(key)}">` : `<${node.nodeName}>`;
+  const attribute = key ? ` ${key}="${node.getAttribute(key)}"` : "";
+  return `<${node.nodeName}${attribute}>${placeOf(node)}`;
 };
 
 /** What to add to the message about something that only XSD 1.1 has. */
@@ -176,13 +178,18 @@ const checkContent = ({ node, shape, version }: Checked): ValidationError[] => {
 /** Reports everything in the schema that the schema for schemas does not allow, and every `id` that is used twice. */
 export const checkStructure = (root: Element, version: XsdVersion): ValidationError[] => {
   if (root.namespaceURI !== XSD_NAMESPACE || root.localName !== "schema")
-    return [invalid(`The root of a schema must be <schema> of ${XSD_NAMESPACE}.`, root.nodeName)];
+    return [
+      invalid(
+        `The root of a schema${placeOf(root)} must be <schema> of ${XSD_NAMESPACE}.`,
+        root.nodeName,
+      ),
+    ];
 
   const ids = new Set<string>();
   const checkId = (node: Element): ValidationError[] => {
     const id = valueOf(node, "id");
     if (!id) return [];
-    if (ids.has(id)) return [invalid(`The id "${id}" is used more than once.`, id)];
+    if (ids.has(id)) return [invalid(`The id "${id}"${placeOf(node)} is used more than once.`, id)];
     ids.add(id);
     return [];
   };

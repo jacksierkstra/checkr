@@ -40,7 +40,7 @@ const SCHEMA_REJECTED = ["PARSE_ERROR", "SCHEMA_INVALID"];
 /** Whether checkr takes the schema. `<x/>` is well-formed, so a PARSE_ERROR is about the schema. */
 function schemaOutcome(schema, validate) {
   try {
-    return validate("<x/>", schema.xsd).errors.some((e) => SCHEMA_REJECTED.includes(e.code)) ? "invalid" : "valid";
+    return validate("<x/>", schema).errors.some((e) => SCHEMA_REJECTED.includes(e.code)) ? "invalid" : "valid";
   } catch (error) {
     return { crash: String(error.message) };
   }
@@ -58,7 +58,7 @@ export function judge(test, validate) {
   // A rejected schema makes every document "invalid"; that is no verdict on the document.
   if (schema.expected === "valid" && schema.outcome === "invalid") return "valid schema rejected";
   try {
-    const actual = validate(test.xml, schema.xsd).valid ? "valid" : "invalid";
+    const actual = validate(test.xml, schema).valid ? "valid" : "invalid";
     if (actual === test.expected) return null;
     return test.expected === "valid" ? "valid document rejected" : "invalid document accepted";
   } catch (error) {
@@ -245,10 +245,10 @@ async function loadLibrary() {
   const load = (file) => import(pathToFileURL(path.join(ROOT, "dist", file)).href);
   const [{ Checkr }, { XMLParserImpl }] = await Promise.all([load("index.js"), load("lib/xml/parser.js")]);
   const parser = new XMLParserImpl();
-  const validator = (xsdVersion) => {
-    const checkr = new Checkr({ xsdVersion });
-    return (xml, xsd) => checkr.validate(xml, xsd);
-  };
+  const validator =
+    (xsdVersion) =>
+    (xml, { xsd, resolveSchema }) =>
+      new Checkr({ xsdVersion, resolveSchema }).validate(xml, xsd);
   return { validator, parse: (xml) => parser.parse(xml) };
 }
 
