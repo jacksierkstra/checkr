@@ -1,4 +1,5 @@
-import { ContentModel, Particle } from "@lib/xsd/checks/particles.js";
+import { startOf } from "@lib/xsd/checks/contentState.js";
+import { ContentModel, Particle, isLeaf } from "@lib/xsd/checks/particles.js";
 
 /** Whether an xs:element or xs:any accepts the child at an index. */
 export type Accepts = (particle: Particle, index: number) => boolean;
@@ -9,18 +10,6 @@ export interface ContentMatch {
   particles: (Particle | undefined)[];
 }
 
-export const isLeaf = ({ kind }: Particle): boolean => kind === "element" || kind === "any";
-
-/** The xs:element and xs:any particles in a content model, in order. */
-export const leavesOf = (particle: Particle): Particle[] =>
-  isLeaf(particle) ? [particle] : particle.parts.flatMap(leavesOf);
-
-/** The order in which particles take a child: an xs:element goes before an xs:any (Structures 1.1, 3.8.4.2). */
-export const elementsFirst = (leaves: Particle[]): Particle[] => [
-  ...leaves.filter(({ kind }) => kind === "element"),
-  ...leaves.filter(({ kind }) => kind === "any"),
-];
-
 const merge = (positions: number[][]): number[] =>
   positions.length === 1 ? positions[0] : [...new Set(positions.flat())].sort((a, b) => a - b);
 
@@ -28,7 +17,7 @@ const merge = (positions: number[][]): number[] =>
  * Finds where a particle can end when it starts at any of a number of positions between the children. It tracks all
  * positions at once, so it never goes back. The particle that a child matches is certain: a content model in which it
  * is not breaks a rule of XSD (Structures 1.0, 3.8.6: Unique Particle Attribution). XSD 1.1 lets an xs:element and an
- * xs:any compete; `matchPath` handles those. An xs:all goes to `matchAll`: it is the whole content (3.8.6: All Group Limited).
+ * xs:any compete; `matchInSteps` handles those, and an xs:all: that is the whole content (3.8.6: All Group Limited).
  */
 class Matcher {
   readonly particles: (Particle | undefined)[];
@@ -104,36 +93,33 @@ class Matcher {
 }
 
 /**
- * The particles of an xs:all occur in any order. Each child goes to the first one that fits and has room: two elements, or
- * two wildcards, never compete (Structures 1.1, 3.8.6.4), so no other choice is better. Open content takes the others.
+ * Matches the children of an element with its content model from first to last (Structures 1.1, 3.8.4.2). Where an
+ * xs:element and an xs:any compete, the xs:element takes the child, also when only the xs:any would let the rest fit.
+ * Open content takes each child that no particle can take (3.4.4.3).
  */
-const matchAll = (model: ContentModel, count: number, accepts: Accepts): ContentMatch => {
-  const { min, open } = model;
-  const leaves = elementsFirst(model.parts);
-  const counts = new Map(leaves.map((leaf) => [leaf, 0]));
-  const countOf = (leaf: Particle): number => counts.get(leaf) ?? 0;
+export const matchInSteps = (
+  model: ContentModel,
+  count: number,
+  accepts: Accepts,
+): ContentMatch => {
   const particles = new Array<Particle | undefined>(count).fill(undefined);
-  let isAtEnd = false;
+  let state = startOf(model);
   for (let i = 0; i < count; i++) {
-    const leaf = isAtEnd
-      ? undefined
-      : leaves.find((candidate) => countOf(candidate) < candidate.max && accepts(candidate, i));
-    if (leaf) counts.set(leaf, countOf(leaf) + 1);
-    else if (!open || !accepts(open.wildcard, i)) return { isValid: false, particles };
-    else isAtEnd = open.mode === "suffix";
-    particles[i] = leaf ?? open?.wildcard;
+    const step = state.take((leaf) => accepts(leaf, i));
+    if (!step) return { isValid: false, particles };
+    particles[i] = step.leaf;
+    state = step.state;
   }
-  const isAbsent = min === 0 && leaves.every((leaf) => countOf(leaf) === 0);
-  return { isValid: isAbsent || leaves.every((leaf) => countOf(leaf) >= leaf.min), particles };
+  return { isValid: state.isEnd, particles };
 };
 
-/** Matches the children of an element with its content model, in order. Only an xs:all can have open content here. */
+/** Matches the children of an element with a content model in which no xs:element and xs:any compete, and without open content. */
 export const matchContent = (
   model: ContentModel,
   count: number,
   accepts: Accepts,
 ): ContentMatch => {
-  if (model.kind === "all") return matchAll(model, count, accepts);
+  if (model.kind === "all") return matchInSteps(model, count, accepts);
   const matcher = new Matcher(count, accepts);
   return { isValid: matcher.endsOf(model, [0]).includes(count), particles: matcher.particles };
 };

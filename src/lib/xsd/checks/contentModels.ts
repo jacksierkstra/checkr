@@ -13,7 +13,7 @@ import {
 } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Match, Substitutions } from "@lib/xsd/checks/substitutions.js";
-import { NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
+import { allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 
 const partsWithin = (particle: Particle): Particle[] =>
   particle.parts.flatMap((part) => [part, ...partsWithin(part)]);
@@ -64,8 +64,7 @@ const conflictsWithWildcard = (
 ): Particle[] => {
   const parts = partsWithin(model);
   const elements = parts.filter(({ kind }) => kind === "element");
-  const isSibling: NameTest = (namespace, localName) =>
-    elements.some(({ node }) => substitutions.matchesOf(node).has(`${namespace} ${localName}`));
+  const isSibling = substitutions.siblingsIn(elements);
   const wildcards = [...parts, ...(model.open ? [model.open.wildcard] : [])]
     .filter(({ kind, node }) => kind === "any" && processContentsOf(node) !== "skip")
     .map(({ node }) => wildcardConstraintOf(node, model, definitions, isSibling));

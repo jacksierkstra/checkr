@@ -1,5 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
+import { ContentComparison } from "@lib/xsd/checks/contentComparison.js";
 import { contentOf } from "@lib/xsd/checks/content.js";
 import {
   Definitions,
@@ -15,11 +16,10 @@ import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
 import {
   ContentModel,
-  OpenContent,
   Particle,
   contentModelOf,
+  leavesOf,
   processContentsOf,
-  wildcardConstraintOf,
 } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
@@ -47,9 +47,7 @@ const occursOnce = ({ min, max }: Particle): boolean => min === 1 && max === 1;
 const isLoaded = ({ kind, parts }: Particle): boolean =>
   kind !== "unknown" && parts.every(isLoaded);
 
-/** Whether the base only has at the end what the restriction accepts anywhere. */
-const endsOpen = (own: ContentModel, base: ContentModel): boolean =>
-  own.open?.mode === "interleave" && base.open?.mode === "suffix";
+const strengthOf = (wildcard: Element): number => PROCESS_STRENGTH[processContentsOf(wildcard)];
 
 /** Compares the content of a restriction with that of its base. */
 class Restrictions {
@@ -60,35 +58,44 @@ class Restrictions {
     private alternatives: Alternatives,
   ) {}
 
-  /** Whether a type allows no content that its base does not. What is not loaded counts as fitting. */
-  isValid(complexType: Element): boolean {
+  /** What is wrong with the content of a type; undefined when it allows nothing that its base does not. What is not loaded counts as fitting. */
+  faultOf(complexType: Element): string | undefined {
     const baseType = this.definitions.baseOf(complexType);
     const [own, base] = [complexType, baseType].map((type) =>
       contentModelOf(type, this.definitions),
     );
     // An empty restriction is compared with its base by `checkDerivations`
-    if (!own || !isLoaded(own) || (base && !isLoaded(base))) return true;
-    const [particle] = this.simplify(own);
-    const [baseParticle] = base ? this.simplify(base) : [];
-    const fits = particle
-      ? baseParticle !== undefined && this.fits(particle, baseParticle)
-      : !baseParticle || isEmptiable(baseParticle);
-    if (!fits || !own.open || !contentOf(baseType, this.definitions)) return fits;
-    if (base?.open)
-      return (!particle || !endsOpen(own, base)) && this.fitsOpen(own.open, base, base.open);
-    // Without particles the open content is all that there is, so an xs:any in the base can allow it
-    return !particle && baseParticle !== undefined && this.fits(own.open.wildcard, baseParticle);
+    if (!own || !isLoaded(own) || (base && !isLoaded(base))) return undefined;
+    const isNew = this.definitions.xsdVersion === "1.1";
+    if (isNew && !contentOf(baseType, this.definitions)) return undefined;
+    const isWithin = isNew ? this.isWithin(own, base) : this.fitsTable(own, base);
+    if (isWithin) return undefined;
+    return isWithin === undefined
+      ? "is too large to compare with that of its base"
+      : "allows what that of its base does not";
   }
 
-  /** Whether open content accepts nothing that the open content of the base does not. Its own xs:any extends no other. */
-  private fitsOpen({ wildcard }: OpenContent, base: ContentModel, baseOpen: OpenContent): boolean {
-    const { node } = baseOpen.wildcard;
-    return (
-      isWithin(
-        constraintOf(wildcard.node, this.definitions),
-        wildcardConstraintOf(node, base, this.definitions),
-      ) && strengthOf(wildcard.node) >= strengthOf(node)
+  /** The rule of Structures 1.1, 3.4.6.4. Undefined when it takes too much work to find out. */
+  private isWithin(own: ContentModel, base?: ContentModel): boolean | undefined {
+    const empty: ContentModel = { kind: "sequence", node: own.node, min: 1, max: 1, parts: [] };
+    const isWithin = new ContentComparison(own, base ?? empty, {
+      definitions: this.definitions,
+      substitutions: this.substitutions,
+      fitsDeclaration: (node, baseNode) => this.fitsDeclaration(node, baseNode),
+    }).isWithin();
+    // Without wildcards, the table of 1.0 only accepts what fits
+    const isClosed = [own, base ?? empty].every(
+      (model) => !model.open && leavesOf(model).every(({ kind }) => kind === "element"),
     );
+    return isWithin ?? ((isClosed && this.fitsTable(own, base)) || undefined);
+  }
+
+  private fitsTable(own: Particle, base?: Particle): boolean {
+    const [particle] = this.simplify(own);
+    const [baseParticle] = base ? this.simplify(base) : [];
+    return particle
+      ? baseParticle !== undefined && this.fits(particle, baseParticle)
+      : !baseParticle || isEmptiable(baseParticle);
   }
 
   /**
@@ -113,7 +120,7 @@ class Restrictions {
   /** The table of Structures 1.0, 3.9.6: Particle Valid (Restriction). */
   private fits(own: Particle, base: Particle): boolean {
     if (base.kind === "any") return this.fitsWildcard(own, base);
-    if (own.kind === "any") return base.kind === "all" && this.fitsAsGroup(own, base);
+    if (own.kind === "any") return false;
     if (own.kind === "element") {
       if (base.kind === "element") return this.fitsElement(own, base);
       return this.fitsAsGroup(own, base);
@@ -149,7 +156,10 @@ class Restrictions {
       (particle) => this.definitions.find("element", particle.node) ?? particle.node,
     );
     if (this.keyOf(own) !== this.keyOf(base) || !isInRange(own, base)) return false;
-    if (node === baseNode) return true;
+    return node === baseNode || this.fitsDeclaration(node, baseNode);
+  }
+
+  private fitsDeclaration(node: Element, baseNode: Element): boolean {
     const [block, baseBlock] = [node, baseNode].map((n) => this.definitions.blockOf(n));
     return (
       (isTrue(baseNode, "nillable") || !isTrue(node, "nillable")) &&
@@ -219,41 +229,14 @@ class Restrictions {
     return next === parts.length;
   }
 
-  /** RecurseUnordered. An xs:any is only in an xs:all in 1.1, and what else the base has goes before it. */
+  /** RecurseUnordered. */
   private fitsUnordered(parts: Particle[], baseParts: Particle[]): boolean {
-    const isAny = ({ kind }: Particle): boolean => kind === "any";
-    const left = new Set([...baseParts.filter((p) => !isAny(p)), ...baseParts.filter(isAny)]);
+    const left = new Set(baseParts);
     const fitsOne = (part: Particle): boolean => {
       const base = [...left].find((candidate) => this.fits(part, candidate));
       return base !== undefined && left.delete(base);
     };
-    return (
-      parts.every(fitsOne) &&
-      [...left].every((base) => isEmptiable(base) && !parts.some((part) => this.takes(part, base)))
-    );
-  }
-
-  /**
-   * Whether a part of a restriction accepts an element that the base validates with a declaration which that part does not
-   * keep to (Structures 1.1, 3.4.6.4). An xs:any keeps to it when the global declaration does.
-   */
-  private takes(part: Particle, left: Particle): boolean {
-    return [left, ...left.parts].some((base) => {
-      if (base.kind !== "element") return false;
-      if (part.kind !== "any")
-        return part.kind === "element" && this.keyOf(part) === this.keyOf(base);
-      if (!this.isAllowedBy(base, part.node)) return false;
-      if (processContentsOf(part.node) === "skip") return true;
-      const { node } = base;
-      if (node.hasAttribute("ref")) return false;
-      const { definitions } = this;
-      const global = definitions.global(
-        "element",
-        definitions.namespaceOf(node),
-        localNameOf(node),
-      );
-      return !global || !this.fitsElement({ ...base, node: global }, base);
-    });
+    return parts.every(fitsOne) && [...left].every(isEmptiable);
   }
 
   /** The namespace and name of an xs:element. */
@@ -272,10 +255,6 @@ class Restrictions {
   }
 }
 
-/** How strictly a wildcard checks. What an extension of xs:anyType inherits is no xs:any, and allows all. */
-const strengthOf = (wildcard: Element): number =>
-  wildcard.localName === "any" ? PROCESS_STRENGTH[processContentsOf(wildcard)] : 0;
-
 /** Reports each restriction of complex content that allows what its base does not. Needs content that is not ambiguous. */
 export const checkRestrictions = (
   definitions: Definitions,
@@ -290,11 +269,9 @@ export const checkRestrictions = (
     const derivation = derivationOf(node)!;
     const isChecked =
       derivation.localName === "restriction" && definitions.baseOf(node) !== undefined;
-    if (!isChecked || definitions.baseOf(node) === "xs:anyType" || restrictions.isValid(node))
-      return [];
+    if (!isChecked || definitions.baseOf(node) === "xs:anyType") return [];
+    const fault = restrictions.faultOf(node);
     const name = tokensOf(derivation, "base")[0];
-    return [
-      invalid(`The content of ${tagOf(derivation)} allows what its base "${name}" does not.`, name),
-    ];
+    return fault ? [invalid(`The content of ${tagOf(derivation)} ${fault}, "${name}".`, name)] : [];
   });
 };

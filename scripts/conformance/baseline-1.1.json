@@ -15,7 +15,6 @@
    "addB078/addB078",
    "addB078A/addB078A",
    "addB078B/addB078B",
-   "addB118/addB118",
    "isDefault060_2/isDefault060_2",
    "isDefault069/isDefault069"
   ],
@@ -37,32 +36,9 @@
    "elemZ032a/elemZ032a",
    "elemZ032b/elemZ032b"
   ],
-  "msMeta/Group_w3c.xml": [
-   "groupH021v/groupH021v"
-  ],
   "msMeta/IdentityConstraint_w3c.xml": [
    "idZ011/idZ011",
    "idZ011/idZ011.i"
-  ],
-  "msMeta/Particles_w3c.xml": [
-   "particlesHb008/particlesHb008",
-   "particlesHb011/particlesHb011",
-   "particlesT002/particlesT002",
-   "particlesT009/particlesT009",
-   "particlesZ023/particlesZ023",
-   "particlesZ024/particlesZ024",
-   "particlesZ028/particlesZ028",
-   "particlesZ031/particlesZ031"
-  ],
-  "saxonMeta/All.testSet": [
-   "all216/all216.xsd",
-   "all221/all221.xsd",
-   "all225/all225.xsd",
-   "all226/all226.xsd",
-   "all231/all231.xsd",
-   "all232/all232.xsd",
-   "all234/all234.xsd",
-   "all237/all237.xsd"
   ],
   "saxonMeta/CTA.testSet": [
    "cta0021/cta0021.v01",
@@ -118,10 +94,6 @@
   ],
   "saxonMeta/Simple.testSet": [
    "simple093/simple093.xsd"
-  ],
-  "saxonMeta/Wild.testSet": [
-   "wild049/wild049.xsd",
-   "wild050/wild050.xsd"
   ],
   "ibmMeta/idIDREF.testSet": [
    "s3_3_4ii01/s3_3_4ii01i",

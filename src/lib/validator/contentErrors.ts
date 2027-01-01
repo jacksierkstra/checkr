@@ -1,7 +1,7 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
-import { Accepts, isLeaf, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
+import { Accepts, matchContent } from "@lib/validator/contentMatch.js";
 import { localNameOf } from "@lib/xsd/checks/definitions.js";
-import { Particle } from "@lib/xsd/checks/particles.js";
+import { Particle, isLeaf, leavesOf } from "@lib/xsd/checks/particles.js";
 import { nameKey } from "@lib/xsd/utils/nodes.js";
 import { sum, times } from "@lib/xsd/utils/occurrence.js";
 

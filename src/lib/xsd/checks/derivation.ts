@@ -166,12 +166,13 @@ const complexContentFault = (complexType: Element, definitions: Definitions) => 
   const own = ownContent(complexType, definitions);
   if (!content || base === "xs:anyType") return undefined;
 
-  if (derivationOf(complexType)!.localName === "extension") {
-    if (own.kind === "empty" || content.kind === "empty" || own.kind === content.kind)
-      return undefined;
-    return content.kind === "simple" ? "has simple content" : "must be mixed in the same way";
+  const isExtension = derivationOf(complexType)!.localName === "extension";
+  const mayBeSimple = isExtension && own.kind === "empty" && definitions.xsdVersion === "1.0";
+  if (content.kind === "simple" && !mayBeSimple) return "has simple content";
+  if (isExtension) {
+    const fits = own.kind === content.kind || [own.kind, content.kind].includes("empty");
+    return fits ? undefined : "must be mixed in the same way";
   }
-  if (content.kind === "simple") return "has simple content";
   if (own.kind === "mixed" && content.kind !== "mixed") return "is not mixed";
   return own.kind === "empty" && !content.isEmptiable ? "has required elements" : undefined;
 };

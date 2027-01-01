@@ -41,6 +41,18 @@ export interface ContentModel extends Particle {
   open?: OpenContent;
 }
 
+export const isLeaf = ({ kind }: Particle): boolean => kind === "element" || kind === "any";
+
+/** The xs:element and xs:any particles in a content model, in order. */
+export const leavesOf = (particle: Particle): Particle[] =>
+  isLeaf(particle) ? [particle] : particle.parts.flatMap(leavesOf);
+
+/** The order in which particles take a child: an xs:element goes before an xs:any (Structures 1.1, 3.8.4.2). */
+export const elementsFirst = (leaves: Particle[]): Particle[] => [
+  ...leaves.filter(({ kind }) => kind === "element"),
+  ...leaves.filter(({ kind }) => kind === "any"),
+];
+
 const occursOf = (node: Element, attribute: string): number => {
   const [value = "1"] = tokensOf(node, attribute);
   return value === "unbounded" ? Infinity : Number(value);

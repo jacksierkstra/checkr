@@ -3,19 +3,18 @@ import { AssertedElement, unboundNames, validValuesOf } from "@lib/validator/ass
 import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
-import {
-  Accepts,
-  ContentMatch,
-  elementsFirst,
-  leavesOf,
-  matchContent,
-} from "@lib/validator/contentMatch.js";
-import { matchPath } from "@lib/validator/contentPath.js";
+import { Accepts, ContentMatch, matchContent, matchInSteps } from "@lib/validator/contentMatch.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { actualType, nameOf } from "@lib/validator/xsiType.js";
 import { assertionFault } from "@lib/xsd/checks/assertions.js";
 import { Type } from "@lib/xsd/checks/definitions.js";
-import { ContentModel, Particle, processContentsOf } from "@lib/xsd/checks/particles.js";
+import {
+  ContentModel,
+  Particle,
+  elementsFirst,
+  leavesOf,
+  processContentsOf,
+} from "@lib/xsd/checks/particles.js";
 import { ValueFault, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
@@ -247,9 +246,8 @@ export class DocumentValidator {
   }
 
   private match(model: ContentModel, count: number, accepts: Accepts): ContentMatch {
-    const needsPath =
-      model.kind !== "all" && (model.open !== undefined || this.hasPrecedence(model));
-    return (needsPath ? matchPath : matchContent)(model, count, accepts);
+    const needsSteps = model.open !== undefined || this.hasPrecedence(model);
+    return (needsSteps ? matchInSteps : matchContent)(model, count, accepts);
   }
 
   private reportContent(node: Element, children: Element[], model: ContentModel): void {

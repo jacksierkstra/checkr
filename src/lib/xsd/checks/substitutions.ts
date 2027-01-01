@@ -1,5 +1,7 @@
 import { Definitions, Type, localNameOf } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
+import { Particle } from "@lib/xsd/checks/particles.js";
+import { NameTest } from "@lib/xsd/utils/attributeWildcard.js";
 
 /** An element that a declaration in a content model accepts. The type is undefined when it is not loaded. */
 export interface Match {
@@ -37,6 +39,15 @@ export class Substitutions {
       this.matches.set(element, matches);
     }
     return matches;
+  }
+
+  /** Whether one of the particles is an xs:element that accepts a name: what `##definedSibling` keeps out. */
+  siblingsIn(particles: Particle[]): NameTest {
+    return (namespace, localName) =>
+      particles.some(
+        ({ kind, node }) =>
+          kind === "element" && this.matchesOf(node).has(`${namespace} ${localName}`),
+      );
   }
 
   /** The members of its substitution group that `block` leaves out, by namespace and name. */

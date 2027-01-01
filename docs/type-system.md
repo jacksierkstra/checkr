@@ -61,9 +61,9 @@ wildcards in one content model. An `xs:anyAttribute` in an extension allows what
 have it, so the union can allow a name that neither of them allows (Structures 1.1, 3.10.6.3).
 
 An `xs:element` and an `xs:any` may compete in 1.1. The `xs:element` takes the child, also when only the `xs:any` would let the rest fit: `(a?, any)`
-rejects a single `a` and accepts two (Structures 1.1, 3.8.4.2). `matchPath` (`src/lib/validator/contentPath.ts`) does this for a content model with an
-`xs:any`. It goes through the children from first to last with all places that fit, and keeps only those of an `xs:element` when there is one.
-It also does this for [open content](#open-content-in-xsd-11). All other content, and an `xs:all`, goes to `matchContent`.
+rejects a single `a` and accepts two (Structures 1.1, 3.8.4.2). `matchInSteps` (`src/lib/validator/contentMatch.ts`) does this for a content model with an
+`xs:any`, with the states of `src/lib/xsd/checks/contentState.ts`. It goes through the children from first to last with all places that fit, and keeps only those of an `xs:element` when there is one.
+It also does this for [open content](#open-content-in-xsd-11). All other content goes to `matchContent`.
 
 An element that a strict or lax `xs:any` accepts must have a type that derives from that of an `xs:element` with its name in the content of the type or
 its base. Without a declaration of its own it gets that type. Attributes do not have this check.
@@ -73,7 +73,7 @@ its base. Without a declaration of its own it gets that type. Attributes do not 
 An `xs:all` can have elements that repeat, `xs:any`, and an `xs:group` that holds an `xs:all`. `particleOf` puts the parts of such a group in the outer
 `xs:all`. `contentModelOf` makes one `xs:all` of a base and its extension when both have the same `minOccurs`. So the validator only sees elements and wildcards in it.
 
-`matchContent` goes through the children once and counts. Each child goes to the `xs:element` that accepts it and has room, or else to the `xs:any`.
+`AllState` (`src/lib/xsd/checks/contentState.ts`) goes through the children once and counts. Each child goes to the `xs:element` that accepts it and has room, or else to the `xs:any`.
 No other choice can be better, because two elements, or two wildcards, may not compete.
 
 An `xs:all` cannot extend mixed content without child elements: that counts as an empty `xs:sequence` (Structures 1.1, 3.4.2.3.3).
@@ -84,11 +84,27 @@ An `xs:all` cannot extend mixed content without child elements: that counts as a
 of the particles, so the check for ambiguity does not see it. Content that is empty without it counts as element-only, with an `xs:sequence` without parts.
 
 - **In a document** a child goes to the open content when no particle can take it at that place, also a declared element that is there too often (Structures 1.1, 3.4.4.3). With
-  `suffix`, all children after the first of those go to the open content too. `matchPath` and, for an `xs:all`, `matchAll` do this. An element that only the open content
+  `suffix`, all children after the first of those go to the open content too. `PathState` and, for an `xs:all`, `AllState` do this. An element that only the open content
   accepts, before a declared one, is a `SEQUENCE_VIOLATION` with the name of that extra element.
 - **An extension** accepts what its own `xs:any` or that of its base accepts, with its own `processContents`. Without one, or with the mode `none`, it has the open content of its base.
   It cannot be `suffix` when its base is `interleave`, also when that comes from the `xs:defaultOpenContent`.
-- **A restriction** does not inherit open content. What it has must be within the open content of the base, or without particles within an `xs:any` of the base.
+- **A restriction** does not inherit open content. What it has is [compared with the base](#restrictions-in-xsd-11) as the rest of its content.
+
+### Restrictions in XSD 1.1
+
+The content of a restriction may accept nothing that its base does not (Structures 1.1, 3.4.6.4). `ContentComparison` (`src/lib/xsd/checks/contentComparison.ts`) finds
+out, for each type with an `xs:restriction` in `xs:complexContent`.
+
+- **Names.** `namesIn` gives each element name that one of the two models treats in its own way, and one name for all others in a namespace.
+- **The walk.** `ContentWalk` takes each name that the restriction accepts next, and lets the base take it too, with the same states as for a document. The base must accept it, and may only
+  need more elements where the restriction does as well. Large values of `maxOccurs` take no time, because it jumps over counts that make no difference.
+- **How a child is validated.** Where the base has a declaration, that of the restriction must keep to it: its type, `nillable`, `fixed`, `block`, alternatives and identity constraints. A
+  wildcard counts as the global element that it finds, or else by its `processContents`. A declaration may restrict a strict `xs:any` that finds none, which the letter
+  of the specification does not allow but many W3C tests do. An element must also have a type that fits that of an element with its name anywhere in the base.
+- **`xs:all`.** All counts at once would double the number of states with each element. When both are an `xs:all`, or a model that is the same as one, the names go one by one. Another model is
+  compared with each element of an `xs:all` apart, unless the base is optional, ends with open content, or has an `xs:any` with limits.
+- **The limit.** After about a second of work a comparison stops. Without wildcards the table of XSD 1.0 then decides, which accepts only what fits. Otherwise the schema is
+  `SCHEMA_INVALID`, with a message that the content is too large to compare. So nothing is accepted without a check.
 
 ### Identity constraints in XSD 1.1
 
@@ -217,7 +233,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
    from that of the head, and the type of an `xs:alternative` from that of its element, unless it is `xs:error`. Only the last one may have no `test`. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type,
-   and `mixed` cannot differ between a type and its `xs:complexContent`.
+   `mixed` cannot differ between a type and its `xs:complexContent`, and an `xs:complexContent` cannot extend a type with simple content.
 7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
    all that they inherit, and `compareValues` the order of their values. Two facets in an order that is not certain, such as `P1M` and `P30D`,
@@ -239,8 +255,8 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
     name, when an `xs:any` next to it or the open content accepts that one. This step also compares the mode of open content in an extension with that of the base. Two tests are the same when they compile to the same expression.
 12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
-    when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. In XSD 1.1 the order in an `xs:all` does not matter, and an
-    element that the restriction leaves out may not fit an `xs:any` in it that checks it in another way. See [ADR-034](./adr/ADR-034-schema-validation.md).
+    when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. See [ADR-034](./adr/ADR-034-schema-validation.md).
+    In XSD 1.1 it compares [what the two accept](#restrictions-in-xsd-11) instead.
 
 Steps 4 to 12 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.

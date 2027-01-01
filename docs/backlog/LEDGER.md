@@ -72,7 +72,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-066 | Let an element win from a wildcard, as in XSD 1.1 | done | P2 |
 | CK-067 | Support xs:all as in XSD 1.1 | done | P1 |
 | CK-068 | Support open content | done | P2 |
-| CK-069 | Compare a restriction with its base by the rule of XSD 1.1 | todo | P3 |
+| CK-069 | Compare a restriction with its base by the rule of XSD 1.1 | done | P3 |
 | CK-070 | Compile XPath 2.0 expressions | done | P1 |
 | CK-071 | Evaluate XPath 2.0 expressions on typed values | done | P1 |
 | CK-072 | Support xs:assert and xs:assertion | done | P1 |

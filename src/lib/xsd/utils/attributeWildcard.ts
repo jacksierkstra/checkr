@@ -177,7 +177,7 @@ export const extendWildcard = (
 };
 
 /** Each namespace that one of the constraints treats in its own way, and one that stands for all others. */
-const distinctNamespaces = (constraints: NameConstraint[]): string[] => [
+export const distinctNamespaces = (constraints: NameConstraint[]): string[] => [
   "",
   "##other",
   ...constraints.flatMap(({ namespaces = "", excludes }) => [

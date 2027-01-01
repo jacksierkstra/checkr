@@ -15,11 +15,12 @@ import {
   ContentModel,
   Particle,
   contentModelOf,
+  leavesOf,
   wildcardConstraintOf,
 } from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
-import { NameConstraint, NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
+import { NameConstraint, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 /** What an xs:element says about the elements that match it. */
@@ -264,10 +265,7 @@ export class Schema {
   private wildcardOf(any: Element, model: ContentModel): NameConstraint {
     const inModel = remembered(this.wildcards, model, () => new Map<Element, NameConstraint>());
     return remembered(inModel, any, () => {
-      const isSibling: NameTest = (namespace, localName) =>
-        elementsIn(model).some((element) =>
-          this.substitutions.matchesOf(element).has(`${namespace} ${localName}`),
-        );
+      const isSibling = this.substitutions.siblingsIn(leavesOf(model));
       return wildcardConstraintOf(any, model, this.definitions, isSibling);
     });
   }
