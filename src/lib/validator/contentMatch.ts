@@ -21,7 +21,8 @@ const merge = (positions: number[][]): number[] =>
 /**
  * Finds where a particle can end when it starts at any of a number of positions between the children. It tracks all
  * positions at once, so it never goes back. The particle that a child matches is certain: a content model in which it
- * is not breaks a rule of XSD (Structures 1.0, 3.8.6: Unique Particle Attribution).
+ * is not breaks a rule of XSD (Structures 1.0, 3.8.6: Unique Particle Attribution). XSD 1.1 lets an xs:element and an
+ * xs:any compete; `matchPath` handles those.
  */
 class Matcher {
   readonly particles: (Particle | undefined)[];

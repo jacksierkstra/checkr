@@ -20,8 +20,6 @@
    "addB078B/addB078B",
    "addB095/addB095",
    "addB118/addB118",
-   "addB121/addB121",
-   "addB153/addB153",
    "isDefault060_2/isDefault060_2",
    "isDefault069/isDefault069"
   ],
@@ -56,7 +54,6 @@
    "mgO018/mgO018"
   ],
   "msMeta/Particles_w3c.xml": [
-   "particlesFb003/particlesFb003",
    "particlesHb008/particlesHb008",
    "particlesHb011/particlesHb011",
    "particlesS002/particlesS002",
@@ -66,9 +63,6 @@
    "particlesZ024/particlesZ024",
    "particlesZ028/particlesZ028",
    "particlesZ031/particlesZ031"
-  ],
-  "msMeta/Wildcards_w3c.xml": [
-   "wildZ013/wildZ013"
   ],
   "saxonMeta/All.testSet": [
    "all001/all001.n01.xml",
@@ -349,15 +343,10 @@
    "simple093/simple093.xsd"
   ],
   "saxonMeta/Wild.testSet": [
-   "wild020/wild020.xsd",
-   "wild021/wild021.xsd",
-   "wild022/wild022.xsd",
    "wild030/wild030.n1.xml",
    "wild030/wild030.v1.xml",
    "wild030/wild030.v2.xml",
    "wild030/wild030.xsd",
-   "wild036/wild036.xsd",
-   "wild037/wild037.xsd",
    "wild047/wild047.n1.xml",
    "wild047/wild047.v1.xml",
    "wild047/wild047.xsd",
@@ -368,15 +357,6 @@
    "wild052/wild052.v1.xml",
    "wild052/wild052.v2.xml",
    "wild052/wild052.xsd",
-   "wild057/wild057.xsd",
-   "wild061/wild061.n1.xml",
-   "wild062/wild062.n1.xml",
-   "wild062/wild062.n2.xml",
-   "wild062/wild062.n3.xml",
-   "wild063/wild063.n2.xml",
-   "wild064/wild064.n1.xml",
-   "wild067/wild067.n1.xml",
-   "wild068/wild068.n1.xml",
    "wild072/wild072.n1.xml",
    "wild072/wild072.n2.xml",
    "wild072/wild072.v1.xml",
@@ -389,9 +369,6 @@
    "wild074/wild074.n2.xml",
    "wild074/wild074.v1.xml",
    "wild074/wild074.xsd",
-   "wild075/wild075.n1.xml",
-   "wild076/wild076.n1.xml",
-   "wild083/wild083.v1.xml",
    "wild101/wild101.v1.xml",
    "wild101/wild101.v2.xml",
    "wild101/wild101.v3.xml",
@@ -416,12 +393,6 @@
    "s3_3_6v04/s3_3_6v04s",
    "s3_3_6v05/s3_3_6v05i",
    "s3_3_6v05/s3_3_6v05s"
-  ],
-  "ibmMeta/edcWildcard.testSet": [
-   "s3_8_6ii01/s3_8_6ii01i",
-   "s3_8_6ii01/s3_8_6ii01s",
-   "s3_8_6v01/s3_8_6v01i",
-   "s3_8_6v01/s3_8_6v01s"
   ],
   "ibmMeta/idIDREF.testSet": [
    "s3_3_4ii01/s3_3_4ii01i",
@@ -533,16 +504,6 @@
    "s3_4_6v04/s3_4_6v04s",
    "s3_4_6v05/s3_4_6v05i",
    "s3_4_6v05/s3_4_6v05s"
-  ],
-  "ibmMeta/typeAlternatives.testSet": [
-   "s3_12ii04/s3_12ii04i",
-   "s3_12ii04/s3_12ii04s",
-   "s3_12v09/s3_12v09i",
-   "s3_12v09/s3_12v09s"
-  ],
-  "ibmMeta/wildcard.testSet": [
-   "s3_10_1v04/s3_10_1v04i",
-   "s3_10_1v04/s3_10_1v04s"
   ],
   "ibmMeta/xml11Support.testSet": [
    "d3_4_6v07/d3_4_6v07i",

@@ -9,7 +9,7 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
-import { exclusionOf } from "@lib/xsd/checks/exclusions.js";
+import { comparedPart, constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
@@ -22,7 +22,6 @@ import {
   hasNoUnion,
   intersectWildcards,
   isWithin,
-  namespaceConstraintOf,
 } from "@lib/xsd/utils/attributeWildcard.js";
 
 /** The attributes of a type or attribute group (Structures 1.0, 3.4.2). */
@@ -48,8 +47,7 @@ const wildcardOf = (node: Element, definitions: Definitions): AttributeWildcard 
   allowAnyAttribute: true,
   anyAttributeProcessContents: (tokensOf(node, "processContents")[0] ??
     "strict") as ProcessContents,
-  anyAttributeNamespace: namespaceConstraintOf(node),
-  excludes: exclusionOf(node, definitions),
+  constraint: constraintOf(node, definitions),
 });
 
 const processedAs = ({ anyAttributeProcessContents = "strict" }: AttributeWildcard): number =>
@@ -185,7 +183,7 @@ export class AttributeUses {
     if (derivation.localName === "extension") {
       const all = { ...own, uses: new Map(base.uses), isKnown };
       this.add(all, own.uses);
-      if (hasNoUnion(own.wildcard, base.wildcard))
+      if (this.definitions.xsdVersion === "1.0" && hasNoUnion(own.wildcard, base.wildcard))
         this.report(
           derivation,
           "has an xs:anyAttribute that cannot be combined with that of its base",
@@ -210,9 +208,12 @@ export class AttributeUses {
         this.report(derivation, `must keep the required ${tagOf(removed)}`, localNameOf(removed));
     }
     if (!own.wildcard.allowAnyAttribute || !base.isKnown) return;
+    const [constraint, allowed] = [own, base].map(({ wildcard }) =>
+      comparedPart(wildcard.constraint, this.definitions),
+    );
     const isNarrower =
       base.wildcard.allowAnyAttribute &&
-      isWithin(own.wildcard, base.wildcard, this.definitions.targetNamespace) &&
+      isWithin(constraint, allowed) &&
       processedAs(own.wildcard) >= processedAs(base.wildcard);
     if (!isNarrower)
       this.report(

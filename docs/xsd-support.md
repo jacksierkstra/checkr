@@ -22,6 +22,10 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ `targetNamespace` on a local `xs:element` or `xs:attribute`; only a restriction may give another one than that of the schema
 - ✅ Several heads in `substitutionGroup`
 - ✅ An `xs:attribute` may refer to `xsi:type` and the other `xsi:` attributes, and may not have `fixed` with `use="prohibited"`
+- ✅ An `xs:element` next to an `xs:any` that also accepts it. The `xs:element` takes the child, so `(a?, any)` does not accept a single `a`.
+  See [how the two compete](./type-system.md#wildcards-in-xsd-11)
+- ✅ An element that an `xs:any` accepts must have a type that fits an `xs:element` with its name in the same content
+- ✅ `notNamespace` and `notQName` count when wildcards are compared or combined, and a prefix in `notQName` must be declared
 - ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
 - 🚧 `xpathDefaultNamespace` on an `xs:schema` that has identity constraints, or on their `xs:selector` and `xs:field`
 - 🚧 Everything else that only 1.1 has, such as `xs:override` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
@@ -109,7 +113,7 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ A `notQName` for a name that the wildcard does not allow anyway, and an `xs:anyAttribute` that cannot be combined with that of its base
 - ✅ An attribute that a type has twice, a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
 - ✅ A `default` or `fixed` that its type does not accept, or on an `xs:ID`
-- ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or a declared element next to an `xs:any` that also accepts it
+- ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or, in XSD 1.0, a declared element next to an `xs:any` that also accepts it
 - ✅ Two elements with one name and different types in one content model
 - ✅ An `xs:all` that is not the whole content of a type, or that a group reference repeats
 - ✅ A restriction of a content model that allows what its base does not, such as a required element that becomes optional
@@ -122,7 +126,7 @@ A reference to something that an `xs:import`, `xs:include` or `xs:redefine` woul
 mistakes are not found, see the [known limitations](./type-system.md#known-limitations). Decision: [ADR-034](./adr/ADR-034-schema-validation.md).
 
 An element with a condition such as `vc:minVersion="1.1"` that the chosen version does not meet is left out. `notNamespace` and `notQName`
-of XSD 1.1 are applied on a wildcard, in both versions.
+of XSD 1.1 are applied on a wildcard, in both versions; only 1.1 compares them.
 
 ## Out of scope
 - 🚧 **`xs:import`, `xs:include`, `xs:redefine`** — single-document schemas only; multi-document composition is not supported. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

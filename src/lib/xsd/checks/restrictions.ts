@@ -5,19 +5,17 @@ import {
   childrenOf,
   derivationOf,
   isTrue,
+  localNameOf,
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
+import { comparedPart, constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
 import { Particle, contentModelOf, processContentsOf } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
-import {
-  PROCESS_STRENGTH,
-  isWithin,
-  namespaceConstraintOf,
-} from "@lib/xsd/utils/attributeWildcard.js";
+import { PROCESS_STRENGTH, allowsName, isWithin } from "@lib/xsd/utils/attributeWildcard.js";
 import { sum, times } from "@lib/xsd/utils/occurrence.js";
 
 type Range = Pick<Particle, "min" | "max">;
@@ -149,17 +147,12 @@ class Restrictions {
   private isAllowedBy({ kind, node, parts }: Particle, wildcard: Element): boolean {
     if (kind !== "element" && kind !== "any")
       return parts.every((part) => this.isAllowedBy(part, wildcard));
-    const allowed = { anyAttributeNamespace: namespaceConstraintOf(wildcard) };
-    const { targetNamespace } = this.definitions;
-    if (kind === "element") {
-      const anyAttributeNamespace = this.definitions.namespaceOf(node) || "##local";
-      return isWithin({ anyAttributeNamespace }, allowed, targetNamespace);
-    }
-    const anyAttributeNamespace = namespaceConstraintOf(node);
-    return (
-      isWithin({ anyAttributeNamespace }, allowed, targetNamespace) &&
-      strengthOf(node) >= strengthOf(wildcard)
-    );
+    const constraint = (any: Element) =>
+      comparedPart(constraintOf(any, this.definitions), this.definitions);
+    const allowed = constraint(wildcard);
+    if (kind === "element")
+      return allowsName(allowed, this.definitions.namespaceOf(node), localNameOf(node));
+    return isWithin(constraint(node), allowed) && strengthOf(node) >= strengthOf(wildcard);
   }
 
   /**

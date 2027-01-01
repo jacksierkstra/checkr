@@ -3,10 +3,12 @@ import { AssertedElement, unboundNames, validValuesOf } from "@lib/validator/ass
 import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
-import { Accepts, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
+import { Accepts, ContentMatch, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
+import { matchPath } from "@lib/validator/contentPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
-import { actualType } from "@lib/validator/xsiType.js";
+import { actualType, nameOf } from "@lib/validator/xsiType.js";
 import { assertionFault } from "@lib/xsd/checks/assertions.js";
+import { Type } from "@lib/xsd/checks/definitions.js";
 import { Particle, processContentsOf } from "@lib/xsd/checks/particles.js";
 import { ValueFault, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
@@ -62,20 +64,29 @@ export class DocumentValidator {
     this.errors.push({ code, message: `Element <${element}> ${reason}.`, element, ...more });
   }
 
-  /** Without a declaration the element has type xs:anyType, unless its xsi:type says otherwise. */
-  private validateElement(node: Element, declaration?: ElementDeclaration): void {
+  /**
+   * Without a declaration the element has type xs:anyType, unless its xsi:type says otherwise. `localType` is what the
+   * content around an element that a wildcard accepts declares for its name.
+   */
+  private validateElement(node: Element, declaration?: ElementDeclaration, localType?: Type): void {
     if (declaration?.isAbstract)
       this.report(node, "ABSTRACT_ELEMENT", "is abstract: only a member of its group can be used");
     const { type, error } = actualType(node, declaration, {
       schema: this.schema,
       located: this.located,
       inherited: this.inherited,
+      localType,
     });
     if (error) {
       this.errors.push(error);
       return;
     }
     if (type === undefined) return; // Not loaded (ADR-009)
+    if (!this.schema.isSubstitutable(type, localType))
+      this.report(node, "TYPE_MISMATCH", "has another type than the content around it declares", {
+        expected: nameOf(localType),
+        actual: nameOf(type),
+      });
     if (type === "xs:error") {
       this.report(node, "TYPE_MISMATCH", "is not allowed: its type is xs:error", {
         expected: type,
@@ -199,7 +210,7 @@ export class DocumentValidator {
   private validateChildren(
     node: Element,
     children: Element[],
-    { content, model }: TypeDefinition,
+    { type, content, model }: TypeDefinition,
   ): void {
     if (!model) {
       if (content)
@@ -208,16 +219,28 @@ export class DocumentValidator {
       return;
     }
     const accepts = this.schema.acceptsIn(model, children);
-    const { isValid, particles } = matchContent(model, children.length, accepts);
+    const { isValid, particles } = this.match(model, children.length, accepts);
     const leaves = leavesOf(model);
     if (!isValid && content) this.reportContent(node, children, model);
     children.forEach((child, i) => {
       // Behind a mistake the name decides
       const particle = particles[i] ?? leaves.find((leaf) => accepts(leaf, i));
       if (particle?.kind === "any")
-        this.validateByWildcard(child, processContentsOf(particle.node));
+        this.validateByWildcard(child, processContentsOf(particle.node), type);
       else if (particle) this.validateMatched(child, particle);
     });
+  }
+
+  private hasPrecedence(model: Particle): boolean {
+    return (
+      this.schema.elementsWin &&
+      model.kind !== "all" &&
+      leavesOf(model).some(({ kind }) => kind === "any")
+    );
+  }
+
+  private match(model: Particle, count: number, accepts: Accepts): ContentMatch {
+    return (this.hasPrecedence(model) ? matchPath : matchContent)(model, count, accepts);
   }
 
   private reportContent(node: Element, children: Element[], model: Particle): void {
@@ -237,9 +260,18 @@ export class DocumentValidator {
     });
     // The rest can have mistakes of its own
     const acceptsKnown: Accepts = (leaf, i) => accepts(leaf, known[i]) || isBlocked(leaf, known[i]);
-    if (matchContent(model, known.length, acceptsKnown).isValid) return;
+    const { isValid, particles } = this.match(model, known.length, acceptsKnown);
+    if (isValid) return;
     const rest = known.map((i) => children[i]);
-    this.errors.push(...contentErrors(model, rest, acceptsKnown, node.localName));
+    const errors = contentErrors(model, rest, acceptsKnown, node.localName);
+    // An xs:any that misses a child which an xs:element took looks like a wrong order
+    const acceptsTaken: Accepts = (leaf, i) =>
+      acceptsKnown(leaf, i) && (particles[i] ?? leaf).kind === leaf.kind;
+    this.errors.push(
+      ...(errors[0].code === "SEQUENCE_VIOLATION" && this.hasPrecedence(model)
+        ? contentErrors(model, rest, acceptsTaken, node.localName)
+        : errors),
+    );
   }
 
   private validateMatched(child: Element, particle: Particle): void {
@@ -251,10 +283,12 @@ export class DocumentValidator {
     for (const child of children) this.validateElement(child, this.schema.globalElement(child));
   }
 
-  private validateByWildcard(child: Element, processContents: string): void {
+  private validateByWildcard(child: Element, processContents: string, parent: Type): void {
     if (processContents === "skip") return;
     const declaration = this.schema.globalElement(child);
-    const isUnknown = !declaration && xsiAttribute(child, "type") === undefined;
+    const localType = this.schema.localTypeOf(parent, child);
+    const isUnknown =
+      !declaration && localType === undefined && xsiAttribute(child, "type") === undefined;
     if (isUnknown && processContents === "strict") {
       if (this.located.isKnown(child.namespaceURI))
         this.report(
@@ -264,6 +298,6 @@ export class DocumentValidator {
         );
       return;
     }
-    this.validateElement(child, declaration);
+    this.validateElement(child, declaration, localType);
   }
 }

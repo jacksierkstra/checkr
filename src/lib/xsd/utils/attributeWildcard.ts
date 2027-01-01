@@ -8,15 +8,34 @@ export type ProcessContents = keyof typeof PROCESS_STRENGTH;
 /** Says something about a namespace and a local name. */
 export type NameTest = (namespace: string, localName: string) => boolean;
 
+/** What a wildcard of XSD 1.1 keeps out of the namespaces that it names. */
+export interface Exclusions {
+  namespaces: string[];
+  names: { namespace: string; localName: string }[];
+  /** What `##defined` keeps out; undefined without that keyword. */
+  isDefined?: NameTest;
+  /** What `##definedSibling` keeps out; undefined without that keyword. */
+  isSibling?: NameTest;
+}
+
+export const NO_EXCLUSIONS: Exclusions = { namespaces: [], names: [] };
+
+/** Which names a wildcard allows. */
+export interface NameConstraint {
+  /** The tokens of its `namespace`. It allows every namespace when it is undefined. */
+  namespaces?: string;
+  excludes: Exclusions;
+}
+
 /** Without fields there is no wildcard; with `allowAnyAttribute: false` there is one that allows nothing. */
 export interface AttributeWildcard {
   allowAnyAttribute?: boolean;
   anyAttributeProcessContents?: ProcessContents;
-  /** Allows every namespace when it is undefined. */
-  anyAttributeNamespace?: string;
-  /** The names in those namespaces that it does not allow. */
-  excludes?: NameTest;
+  /** Allows every name when it is undefined. */
+  constraint?: NameConstraint;
 }
+
+export const ANY_NAME: NameConstraint = { excludes: NO_EXCLUSIONS };
 
 const tokensOf = (constraint: string): string[] => constraint.split(/\s+/).filter(Boolean);
 
@@ -46,18 +65,39 @@ export const includesNamespace = (constraint: string | undefined, ns?: string | 
     return ns === token;
   });
 
-/** Whether a wildcard allows an attribute. */
-export const allowsAttribute = (
-  { allowAnyAttribute, anyAttributeNamespace, excludes }: AttributeWildcard,
+const allowsNamespace = ({ namespaces, excludes }: NameConstraint, namespace: string): boolean =>
+  includesNamespace(namespaces, namespace) && !excludes.namespaces.includes(namespace);
+
+/** Structures 1.1, 3.10.4.2. The keywords in a `notQName` do not count. */
+const allowsExpandedName = (
+  constraint: NameConstraint,
   namespace: string,
   localName: string,
 ): boolean =>
-  Boolean(allowAnyAttribute) &&
-  includesNamespace(anyAttributeNamespace, namespace) &&
-  !excludes?.(namespace, localName);
+  allowsNamespace(constraint, namespace) &&
+  !constraint.excludes.names.some(
+    (name) => name.localName === localName && name.namespace === namespace,
+  );
+
+/** Whether a wildcard with this constraint allows an element or attribute (Structures 1.1, 3.10.4.1). */
+export const allowsName = (
+  constraint: NameConstraint,
+  namespace: string,
+  localName: string,
+): boolean =>
+  allowsExpandedName(constraint, namespace, localName) &&
+  !constraint.excludes.isDefined?.(namespace, localName) &&
+  !constraint.excludes.isSibling?.(namespace, localName);
+
+/** Whether a wildcard allows an attribute. */
+export const allowsAttribute = (
+  { allowAnyAttribute, constraint = ANY_NAME }: AttributeWildcard,
+  namespace: string,
+  localName: string,
+): boolean => Boolean(allowAnyAttribute) && allowsName(constraint, namespace, localName);
 
 /** Structures 1.0, 3.10.6. One schema has one target namespace, so two ##other are always the same. */
-export const intersect = (a?: string, b?: string): string | undefined => {
+const intersect = (a?: string, b?: string): string | undefined => {
   if (a === undefined || a === b) return b;
   if (b === undefined) return a;
   const [list, other] = a.startsWith("##other:") ? [b, a] : [a, b];
@@ -69,27 +109,59 @@ export const intersect = (a?: string, b?: string): string | undefined => {
 /** The wildcard that allows what all of these allow, with the processContents of the first. */
 export const intersectWildcards = (wildcards: AttributeWildcard[]): AttributeWildcard => {
   if (wildcards.length === 0) return {};
-  const namespace = wildcards.map((wildcard) => wildcard.anyAttributeNamespace).reduce(intersect);
+  const constraints = wildcards.map(({ constraint = ANY_NAME }) => constraint);
+  const namespaces = constraints.map((constraint) => constraint.namespaces).reduce(intersect);
+  const excluded = constraints.map(({ excludes }) => excludes);
   return {
-    allowAnyAttribute: namespace !== "",
+    allowAnyAttribute: namespaces !== "",
     anyAttributeProcessContents: wildcards[0].anyAttributeProcessContents,
-    anyAttributeNamespace: namespace,
-    excludes: wildcards.some(({ excludes }) => excludes)
-      ? (...name) => wildcards.some(({ excludes }) => excludes?.(...name))
-      : undefined,
+    constraint: {
+      namespaces,
+      excludes: {
+        namespaces: excluded.flatMap((excludes) => excludes.namespaces),
+        names: excluded.flatMap(({ names }) => names),
+        isDefined: excluded.find(({ isDefined }) => isDefined)?.isDefined,
+      },
+    },
   };
 };
 
 /**
- * Whether no wildcard can allow what these two allow together (Structures 1.0, 3.10.6: Attribute Wildcard Union, 5.3). That
- * is so for ##other next to a list with ##local and without the target namespace.
+ * Whether XSD 1.0 has no wildcard that allows what these two allow together (Structures 1.0, 3.10.6: Attribute Wildcard
+ * Union, 5.3). That is so for ##other next to a list with ##local and without the target namespace.
  */
 export const hasNoUnion = (a: AttributeWildcard, b: AttributeWildcard): boolean => {
-  const constraints = [a, b].map(({ anyAttributeNamespace = "" }) => anyAttributeNamespace);
+  const constraints = [a, b].map(({ constraint }) => constraint?.namespaces ?? "");
   const other = constraints.find((constraint) => constraint.startsWith("##other:"));
   const list = constraints.find((constraint) => tokensOf(constraint).includes("##local"));
   const targetNs = other?.slice("##other:".length);
   return Boolean(targetNs) && list !== undefined && !tokensOf(list).includes(targetNs!);
+};
+
+/**
+ * Structures 1.1, 3.10.6.3. Without `##defined` in both it is not in the union, which then allows names that neither
+ * of the two allows.
+ */
+const unionOf = (a: NameConstraint, b: NameConstraint): NameConstraint => {
+  const sides = [
+    { excludes: a.excludes, other: b },
+    { excludes: b.excludes, other: a },
+  ];
+  const isLimited = a.namespaces !== undefined && b.namespaces !== undefined;
+  return {
+    namespaces: isLimited ? `${a.namespaces} ${b.namespaces}` : undefined,
+    excludes: {
+      namespaces: sides.flatMap(({ excludes, other }) =>
+        excludes.namespaces.filter((namespace) => !allowsNamespace(other, namespace)),
+      ),
+      names: sides.flatMap(({ excludes, other }) =>
+        excludes.names.filter(
+          ({ namespace, localName }) => !allowsExpandedName(other, namespace, localName),
+        ),
+      ),
+      isDefined: b.excludes.isDefined && a.excludes.isDefined,
+    },
+  };
 };
 
 /** The wildcard of an extension: it allows what its own or that of its base allows (Structures 1.0, 3.4.2). */
@@ -99,26 +171,35 @@ export const extendWildcard = (
 ): AttributeWildcard => {
   const both = own.allowAnyAttribute && base.allowAnyAttribute;
   if (!both) return own.allowAnyAttribute || base.allowAnyAttribute === undefined ? own : base;
-  const namespaces = [own.anyAttributeNamespace, base.anyAttributeNamespace];
-  return {
-    allowAnyAttribute: true,
-    anyAttributeProcessContents: own.anyAttributeProcessContents,
-    anyAttributeNamespace: namespaces.includes(undefined) ? undefined : namespaces.join(" "),
-    excludes:
-      own.excludes || base.excludes
-        ? (...name) => !allowsAttribute(own, ...name) && !allowsAttribute(base, ...name)
-        : undefined,
-  };
+  const { constraint = ANY_NAME } = own;
+  return { ...own, constraint: unionOf(constraint, base.constraint ?? ANY_NAME) };
 };
 
-/** Whether a wildcard allows no namespace that the other does not. */
-export const isWithin = (own: AttributeWildcard, base: AttributeWildcard, targetNs: string) => {
-  const allowed = base.anyAttributeNamespace;
-  if (allowed === undefined) return true;
-  const everyNamespace = `##other:${targetNs} ##local ${targetNs}`;
-  return tokensOf(own.anyAttributeNamespace ?? everyNamespace).every(
-    (token) =>
-      tokensOf(allowed).includes(token) ||
-      (!token.startsWith("##") && includesNamespace(allowed, token)),
+/** Each namespace that one of the constraints treats in its own way, and one that stands for all others. */
+const distinctNamespaces = (constraints: NameConstraint[]): string[] => [
+  "",
+  "##other",
+  ...constraints.flatMap(({ namespaces = "", excludes }) => [
+    ...tokensOf(namespaces).map((token) => token.replace(/^##(local$|other:)/, "")),
+    ...excludes.namespaces,
+  ]),
+];
+
+/** Whether there is a namespace that both allow. */
+export const overlaps = (a: NameConstraint, b: NameConstraint): boolean =>
+  distinctNamespaces([a, b]).some(
+    (namespace) => allowsNamespace(a, namespace) && allowsNamespace(b, namespace),
+  );
+
+/** Whether a constraint allows nothing that the other does not (Structures 1.1, 3.10.6.2). */
+export const isWithin = (own: NameConstraint, base: NameConstraint): boolean => {
+  const { names, isDefined, isSibling } = base.excludes;
+  return (
+    distinctNamespaces([own, base]).every(
+      (namespace) => !allowsNamespace(own, namespace) || allowsNamespace(base, namespace),
+    ) &&
+    !names.some(({ namespace, localName }) => allowsExpandedName(own, namespace, localName)) &&
+    (!isDefined || own.excludes.isDefined !== undefined) &&
+    (!isSibling || own.excludes.isSibling !== undefined)
   );
 };

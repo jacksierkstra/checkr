@@ -6,7 +6,7 @@ import { Type } from "@lib/xsd/checks/definitions.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { ElementDeclaration, Schema } from "@lib/xsd/schema.js";
 
-const nameOf = (type: Type): string =>
+export const nameOf = (type: Type): string =>
   (typeof type === "object" ? type.getAttribute("name") : type) ?? "an anonymous type";
 
 /** What decides the type of an element, next to its declaration. */
@@ -15,6 +15,8 @@ interface Surroundings {
   located: LocatedNamespaces;
   /** The inheritable attributes of its ancestors, by namespace and name. */
   inherited: Map<string, Value>;
+  /** The type of an element without a declaration, if the content around it declares one for its name. */
+  localType?: Type;
 }
 
 /** The type without an xsi:type: that of the first xs:alternative that holds, or else the declared one. */
@@ -36,11 +38,11 @@ const declaredType = (
 export const actualType = (
   node: Element,
   declaration: ElementDeclaration | undefined,
-  { schema, located, inherited }: Surroundings,
+  { schema, located, inherited, localType }: Surroundings,
 ): { type: Type; error?: ValidationError } => {
   const { type: declared, block: blocked } = declaration
     ? declaredType(node, declaration, inherited)
-    : { type: "xs:anyType", block: [] };
+    : { type: localType ?? "xs:anyType", block: [] };
   const name = xsiAttribute(node, "type");
   if (name === undefined) return { type: declared };
 

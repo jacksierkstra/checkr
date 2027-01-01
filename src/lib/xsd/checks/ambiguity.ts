@@ -1,16 +1,14 @@
+import { Definitions } from "@lib/xsd/checks/definitions.js";
+import { constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { Particle } from "@lib/xsd/checks/particles.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
-import {
-  includesNamespace,
-  intersect,
-  namespaceConstraintOf,
-} from "@lib/xsd/utils/attributeWildcard.js";
+import { NameConstraint, includesNamespace, overlaps } from "@lib/xsd/utils/attributeWildcard.js";
 
 /** The particles that the next element can match. */
 interface Options {
   /** By namespace and name. After different elements, different particles can come next with one name. */
   elements: Map<string, { namespace: string; particles: Set<Particle> }>;
-  wildcards: Map<Particle, string | undefined>;
+  wildcards: Map<Particle, NameConstraint>;
 }
 
 /** What decides whether a content model is ambiguous. It does not grow with minOccurs and maxOccurs. */
@@ -29,12 +27,16 @@ const add = (target: Options, options: Options): void => {
     const all = new Set([...(target.elements.get(name)?.particles ?? []), ...particles]);
     target.elements.set(name, { namespace, particles: all });
   });
-  options.wildcards.forEach((namespace, particle) => target.wildcards.set(particle, namespace));
+  options.wildcards.forEach((constraint, particle) => target.wildcards.set(particle, constraint));
 };
 
-/** Reports two particles that can match the same element (Structures 1.0, 3.8.6: Unique Particle Attribution). */
+/**
+ * Reports two particles that can match the same element (Structures 1.0, 3.8.6: Unique Particle Attribution). In 1.1 an
+ * xs:element may compete with an xs:any, and wins (Structures 1.1, 3.8.6.4).
+ */
 export class Ambiguities {
   constructor(
+    private definitions: Definitions,
     private substitutions: Substitutions,
     private report: (particle: Particle, other: Particle) => void,
   ) {}
@@ -70,10 +72,12 @@ export class Ambiguities {
 
   private optionsOf(particle: Particle): Options {
     const options = noOptions();
-    // What these two of XSD 1.1 exclude is not looked at, so such a wildcard is not compared
-    const isKnown = !["notNamespace", "notQName"].some((name) => particle.node.hasAttribute(name));
-    if (particle.kind === "any" && isKnown)
-      options.wildcards.set(particle, namespaceConstraintOf(particle.node));
+    // 1.0 mode does not compare a wildcard with these two of XSD 1.1
+    const isCompared =
+      this.definitions.xsdVersion === "1.1" ||
+      !["notNamespace", "notQName"].some((name) => particle.node.hasAttribute(name));
+    if (particle.kind === "any" && isCompared)
+      options.wildcards.set(particle, constraintOf(particle.node, this.definitions));
     if (particle.kind === "element")
       this.substitutions
         .matchesOf(particle.node)
@@ -121,18 +125,21 @@ export class Ambiguities {
       for (const particle of particles)
         for (const other of others) if (particle !== other) this.report(particle, other);
     };
+    // In 1.1 the element wins, so the two do not compete
+    const isAmbiguous = ({ namespaces }: NameConstraint, namespace: string) =>
+      this.definitions.xsdVersion === "1.0" && includesNamespace(namespaces, namespace);
     next.elements.forEach(({ namespace, particles }, name) => {
       found(particles, options.elements.get(name)?.particles ?? []);
       options.wildcards.forEach((constraint, wildcard) => {
-        if (includesNamespace(constraint, namespace)) found(particles, [wildcard]);
+        if (isAmbiguous(constraint, namespace)) found(particles, [wildcard]);
       });
     });
     next.wildcards.forEach((constraint, wildcard) => {
       options.elements.forEach(({ namespace, particles }) => {
-        if (includesNamespace(constraint, namespace)) found([wildcard], particles);
+        if (isAmbiguous(constraint, namespace)) found([wildcard], particles);
       });
       options.wildcards.forEach((other, particle) => {
-        if (intersect(constraint, other) !== "") found([wildcard], [particle]);
+        if (overlaps(constraint, other)) found([wildcard], [particle]);
       });
     });
   }

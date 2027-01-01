@@ -95,7 +95,7 @@ export class AttributeValidator {
       if (!allowAnyAttribute) this.report(localName, "is not declared in the schema");
       else if (!allowsAttribute(wildcard, namespaceURI ?? "", localName))
         this.report(localName, "is not declared, and no xs:anyAttribute accepts it", {
-          expected: wildcard.anyAttributeNamespace,
+          expected: wildcard.constraint?.namespaces,
           actual: namespaceURI ?? "",
         });
       else if (anyAttributeProcessContents !== "skip")

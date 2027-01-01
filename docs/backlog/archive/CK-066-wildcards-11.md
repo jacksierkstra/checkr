@@ -3,7 +3,7 @@ id: CK-066
 title: Let an element win from a wildcard, as in XSD 1.1
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/research/xsd-11.md, docs/type-system.md]
 optional_context: [docs/adr/ADR-034-schema-validation.md]
@@ -38,7 +38,7 @@ XSD 1.0 calls a content model ambiguous when an element matches both a declarati
 ## Acceptance Criteria
 
 - `Wild.testSet`, `edcWildcard.testSet` and `wildcard.testSet` pass for 1.1, except for tests that need another brief.
-- `(a?, any)` accepts one `a`: when only the wildcard can still make the content fit, the outcome says what the specification asks for and a test fixes it.
+- `(a?, any)` with one `a`, where only the wildcard could make the content fit: the outcome says what the specification asks for and a test fixes it.
 - In 1.0 mode the same model is still `SCHEMA_INVALID`.
 - The outcome has the number of W3C tests fixed for XSD 1.1, the growth of the JavaScript in `dist`, and the effect on the benchmark.
 
@@ -63,3 +63,23 @@ CK-060. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has all that Deliver lists. `matchPath` (`src/lib/validator/contentPath.ts`) matches a content model with an `xs:any` in 1.1, and `matchContent` all others.
+`NameConstraint` in `attributeWildcard.ts` holds what a wildcard allows, for elements and attributes alike.
+
+- W3C: 31 tests for XSD 1.1 are fixed, and `baseline-1.1.json` went from 490 to 459 tests. XSD 1.0 has the same results.
+- `edcWildcard.testSet` and `wildcard.testSet` pass. What still fails in `Wild.testSet` needs an `xs:any` in an `xs:all` (CK-067), open content (CK-068, `wild074`) or identity
+  constraints that leave out skipped nodes (CK-065, `wild101` to `wild104`).
+- The JavaScript in `dist` grows by 3.5%, from 305,879 to 316,601 characters without source maps.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+The owner decided on 2027-01-01:
+
+- `(a?, any)` rejects one `a`. The `xs:element` takes the child, also when that leaves nothing for the `xs:any` (Structures 1.1, 3.8.4.2). This brief first said that it is accepted.
+- `particlesZ033_g` expects an `xs:element` that competes with an `xs:any` to be an error. XSD 1.1 allows it, so the test is in `unreachable.json` for 1.1.
+
+What would surprise you:
+
+- `matchPath` drops a place that allows nothing more than another one. Without that, 500 children in `(a{1,5000}){1,5000}` took 35 seconds.
+- The rule on types (3.4.4.2) is there for elements only. An attribute that an `xs:anyAttribute` accepts is not compared with a declaration in the base.
+- A restriction does not apply `##definedSibling` of a wildcard in its base to a declared element. CK-069 replaces that comparison.

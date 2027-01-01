@@ -16,13 +16,13 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
-import { nameTestOf } from "@lib/xsd/checks/exclusions.js";
+import { constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { fixedValueOf } from "@lib/xsd/checks/fixedValues.js";
 import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
-import { NameTest } from "@lib/xsd/utils/attributeWildcard.js";
+import { NameConstraint, NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
@@ -102,8 +102,9 @@ interface SchemaParts {
 export class Schema {
   private declarations = new Map<Element, ElementDeclaration>();
   private attributes = new Map<Element, AttributeDeclaration>();
-  private wildcards = new Map<Particle, Map<Element, NameTest>>();
+  private wildcards = new Map<Particle, Map<Element, NameConstraint>>();
   private types = new Map<Type, TypeDefinition>();
+  private localTypes = new Map<Type, Map<string, Type>>();
 
   private definitions: Definitions;
   private simpleTypes: SimpleTypes;
@@ -123,6 +124,11 @@ export class Schema {
 
   /** Whether an xs:attribute may refer to `xsi:type` and the like. 1.0 mode never finds such an attribute in a document. */
   get hasXsiAttributes(): boolean {
+    return this.definitions.xsdVersion === "1.1";
+  }
+
+  /** Whether a child that both an xs:element and an xs:any can take goes to the first. In 1.0 no schema has such a child. */
+  get elementsWin(): boolean {
     return this.definitions.xsdVersion === "1.1";
   }
 
@@ -202,8 +208,42 @@ export class Schema {
     const keys = children.map(nameKey);
     return ({ kind, node }, i) =>
       kind === "any"
-        ? this.wildcardOf(node, model)(children[i].namespaceURI ?? "", children[i].localName)
+        ? allowsName(
+            this.wildcardOf(node, model),
+            children[i].namespaceURI ?? "",
+            children[i].localName,
+          )
         : this.substitutions.matchesOf(node).has(keys[i]);
+  }
+
+  /**
+   * The type that the content of a type, or else that of its base, declares for elements with the name of this one
+   * (Structures 1.1, 3.4.4.1). Undefined when there is none, when it is not loaded, and in 1.0, which has no such rule.
+   */
+  localTypeOf(type: Type, element: Element): Type {
+    return this.definitions.xsdVersion === "1.1"
+      ? this.localTypesIn(type).get(nameKey(element))
+      : undefined;
+  }
+
+  private localTypesIn(type: Type): Map<string, Type> {
+    return remembered(this.localTypes, type, () => {
+      const { model } = this.definitionOf(type);
+      const matches = (model ? elementsIn(model) : []).flatMap((element) => [
+        ...this.substitutions.matchesOf(element),
+      ]);
+      const base = this.definitions.baseOf(type);
+      const inherited = base === undefined ? [] : this.localTypesIn(base);
+      return new Map<string, Type>([
+        ...inherited,
+        ...matches.map(([name, match]): [string, Type] => [name, match.type]),
+      ]);
+    });
+  }
+
+  /** Whether `type` may stand where `declared` is expected, however it derives from it. */
+  isSubstitutable(type: Type, declared: Type): boolean {
+    return isDerivedFrom(type, declared, this.definitions);
   }
 
   /** Whether an element is in the substitution group of an xs:element, but `block` keeps it out. */
@@ -218,14 +258,14 @@ export class Schema {
   }
 
   /** Which elements an xs:any accepts in a content model. */
-  private wildcardOf(any: Element, model: Particle): NameTest {
-    const inModel = remembered(this.wildcards, model, () => new Map<Element, NameTest>());
+  private wildcardOf(any: Element, model: Particle): NameConstraint {
+    const inModel = remembered(this.wildcards, model, () => new Map<Element, NameConstraint>());
     return remembered(inModel, any, () => {
       const isSibling: NameTest = (namespace, localName) =>
         elementsIn(model).some((element) =>
           this.substitutions.matchesOf(element).has(`${namespace} ${localName}`),
         );
-      return nameTestOf(any, this.definitions, isSibling);
+      return constraintOf(any, this.definitions, isSibling);
     });
   }
 

@@ -2,7 +2,7 @@ import { ValidationError } from "@lib/types/validation.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Ambiguities } from "@lib/xsd/checks/ambiguity.js";
 import { Definitions, childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
-import { nameTestOf } from "@lib/xsd/checks/exclusions.js";
+import { constraintOf } from "@lib/xsd/checks/exclusions.js";
 import {
   Particle,
   contentModelOf,
@@ -11,7 +11,7 @@ import {
 } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Match, Substitutions } from "@lib/xsd/checks/substitutions.js";
-import { NameTest } from "@lib/xsd/utils/attributeWildcard.js";
+import { NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 
 const partsWithin = (particle: Particle): Particle[] =>
   particle.parts.flatMap((part) => [part, ...partsWithin(part)]);
@@ -56,7 +56,7 @@ const conflictsWithWildcard = (
     elements.some(({ node }) => substitutions.matchesOf(node).has(`${namespace} ${localName}`));
   const wildcards = parts
     .filter(({ kind, node }) => kind === "any" && processContentsOf(node) !== "skip")
-    .map(({ node }) => nameTestOf(node, definitions, isSibling));
+    .map(({ node }) => constraintOf(node, definitions, isSibling));
   return elements.filter((element) =>
     [...substitutions.matchesOf(element.node).values()].some(({ node, namespace }) => {
       const name = localNameOf(node);
@@ -64,7 +64,7 @@ const conflictsWithWildcard = (
       return (
         global !== undefined &&
         !alternatives.areSame(node, global) &&
-        wildcards.some((accepts) => accepts(namespace, name))
+        wildcards.some((constraint) => allowsName(constraint, namespace, name))
       );
     }),
   );
@@ -93,7 +93,7 @@ export const checkContentModels = (
       );
     for (const element of conflictsWithWildcard(model, definitions, substitutions, alternatives))
       report(element, "has other alternatives than the global element that an xs:any accepts here");
-    new Ambiguities(substitutions, (particle, other) =>
+    new Ambiguities(definitions, substitutions, (particle, other) =>
       report(particle, `is ambiguous: an element that it matches can also be ${tagOf(other.node)}`),
     ).check(model);
   };

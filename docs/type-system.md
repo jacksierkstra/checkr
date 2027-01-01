@@ -54,7 +54,19 @@ an `xsi:type`, and the `refer` of an `xs:keyref`. What the schema does declare i
 A namespace for which the document names a schema in `xsi:schemaLocation` counts too, but only for an element without a declaration and
 for what a wildcard accepts, and never when it is the target namespace.
 
-`notNamespace` and `notQName` of XSD 1.1 are applied in both versions. The comparison of a restriction with its base ignores them.
+### Wildcards in XSD 1.1
+
+`notNamespace` and `notQName` are applied in both versions. Only 1.1 looks at them when it compares a restriction with its base, or two
+wildcards in one content model. An `xs:anyAttribute` in an extension allows what its own or that of the base allows. `##defined` stays only when both
+have it, so the union can allow a name that neither of them allows (Structures 1.1, 3.10.6.3).
+
+An `xs:element` and an `xs:any` may compete in 1.1. The `xs:element` takes the child, also when only the `xs:any` would let the rest fit: `(a?, any)`
+rejects a single `a` and accepts two (Structures 1.1, 3.8.4.2). `matchPath` (`src/lib/validator/contentPath.ts`) does this for a content model with an
+`xs:any`. It goes through the children from first to last with all places that fit, and keeps only those of an `xs:element` when there is one.
+All other content goes to `matchContent`.
+
+An element that a strict or lax `xs:any` accepts must have a type that derives from that of an `xs:element` with its name in the content of the type or
+its base. Without a declaration of its own it gets that type. Attributes do not have this check.
 
 ## Facets
 
@@ -168,7 +180,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    In 1.1 an attribute group may contain itself: `AttributeUses` reads each group of the circle once.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
    and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support, also in an `xs:alternative`. `checkExclusions` finds a `notQName` in a namespace that the
-   wildcard does not allow anyway.
+   wildcard does not allow anyway, and in XSD 1.1 a prefix in it that is not declared.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
    from that of the head, and the type of an `xs:alternative` from that of its element, unless it is `xs:error`. Only the last one may have no `test`. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type,
@@ -185,12 +197,12 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
     there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
     whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In XSD 1.1 a restriction cannot
     change `inheritable` either. In an extension it finds an
-    `xs:anyAttribute` that no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.
+    `xs:anyAttribute` that in XSD 1.0 no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.
 11. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
     (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type and the same alternatives, and an `xs:all` is the whole content. A member of a
     substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
     (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
-    inherits. An `xs:any` with `notNamespace` or `notQName` is not compared. In XSD 1.1 an element must also have the same alternatives as the global one with its
+    inherits. In XSD 1.0 an `xs:any` with `notNamespace` or `notQName` is not compared. In XSD 1.1 an `xs:element` and an `xs:any` may match the same element, and an element must also have the same alternatives as the global one with its
     name, when an `xs:any` next to it accepts that one. Two tests are the same when they compile to the same expression.
 12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
