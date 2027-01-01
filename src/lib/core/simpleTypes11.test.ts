@@ -316,3 +316,33 @@ describe("derivation in XSD 1.1", () => {
     expect(perVersion("<r>1</r>", xsd)).toEqual([[], INVALID]);
   });
 });
+
+describe("a list of one item", () => {
+  // "1" belongs to the list and "01" to xs:int
+  const DIGITS =
+    named("ints", '<xs:list itemType="xs:int"/>') +
+    named("digits", restriction("ints", facet("pattern", "[0-9]( [0-9])*")));
+  const either = union("digits xs:int");
+
+  it("is the same value as that item in an enumeration of 1.1", () => {
+    const xsd = withType(restriction("u", facet("enumeration", "1")), DIGITS + named("u", either));
+    expect(perVersion("<r>01</r>", xsd)).toEqual([MISMATCH, []]);
+    expect(perVersion("<r>02</r>", xsd)).toEqual([MISMATCH, MISMATCH]);
+    expect(perVersion("<r>1 1</r>", xsd)).toEqual([MISMATCH, MISMATCH]);
+  });
+
+  it("is the same value as that item as a fixed value of 1.1", () => {
+    const xsd = schema(`<xs:element name="r" type="u" fixed="1"/>${DIGITS}${named("u", either)}`);
+    const [[before], after] = perVersion("<r>01</r>", xsd);
+    expect([before, after]).toEqual([expect.any(String), []]);
+    expect(perVersion("<r>1</r>", xsd)).toEqual([[], []]);
+  });
+
+  it("is so through a union in the list and in the union", () => {
+    const xsd = withType(
+      restriction("outer", facet("enumeration", "1")),
+      DIGITS + named("u", either) + named("outer", union("u xs:boolean")),
+    );
+    expect(codesOf("1.1", "<r>01</r>", xsd)).toEqual([]);
+  });
+});

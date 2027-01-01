@@ -164,6 +164,7 @@ A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `value
 - `+INF` is a number, and the year `0000` exists: it is 1 BCE and a leap year, `-0001` is 2 BCE.
 - `24:00:00` is the same `xs:time` as `00:00:00`. In an `xs:dateTime` it is the start of the next day, as in 1.0.
 - Any text is an `xs:anyURI`.
+- A list of one item is the same value as that item. This shows in a key, and in an enumeration or `fixed` of a union with a list type.
 - No value is within a `minInclusive` or `maxInclusive` of `NaN`. In both versions `NaN` is the same as itself in an enumeration or key, and zero the
   same as negative zero.
 

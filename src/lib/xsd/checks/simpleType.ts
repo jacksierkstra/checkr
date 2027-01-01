@@ -268,15 +268,29 @@ const typeFaults = (text: string, raw: string, type: SimpleType): ValueFault[] =
     .flatMap((value) => fault(`must be a list, in which "${value}" does not fit`, "a list", value));
 };
 
+/** The type and normalised text of a value of a union. In 1.1 a list of one item is the same value as that item (Datatypes 1.1, 2.2.2). */
+const valueIn = (union: SimpleType, raw: string): [SimpleType, string] | undefined => {
+  const member = memberOf(union, raw);
+  if (!member) return undefined;
+  const text = normalizeFor(raw, member);
+  const [item] = member.parts;
+  if (member.xsdVersion === "1.0" || !item) return [member, text];
+  if (member.variety === "union") return valueIn(member, raw);
+  const isItem = member.variety === "list" && itemsOf(text).length === 1;
+  if (!isItem) return [member, text];
+  return item.variety === "union" ? valueIn(item, text) : [item, text];
+};
+
 /** Whether two values of the type are the same one. A value of a type that is not known is only equal as text. */
 export const isSame = (type: SimpleType | undefined, first: string, second: string): boolean => {
   if (!type) return first === second;
   if (type.variety === "union") {
-    const [member, other] = [memberOf(type, first), memberOf(type, second)];
-    if (!member || !other) return first === second;
+    const values = [valueIn(type, first), valueIn(type, second)];
+    if (!values[0] || !values[1]) return first === second;
+    const [[member, a], [other, b]] = [values[0], values[1]];
     const isComparable = member.variety === "atomic" && other.variety === "atomic";
     if (member !== other && !(isComparable && member.primitive === other.primitive)) return false;
-    return isSame(member, normalizeFor(first, member), normalizeFor(second, other));
+    return isSame(member, a, b);
   }
   const [a, b] = [normalizeFor(first, type), normalizeFor(second, type)];
   if (type.variety === "atomic") {
