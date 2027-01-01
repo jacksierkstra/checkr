@@ -21,15 +21,18 @@ const addId = (id: string, owner: Node | null, { xsdVersion }: SimpleType, found
 };
 
 /** Collects the identifiers in a value. An xs:ID in it belongs to `owner`. */
-const collect = ({ type, raw }: Value, owner: Node | null, found: Identifiers): void => {
+const collect = (value: Value, owner: Node | null, found: Identifiers): void => {
+  const { type } = value;
   if (!type) return;
   if (type.variety === "union") {
-    collect({ type: memberOf(type, raw), raw }, owner, found);
+    collect({ ...value, type: memberOf(type, value) }, owner, found);
     return;
   }
-  const text = normalizeFor(raw, type);
+  const text = normalizeFor(value, type);
   if (type.variety === "list") {
-    itemsOf(text).forEach((item) => collect({ type: type.parts[0], raw: item }, owner, found));
+    itemsOf(text).forEach((item) =>
+      collect({ ...value, type: type.parts[0], raw: item }, owner, found),
+    );
   } else if (isValidBuiltinType(text, type.builtin)) {
     if (type.builtin === "xs:ID") addId(text, owner, type, found);
     if (type.builtin === "xs:IDREF") found.refs.push(text);

@@ -2,6 +2,7 @@ import { Assessments, Value, isNamespaceDeclaration } from "@lib/validator/asses
 import {
   SimpleType,
   ValueFault,
+  Written,
   accepts,
   memberOf,
   normalizeFor,
@@ -12,16 +13,16 @@ import { AtomicValue, UNTYPED, XPathNode } from "@lib/xsd/xpath/item.js";
 
 const untyped = (text: string): AtomicValue[] => [{ type: UNTYPED, text }];
 
-/** The typed value, or undefined when it is not valid. The prefixes in it are those of the element. */
-export const validValuesOf = ({ raw, type }: Value, element: Element): AtomicValue[] | undefined =>
-  type && accepts(type, raw)
-    ? valuesOf(type, raw, (prefix) => namespaceOfPrefix(prefix, element))
+/** The typed value, or undefined when it is not valid. */
+export const validValuesOf = (value: Value): AtomicValue[] | undefined =>
+  value.type && accepts(value.type, value)
+    ? valuesOf(value.type, value, (prefix) => namespaceOfPrefix(prefix, value.at))
     : undefined;
 
-/** Each xs:QName or xs:NOTATION in a value with a prefix that is not declared at the element. Only XSD 1.1 mode rejects it. */
-export const unboundNames = (value: Value, element: Element): ValueFault[] => {
+/** Each xs:QName or xs:NOTATION in a value with a prefix that is not declared. Only XSD 1.1 mode rejects it. */
+export const unboundNames = (value: Value): ValueFault[] => {
   if (value.type?.xsdVersion !== "1.1" || !value.raw.includes(":")) return [];
-  return (validValuesOf(value, element) ?? [])
+  return (validValuesOf(value) ?? [])
     .filter(({ text, namespace }) => namespace === "" && text.includes(":"))
     .map(({ text }) => ({
       kind: "type",
@@ -31,10 +32,10 @@ export const unboundNames = (value: Value, element: Element): ValueFault[] => {
 };
 
 /** The nearest built-in type of a value. Lists have none of their own, and a union has that of the member. */
-const typeNameOf = (type: SimpleType, raw: string): string => {
+const typeNameOf = (type: SimpleType, value: Written): string => {
   if (type.variety === "atomic") return type.builtin;
-  const member = type.variety === "union" ? memberOf(type, raw) : undefined;
-  return member ? typeNameOf(member, raw) : "xs:anySimpleType";
+  const member = type.variety === "union" ? memberOf(type, value) : undefined;
+  return member ? typeNameOf(member, value) : "xs:anySimpleType";
 };
 
 const textNode = (text: string, parent: XPathNode): XPathNode => ({
@@ -46,14 +47,9 @@ const textNode = (text: string, parent: XPathNode): XPathNode => ({
   typedValue: untyped(text),
 });
 
-const attributeNode = (
-  name: XPathNode["name"],
-  value: Value,
-  element: Element,
-  parent: XPathNode,
-): XPathNode => {
+const attributeNode = (name: XPathNode["name"], value: Value, parent: XPathNode): XPathNode => {
   const { raw, type } = value;
-  const text = type ? normalizeFor(raw, type) : raw;
+  const text = type ? normalizeFor(value, type) : raw;
   return {
     kind: "attribute",
     name,
@@ -61,9 +57,9 @@ const attributeNode = (
     children: [],
     attributes: [],
     text,
-    type: type ? typeNameOf(type, raw) : UNTYPED,
+    type: type ? typeNameOf(type, value) : UNTYPED,
     get typedValue() {
-      return validValuesOf(value, element) ?? untyped(text);
+      return validValuesOf(value) ?? untyped(text);
     },
   };
 };
@@ -79,15 +75,15 @@ const attributeNodes = (
     .filter((attr) => !isNamespaceDeclaration(attr))
     .map((attr) => {
       const key = nameKey(attr);
-      const value = absent.get(key) ?? { raw: attr.value };
+      const value = absent.get(key) ?? { raw: attr.value, at: element };
       absent.delete(key);
       const { namespaceURI, localName, prefix } = attr;
       const name = { namespace: namespaceURI ?? "", localName, prefix: prefix ?? undefined };
-      return attributeNode(name, value, element, parent);
+      return attributeNode(name, value, parent);
     });
   const others = [...absent].map(([key, value]) => {
     const [namespace, localName] = key.split(" ");
-    return attributeNode({ namespace, localName }, value, element, parent);
+    return attributeNode({ namespace, localName }, value, parent);
   });
   return [...present, ...others];
 };
@@ -119,7 +115,7 @@ export class AssertedElement implements XPathNode {
   get text(): string {
     const value = this.assessment?.value;
     if (!value) return this.element.textContent ?? "";
-    return this.parent && value.type ? normalizeFor(value.raw, value.type) : value.raw;
+    return this.parent && value.type ? normalizeFor(value, value.type) : value.raw;
   }
 
   get type(): string {
@@ -128,7 +124,7 @@ export class AssertedElement implements XPathNode {
     const { value, definition } = this.assessment;
     const { simpleType, content } = definition;
     return content === "simple" && simpleType
-      ? typeNameOf(simpleType, value?.raw ?? "")
+      ? typeNameOf(simpleType, value ?? { raw: "", at: this.element })
       : "xs:anyType";
   }
 
@@ -142,7 +138,7 @@ export class AssertedElement implements XPathNode {
     const { isNil, value, definition } = assessment;
     if (isNil || definition.content === "empty") return [];
     if (definition.content === "elements") return undefined;
-    return (value && validValuesOf(value, this.element)) ?? untyped(text);
+    return (value && validValuesOf(value)) ?? untyped(text);
   }
 
   get children(): XPathNode[] {
@@ -212,7 +208,7 @@ export const testedElement = (element: Element, inherited: Map<string, Value>): 
       return plain.namespaces;
     },
   };
-  const values = new Map(others.map(([key, { raw }]) => [key, { raw }]));
+  const values = new Map(others.map(([key, { raw, at }]) => [key, { raw, at }]));
   node.attributes = attributeNodes(element, node, values);
   return node;
 };

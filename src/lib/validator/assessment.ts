@@ -1,10 +1,9 @@
-import { SimpleType } from "@lib/xsd/checks/simpleType.js";
+import { SimpleType, Written } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, TypeDefinition } from "@lib/xsd/schema.js";
 import { XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
 /** The value of an element or attribute, with its default when it has none itself. */
-export interface Value {
-  raw: string;
+export interface Value extends Written {
   /** Undefined for a type that is not known, such as that of an undeclared attribute. */
   type?: SimpleType;
 }

@@ -15,7 +15,7 @@ import {
   leavesOf,
   processContentsOf,
 } from "@lib/xsd/checks/particles.js";
-import { ValueFault, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
+import { ValueFault, Written, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
 
@@ -122,7 +122,7 @@ export class DocumentValidator {
   /** Structures 1.1, 3.13.4. What is in the element was validated before. */
   private checkAssertions(node: Element, { assertions }: TypeDefinition, value?: Value): void {
     const item = new AssertedElement(node, this.assessments);
-    const values = (value && validValuesOf(value, node)) ?? [];
+    const values = (value && validValuesOf(value)) ?? [];
     for (const assertion of assertions) {
       const fault = assertionFault(assertion, values, item);
       if (fault) this.report(node, "ASSERTION_FAILED", fault, { expected: assertion.test });
@@ -155,21 +155,22 @@ export class DocumentValidator {
     const children = directChildElements(node);
     const text = ownText(node);
     const isEmpty = children.length === 0 && text === "";
-    const raw = isEmpty ? (declaration?.default ?? declaration?.fixed ?? "") : text;
+    const own = { raw: text, at: node };
+    const written = (isEmpty && (declaration?.default ?? declaration?.fixed)) || own;
 
     if (content === "simple") {
       for (const child of children)
         this.report(child, "UNEXPECTED_ELEMENT", `is not allowed: <${node.localName}> has a value`);
-      this.validateValue(node, raw, declaration, definition);
-      const value = { raw, type: simpleType };
+      this.validateValue(node, written, declaration, definition);
+      const value = { ...written, type: simpleType };
       // The prefixes in a default are those of the schema
-      if (!isEmpty) this.reportFaults(node, unboundNames(value, node));
+      if (!isEmpty) this.reportFaults(node, unboundNames(value));
       return value;
     }
     if (definition.type === "xs:anyType") this.validateLax(children);
     else this.validateChildren(node, children, definition);
 
-    if (content === "mixed") this.checkFixedText(node, raw, declaration, children);
+    if (content === "mixed") this.checkFixedText(node, written.raw, declaration, children);
     else if (
       content &&
       (/[^ \t\n\r]/.test(text) || (content === "empty" && !isEmpty && !children.length))
@@ -188,13 +189,13 @@ export class DocumentValidator {
 
   private validateValue(
     node: Element,
-    raw: string,
+    value: Written,
     declaration: ElementDeclaration | undefined,
     { simpleType }: TypeDefinition,
   ): void {
-    this.reportFaults(node, simpleType ? faultsOf(simpleType, raw) : []);
+    this.reportFaults(node, simpleType ? faultsOf(simpleType, value) : []);
     const fixed = declaration?.fixed;
-    if (fixed !== undefined && !isSame(simpleType, fixed, raw)) this.reportFixed(node, fixed, raw);
+    if (fixed && !isSame(simpleType, fixed, value)) this.reportFixed(node, fixed.raw, value.raw);
   }
 
   /** Mixed content with a fixed value is compared as text, and holds no elements (Structures 1.0, 3.3.4). */
@@ -204,7 +205,7 @@ export class DocumentValidator {
     declaration: ElementDeclaration | undefined,
     children: Element[],
   ): void {
-    const fixed = declaration?.fixed;
+    const fixed = declaration?.fixed?.raw;
     if (fixed !== undefined && (children.length > 0 || raw !== fixed))
       this.reportFixed(node, fixed, raw);
   }

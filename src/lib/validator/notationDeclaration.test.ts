@@ -61,7 +61,9 @@ describe("xs:notation declaration", () => {
 
   describe("when no notations are declared", () => {
     it("allows a notation of a namespace that is not loaded", () => {
-      expect(validate(`<image format="o:gif"/>`, schemaWithoutNotations).valid).toBe(true);
+      expect(
+        validate(`<image xmlns:o="urn:other" format="o:gif"/>`, schemaWithoutNotations).valid,
+      ).toBe(true);
     });
 
     it("rejects an invalid QName value", () => {

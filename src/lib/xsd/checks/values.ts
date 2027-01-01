@@ -62,7 +62,9 @@ const checkValue = (
   const simpleType = simpleTypes.typeOf(type);
   if (simpleType?.builtin === "xs:ID" && simpleType.xsdVersion === "1.0")
     return report("is not allowed on an xs:ID");
-  return !simpleType || accepts(simpleType, value) ? [] : report("is not a value of its type");
+  return !simpleType || accepts(simpleType, { raw: value, at: node })
+    ? []
+    : report("is not a value of its type");
 };
 
 /** Reports each declaration whose type or value is not allowed. */

@@ -105,6 +105,7 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 - ✅ `xs:any` and `xs:anyAttribute` wildcards, with `processContents` enforcement (strict / lax / skip)
 - ✅ `xs:any` and `xs:anyAttribute` `namespace` constraint (`##any`, `##local`, `##targetNamespace`, `##other`, a list of URIs), also in an `xs:group` or `xs:attributeGroup`
 - ✅ `xs:notation` declaration parsing and `xs:NOTATION` value validation
+- ✅ An `xs:QName` or `xs:NOTATION` is compared with an enumeration or a `fixed` value by its namespace, whatever its prefix is
 
 ## Annotation elements
 `xs:annotation`, `xs:documentation`, and `xs:appinfo` are silently ignored — they are purely informational and carry no validation semantics.

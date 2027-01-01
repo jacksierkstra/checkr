@@ -3,6 +3,7 @@ import { Assertion, Assertions } from "@lib/xsd/checks/assertions.js";
 import { Definitions, Type, childrenOf, isTrue } from "@lib/xsd/checks/definitions.js";
 import {
   SimpleType,
+  Written,
   accepts,
   builtinType,
   listOf,
@@ -132,11 +133,13 @@ const relationFault = (name: string, value: string, step: Step): string | undefi
   return broken && `must be ${broken[1]} the ${broken[0]} "${type.facets.get(broken[0])?.value}"`;
 };
 
-const isInBase = (name: string, raw: string, base: SimpleType): boolean => {
-  if (name === "enumeration") return accepts(base, raw);
+const writtenIn = (node: Element): Written => ({ raw: node.getAttribute("value") ?? "", at: node });
+
+const isInBase = (name: string, value: Written, base: SimpleType): boolean => {
+  if (name === "enumeration") return accepts(base, value);
   return (
     !BOUNDS.includes(name) ||
-    isValidBuiltinType(normalizeFor(raw, base), base.builtin, base.xsdVersion)
+    isValidBuiltinType(normalizeFor(value, base), base.builtin, base.xsdVersion)
   );
 };
 
@@ -144,14 +147,15 @@ const isInBase = (name: string, raw: string, base: SimpleType): boolean => {
 const applyFacet = (node: Element, step: Step): ValidationError[] => {
   const { base, type, own } = step;
   const name = node.localName;
-  const raw = node.getAttribute("value") ?? "";
+  const written = writtenIn(node);
+  const { raw } = written;
   const report = (reason: string) => [invalid(`${tagOf(node)} with "${raw}" ${reason}.`, raw)];
 
   if (!isAllowed(name, base))
     return [invalid(`${tagOf(node)} does not apply to its base type.`, name)];
-  if (!isInBase(name, raw, base)) return report("is not a value of the base type");
+  if (!isInBase(name, written, base)) return report("is not a value of the base type");
   if (["pattern", "enumeration", "assertion"].includes(name)) return [];
-  const value = BOUNDS.includes(name) ? normalizeFor(raw, base) : raw.trim();
+  const value = BOUNDS.includes(name) ? normalizeFor(written, base) : raw.trim();
   const fault = relationFault(name, value, step);
   if (fault) return report(fault);
   own.add(name);
@@ -168,8 +172,8 @@ const restrict = (base: SimpleType, restriction: Element, assertions: Assertion[
     FACET_NAMES[base.xsdVersion].has(c.localName),
   );
   const valuesOf = (name: string) =>
-    facets.filter((f) => f.localName === name).map((f) => f.getAttribute("value") ?? "");
-  const patterns = valuesOf("pattern");
+    facets.filter(({ localName }) => localName === name).map(writtenIn);
+  const patterns = valuesOf("pattern").map(({ raw }) => raw);
   const enumeration = valuesOf("enumeration");
   const type: SimpleType = {
     ...base,

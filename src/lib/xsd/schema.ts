@@ -18,7 +18,7 @@ import {
   leavesOf,
   wildcardConstraintOf,
 } from "@lib/xsd/checks/particles.js";
-import { SimpleType } from "@lib/xsd/checks/simpleType.js";
+import { SimpleType, Written } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { NameConstraint, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
 import { nameKey, namespaceOfReference } from "@lib/xsd/utils/nodes.js";
@@ -29,8 +29,8 @@ export interface ElementDeclaration {
   type: Type;
   isAbstract: boolean;
   isNillable: boolean;
-  default?: string;
-  fixed?: string;
+  default?: Written;
+  fixed?: Written;
   /** The derivations that an xsi:type may not use, by the element or its type. */
   block: string[];
   /** The types that its attributes choose from instead of `type`; empty when it always has that one. */
@@ -45,8 +45,8 @@ export interface AttributeDeclaration {
   isRequired: boolean;
   isInheritable: boolean;
   /** An absent attribute gets the fixed value, or else this one. */
-  default?: string;
-  fixed?: string;
+  default?: Written;
+  fixed?: Written;
   /** Undefined when it is not loaded (ADR-009). */
   simpleType?: SimpleType;
 }
@@ -68,6 +68,9 @@ export interface TypeDefinition {
   /** Of a complex type, with those of its base. */
   assertions: Assertion[];
 }
+
+const defaultOf = (node: Element | undefined): Written | undefined =>
+  node?.hasAttribute("default") ? { raw: node.getAttribute("default") ?? "", at: node } : undefined;
 
 const elementsIn = (particle: Particle): Element[] =>
   particle.kind === "element" ? [particle.node] : particle.parts.flatMap(elementsIn);
@@ -198,8 +201,8 @@ export class Schema {
         type: this.definitions.typeOf(element),
         isAbstract: isTrue(element, "abstract"),
         isNillable: isTrue(element, "nillable"),
-        default: element.getAttribute("default") ?? undefined,
-        fixed: element.getAttribute("fixed") ?? undefined,
+        default: defaultOf(element),
+        fixed: fixedValueOf(element, this.definitions),
         block: this.definitions.blockedBy(element),
         alternatives: this.alternatives.of(element),
         constraints: this.definitions.constraintsOf(element),
@@ -299,7 +302,7 @@ export class Schema {
         name: localNameOf(node),
         isRequired: isRequired(node),
         isInheritable: isInheritable(node, definitions),
-        default: node.getAttribute("default") ?? global?.getAttribute("default") ?? undefined,
+        default: defaultOf(node) ?? defaultOf(global),
         fixed: fixedValueOf(node, definitions),
         simpleType: this.simpleTypes.typeOf(definitions.typeOf(node)),
       };

@@ -148,7 +148,7 @@ export const compareValues = (
       return a.replace(/ /g, "") === b.replace(/ /g, "") ? 0 : undefined;
     case "xs:QName":
     case "xs:NOTATION":
-      // The prefixes are not resolved: two of them can stand for one namespace
+      // Without the prefix: the caller compares the namespaces
       return a.replace(/^.*:/, "") === b.replace(/^.*:/, "") ? 0 : undefined;
     default: {
       const [first, second] = [a, b].map((text) => momentOf(text, primitive, version));

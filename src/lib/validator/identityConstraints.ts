@@ -141,7 +141,7 @@ class IdentityChecker {
       return [
         {
           text: row.map(({ raw }) => raw.trim()).join(", "),
-          key: row.map((value, i) => valueKey(value, found[i][0].node)).join(SEPARATOR),
+          key: row.map(valueKey).join(SEPARATOR),
         },
       ];
     });
@@ -163,8 +163,8 @@ class IdentityChecker {
   }
 
   /** A value of which the declaration may be in a schema that is not loaded is compared as text. */
-  private untyped(namespace: string | null, raw: string | null): FieldValue {
-    return this.located.isKnown(namespace) ? "complex" : { raw: raw ?? "" };
+  private untyped(at: Element, namespace: string | null, raw: string | null): FieldValue {
+    return this.located.isKnown(namespace) ? "complex" : { raw: raw ?? "", at };
   }
 
   /** What a wildcard accepts without a declaration has no simple type. */
@@ -173,9 +173,11 @@ class IdentityChecker {
     if (attribute !== undefined) {
       const [namespace, localName] = attribute.split(" ");
       const value = assessment?.attributes.get(attribute);
-      return value ?? this.untyped(namespace, node.getAttributeNS(namespace || null, localName));
+      return (
+        value ?? this.untyped(node, namespace, node.getAttributeNS(namespace || null, localName))
+      );
     }
-    if (!assessment) return this.untyped(node.namespaceURI, node.textContent);
+    if (!assessment) return this.untyped(node, node.namespaceURI, node.textContent);
     return assessment.definition.content === "simple" ? assessment.value : "complex";
   }
 }

@@ -2,7 +2,7 @@ import { ValidationError } from "@lib/types/validation.js";
 import { unboundNames } from "@lib/validator/assertedNodes.js";
 import { Value, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
-import { ValueFault, faultsOf, isSame, normalizeFor } from "@lib/xsd/checks/simpleType.js";
+import { ValueFault, Written, faultsOf, isSame, normalizeFor } from "@lib/xsd/checks/simpleType.js";
 import { AttributeDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { AttributeWildcard, allowsAttribute } from "@lib/xsd/utils/attributeWildcard.js";
 import { nameKey } from "@lib/xsd/utils/nodes.js";
@@ -65,12 +65,12 @@ export class AttributeValidator {
       this.report(use.name, "is required but missing", { code: "ATTRIBUTE_MISSING" });
       return;
     }
-    const raw = use.fixed ?? use.default;
-    if (raw !== undefined) this.collect(key, raw, use);
+    const value = use.fixed ?? use.default;
+    if (value) this.collect(key, value, use);
   }
 
-  private collect(key: string, raw: string, declaration: AttributeDeclaration): void {
-    const value = { raw, type: declaration.simpleType };
+  private collect(key: string, written: Written, declaration: AttributeDeclaration): void {
+    const value = { ...written, type: declaration.simpleType };
     this.values.set(key, value);
     if (declaration.isInheritable) this.inheritable.set(key, value);
   }
@@ -78,16 +78,17 @@ export class AttributeValidator {
   /** Checks an attribute against its declaration. */
   private check(attr: Attr, declaration: AttributeDeclaration): void {
     const { fixed, simpleType: type } = declaration;
-    this.collect(nameKey(attr), attr.value, declaration);
-    const faults = type ? faultsOf(type, attr.value) : [];
-    faults.push(...unboundNames({ raw: attr.value, type }, this.node));
+    const value = { raw: attr.value, at: this.node };
+    this.collect(nameKey(attr), value, declaration);
+    const faults = type ? faultsOf(type, value) : [];
+    faults.push(...unboundNames({ ...value, type }));
     for (const { kind, reason, expected, actual } of faults)
       this.report(attr.localName, reason, { code: CODES[kind], expected, actual });
 
-    if (fixed === undefined || isSame(type, fixed, attr.value)) return;
-    const actual = type ? normalizeFor(attr.value, type) : attr.value;
-    this.report(attr.localName, `must be fixed to '${fixed}', but found '${actual}'`, {
-      expected: fixed,
+    if (fixed === undefined || isSame(type, fixed, value)) return;
+    const actual = type ? normalizeFor(value, type) : attr.value;
+    this.report(attr.localName, `must be fixed to '${fixed.raw}', but found '${actual}'`, {
+      expected: fixed.raw,
       actual,
     });
   }
