@@ -82,4 +82,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-076 | Take schema documents from the caller, and support xs:import | done | P1 |
 | CK-077 | Support xs:include | done | P1 |
 | CK-078 | Support xs:redefine | done | P2 |
-| CK-079 | Support xs:override | todo | P2 |
+| CK-079 | Support xs:override | done | P2 |

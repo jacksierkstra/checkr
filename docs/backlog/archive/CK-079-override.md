@@ -3,7 +3,7 @@ id: CK-079
 title: Support xs:override
 area: xsd
 priority: P2
-status: todo
+status: done
 depends_on: [CK-077]
 required_context: [docs/adr/ADR-036-schemas-from-the-caller.md, docs/type-system.md]
 optional_context: [docs/research/xsd-11.md, docs/adr/ADR-028-xsd-11-support.md]
@@ -61,3 +61,19 @@ CK-077 for the documents, and CK-060 through it for the 1.1 mode. Changes the W3
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+`findOverrides` (`src/lib/xsd/overrides.ts`) finds which declaration takes the place of which, in the schema that an `xs:override` names and in all that one includes or overrides. Nothing
+is copied: a schema that is there in two versions always declares some name in two ways, which is an error.
+
+- An `xs:override` that is not supplied is skipped, as the specification says (Structures 1.1, 4.2.5). ADR-036 first made it an error and is amended, like for `xs:include`.
+- W3C: 95 more tests run for XSD 1.1 and all pass. No test is skipped for a missing construct any more. Nothing changes for XSD 1.0.
+  The owner made the baseline for 1.1 again with `--init` on 2027-01-02; its list of 12 failing tests is the same.
+- `over015.n02` showed that names in values were compared without their namespace, in both versions. That is fixed on its own in `403c1aa`.
+- The runner leaves out a schema document with a `role` such as `overridden`: the principal one asks for it.
+- The JavaScript in `dist` grows by 1.4%, from 373,940 to 379,235 characters without the source map comments. The benchmark shows no clear slowdown.
+
+What would surprise you:
+
+- A new declaration gets defaults such as `elementFormDefault` from the schema that it is put in, but looks up prefixes and each `xs:import` where it is written. `over029` expects the latter.
+- The declaration that is replaced must still have a valid structure, although the specification does not ask for that.
+- Without `resolveSchema`, XSD 1.1 mode now skips an `xs:override` instead of rejecting it, as ADR-028 and ADR-036 say.

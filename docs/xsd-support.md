@@ -40,7 +40,7 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ An `xs:complexContent` cannot extend a type with simple content, also when it only adds attributes
 - 🚧 An `xs:ENTITY` or `xs:ENTITIES` only has to be a name, or a list of names, in both versions. Whether the DTD declares that entity is not checked
 - 🚧 A restriction that is too large to compare with its base is rejected, with a message that says so
-- 🚧 Everything else that only 1.1 has, such as `xs:override`, gives a `SCHEMA_INVALID` error, as in 1.0
+- ✅ `xs:override`, when the caller supplies the other schema. In 1.0 it gives a `SCHEMA_INVALID` error
 
 ## XPath in XSD 1.1
 checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert`, `xs:assertion`
@@ -113,7 +113,7 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 ## Mistakes in the schema
 A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not validated. Checked today:
 - ✅ References to a type, element, attribute, group, attribute group or key that does not exist
-- ✅ With `resolveSchema`, an `xs:import` of the own namespace, an `xs:import`, `xs:include` or `xs:redefine` that gives a schema with another namespace, a redefinition of something that does not exist or that breaks the rules for it, and a reference into a namespace that its document does not import
+- ✅ With `resolveSchema`, an `xs:import` of the own namespace, an `xs:import`, `xs:include`, `xs:redefine` or `xs:override` that gives a schema with another namespace, two different versions of one schema by an `xs:override`, a redefinition of something that does not exist or that breaks the rules for it, and a reference into a namespace that its document does not import
 - ✅ Two global declarations of one kind, or two identity constraints, with the same name
 - ✅ Elements, attributes and attribute values that XSD 1.0 does not have, or not in that place, order or number
 - ✅ Combinations that are not allowed, such as `ref` with `name`, `default` with `fixed`, or `minOccurs` above `maxOccurs`
@@ -136,7 +136,7 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ An `xs:notation` with neither `public` nor `system`, an `xs:NOTATION` used without an enumeration, and an enumeration of a notation that does not exist
 
 The checks run in steps, and a step only runs when the ones before it found nothing. So there can be more mistakes than are reported.
-A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load, and that is not supplied, is not an error. A few other
+A reference to something that an `xs:import`, `xs:include`, `xs:redefine` or `xs:override` would have to load, and that is not supplied, is not an error. A few other
 mistakes are not found, see the [known limitations](./type-system.md#known-limitations). Decision: [ADR-034](./adr/ADR-034-schema-validation.md).
 
 An element with a condition such as `vc:minVersion="1.1"` that the chosen version does not meet is left out. `notNamespace` and `notQName`

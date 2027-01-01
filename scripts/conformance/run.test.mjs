@@ -20,8 +20,6 @@ const FILES = {
   "data/a.xsd": xsd("<!-- <s:import/> -->"),
   "data/b.xsd": xsd().replace(" xmlns", ' targetNamespace="urn:b" xmlns'),
   "data/import.xsd": xsd('<s:import schemaLocation=" ./b.xsd"/>'),
-  "data/override.xsd": xsd("<s:override/>"),
-  "data/indirect.xsd": xsd('<s:redefine schemaLocation="override.xsd"/><s:import schemaLocation="indirect.xsd"/>'),
   "data/a.xml": "<a/>",
 };
 const doc = (href) => `<schemaDocument xlink:href="../data/${href}"/>`;
@@ -83,8 +81,6 @@ test("selection: version is honoured on set, test and expected", () => {
 
 test("selection: every out-of-scope schema is skipped with its reason", () => {
   const reason = (body) => select(body)[0][1];
-  assert.match(reason(schemaTest(doc("override.xsd") + VALID)), /^override/);
-  assert.match(reason(schemaTest(doc("indirect.xsd") + VALID)), /^override/);
   assert.match(reason(schemaTest(doc("gone.xsd") + VALID)), /^file missing/);
   assert.match(reason(instance(VALID)), /^no schema document/);
   assert.match(reason(schemaTest(doc("a.xsd") + '<expected validity="indeterminate"/>')), /^no single expected/);

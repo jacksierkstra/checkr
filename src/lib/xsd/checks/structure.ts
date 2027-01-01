@@ -66,11 +66,8 @@ export const tagOf = (node: Element): string => {
   return `<${node.nodeName}${attribute}>${placeOf(node)}`;
 };
 
-/** What to add to the message about something that only XSD 1.1 has. */
-const HINTS: Record<XsdVersion, string> = {
-  "1.0": ' It is part of XSD 1.1: use new Checkr({ xsdVersion: "1.1" }).',
-  "1.1": " checkr does not support this part of XSD 1.1 yet.",
-};
+/** What to add to the message in 1.0 about something that only XSD 1.1 has. */
+const HINT = ' It is part of XSD 1.1: use new Checkr({ xsdVersion: "1.1" }).';
 
 /** One element to check, with its place and the version of XSD that applies. */
 interface Checked {
@@ -88,7 +85,8 @@ const checkAttributes = ({ node, parent, shape, version }: Checked): ValidationE
     if (namespaceURI && namespaceURI !== XSD_NAMESPACE) return [];
     const type = shape.attributes.get(name)?.type;
     if (!type) {
-      const hint = isAttributeOf11(name, node.localName, parent) ? HINTS[version] : "";
+      const isOf11 = version === "1.0" && isAttributeOf11(name, node.localName, parent);
+      const hint = isOf11 ? HINT : "";
       return [invalid(`The attribute "${name}" is not allowed on ${tagOf(node)}.${hint}`, name)];
     }
     // The spaces in a pattern count
@@ -153,10 +151,11 @@ const checkContent = ({ node, shape, version }: Checked): ValidationError[] => {
     .filter((child) => child.namespaceURI !== XSD_NAMESPACE || !allowed.has(child.localName))
     .map((child) => {
       const isOf11 =
+        version === "1.0" &&
         child.namespaceURI === XSD_NAMESPACE &&
         isElementOf11(child.localName) &&
         !shapeFor(version, child.localName, node.localName);
-      const hint = isOf11 ? HINTS[version] : "";
+      const hint = isOf11 ? HINT : "";
       return invalid(`${tagOf(child)} is not allowed in ${tagOf(node)}.${hint}`, child.nodeName);
     });
 

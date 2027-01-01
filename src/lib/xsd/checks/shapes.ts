@@ -197,8 +197,9 @@ const ROWS_OF_11: Row[] = [
   [
     "schema",
     `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`,
-    `${INCLUSIONS} (defaultOpenContent annotation*)? ${DECLARATIONS}`,
+    `${INCLUSIONS.replace("redefine", "redefine|override")} (defaultOpenContent annotation*)? ${DECLARATIONS}`,
   ],
+  ["override", "schemaLocation!:anyURI", `(annotation|${DEFINITIONS}|element|attribute|notation)*`],
   // `checkCombinations` has the rule on `mode` and the xs:any
   ["openContent", "mode:openContentMode", "any?"],
   ["defaultOpenContent", "mode:defaultOpenContentMode appliesToEmpty:boolean", "any"],
@@ -245,7 +246,7 @@ const ROWS_OF_11: Row[] = [
 ];
 
 const NO_ID = ["appinfo", "documentation"];
-const OWN_ANNOTATION = [...NO_ID, "schema", "redefine", "annotation"];
+const OWN_ANNOTATION = [...NO_ID, "schema", "redefine", "override", "annotation"];
 
 const words = (text = ""): string[] => text.match(/\S+/g) ?? [];
 
@@ -293,5 +294,8 @@ export const isElementOf11 = (name: string): boolean => ELEMENTS_OF_11.has(name)
 export const isAttributeOf11 = (attribute: string, name: string, parent = ""): boolean =>
   ATTRIBUTES_OF_11.get(attribute)?.test(`${parent}/${name}`) ?? false;
 
-export const shapeFor = (version: XsdVersion, name: string, parent = ""): Shape | undefined =>
-  SHAPES[version].get(`${parent}/${name}`) ?? SHAPES[version].get(name);
+export const shapeFor = (version: XsdVersion, name: string, parent = ""): Shape | undefined => {
+  const shapes = SHAPES[version];
+  // What an xs:override holds takes the place of a child of an xs:schema
+  return shapes.get(`${parent === "override" ? "schema" : parent}/${name}`) ?? shapes.get(name);
+};

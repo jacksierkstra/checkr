@@ -7,21 +7,17 @@ import {
   namespaceOfReference,
   targetNamespaceOf,
 } from "@lib/xsd/utils/nodes.js";
-import { Redefinitions } from "@lib/xsd/utils/notLoaded.js";
+import { INCLUSIONS, Redefinitions } from "@lib/xsd/utils/notLoaded.js";
 
 export interface Inclusions {
   roots: Element[];
-  /** The xs:schema that each xs:include and xs:redefine gives. */
-  included: Map<Element, Element>;
+  /** The xs:schema that each of the elements that ask for one gives. */
+  targets: Map<Element, Element>;
+  /** What stands in the place of each declaration that an xs:override replaces. */
+  replacements: Map<Element, Element>;
   /** The namespaces of which a part is not loaded. */
   unloaded: Set<string>;
 }
-
-const isRedefinition = (node: Element): boolean =>
-  (node.parentNode as Element).localName === "redefine";
-
-const redefinitionsIn = (root: Element): Element[] =>
-  directXsdChildren(root, "redefine").flatMap(childrenOf);
 
 const keyOf = (node: Element): string =>
   `${node.localName.replace(/^(simple|complex)Type$/, "type")} ${tokensOf(node, "name")[0]}`;
@@ -67,27 +63,45 @@ const faultOf = (node: Element, references: Element[]): string | undefined => {
   return isOnce ? undefined : "must have itself exactly once";
 };
 
-export const findRedefinitions = ({
-  roots,
-  included,
-  unloaded,
-}: Inclusions): { redefinitions: Redefinitions; errors: ValidationError[] } => {
+/** Where the declarations of a schema are, each replaced as an xs:override asks. */
+const placesIn = ({ targets, replacements }: Inclusions) => {
+  const inPlace = (node: Element): Element => replacements.get(node) ?? node;
+  const places = new Map([...replacements].map(([node, replacement]) => [replacement, node]));
+  /** The xs:schema or xs:redefine that a declaration is in. */
+  const holderOf = (node: Element) => (places.get(node) ?? node).parentNode as Element;
+  const isRedefinition = (node: Element): boolean => holderOf(node).localName === "redefine";
+  const redefinitionsIn = (root: Element): Element[] =>
+    directXsdChildren(root, "redefine").flatMap(childrenOf).map(inPlace);
+  const globalsIn = (root: Element): Element[] => [
+    ...directChildElements(root).map(inPlace),
+    ...redefinitionsIn(root),
+  ];
+
   /** What an xs:schema and those that it includes declare under a key. */
   const declaredIn = (root: Element, key: string, seen = new Set<Element>()): Element[] => {
     if (seen.has(root)) return [];
     seen.add(root);
-    const inclusions = ["include", "redefine"].flatMap((name) => directXsdChildren(root, name));
+    const inclusions = INCLUSIONS.flatMap((name) => directXsdChildren(root, name));
     return [
-      ...[...directChildElements(root), ...redefinitionsIn(root)].filter((n) => keyOf(n) === key),
-      ...inclusions.flatMap((node) => declaredIn(included.get(node) ?? root, key, seen)),
+      ...globalsIn(root).filter((node) => keyOf(node) === key),
+      ...inclusions.flatMap((node) => declaredIn(targets.get(node) ?? root, key, seen)),
     ];
   };
 
   /** The definitions with the key of a redefinition in the schema that it redefines. */
   const candidatesFor = (node: Element): Element[] => {
-    const root = included.get(node.parentNode as Element);
+    const root = targets.get(holderOf(node));
     return root ? declaredIn(root, keyOf(node)) : [];
   };
+
+  return { isRedefinition, redefinitionsIn, globalsIn, candidatesFor };
+};
+
+export const findRedefinitions = (
+  inclusions: Inclusions,
+): { redefinitions: Redefinitions; errors: ValidationError[] } => {
+  const { roots, unloaded } = inclusions;
+  const { isRedefinition, redefinitionsIn, globalsIn, candidatesFor } = placesIn(inclusions);
 
   const replaced = new Map<Element, Element | undefined>();
   /** What a redefinition replaces. That can be a redefinition in the other schema. */
@@ -122,8 +136,6 @@ export const findRedefinitions = ({
   }
 
   const hidden = new Set(replaced.values());
-  const globals = roots
-    .flatMap((root) => [...directChildElements(root), ...redefinitionsIn(root)])
-    .filter((node) => !hidden.has(node));
+  const globals = roots.flatMap(globalsIn).filter((node) => !hidden.has(node));
   return { redefinitions: { globals, originals, restricted }, errors };
 };

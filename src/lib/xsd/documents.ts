@@ -3,7 +3,9 @@ import { ValidationError } from "@lib/types/validation.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { childrenOf } from "@lib/xsd/checks/definitions.js";
+import { schemaNodes } from "@lib/xsd/checks/names.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { findOverrides } from "@lib/xsd/overrides.js";
 import { findRedefinitions } from "@lib/xsd/redefinitions.js";
 import { ResolverError, SchemaInvalidError, throwIfAny } from "@lib/xsd/schemaErrors.js";
 import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
@@ -14,7 +16,7 @@ import {
   directXsdChildren,
   targetNamespaceOf,
 } from "@lib/xsd/utils/nodes.js";
-import { SchemaDocuments, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
+import { INCLUSIONS, SchemaDocuments, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 
 /** An xs:schema and the location of its document. */
 interface Loaded {
@@ -37,15 +39,15 @@ const locationOf = (node: Element, base: string | undefined): string | undefined
   return hint === undefined ? undefined : resolveLocation(hint, base);
 };
 
-/** Reads the documents of one schema: the one that was passed, and those that each xs:import, xs:include and xs:redefine asks for. */
+/** Reads the documents of one schema: the one that was passed, and those that each xs:import, xs:include, xs:redefine and xs:override asks for. */
 class Loading {
   readonly documents: SchemaDocuments;
   readonly errors: ValidationError[] = [];
   /** By text, and by the namespace that it got from the schema that includes it. So a circle ends and a document with two locations counts once. */
   private loaded = new Map<string, Loaded>();
   private unloaded = new Set<string>();
-  /** What each xs:include and xs:redefine gives. */
-  private included = new Map<Element, Element>();
+  /** What each of the elements that ask for a schema gives. */
+  private targets = new Map<Element, Element>();
   /** The namespaces of each xs:import without a location that gave nothing. */
   private unlocated = new Set<string>();
 
@@ -63,7 +65,7 @@ class Loading {
         this.errors.push(...mistakes);
         if (mistakes.length === 0) this.import(node, document.location);
       }
-      for (const name of ["include", "redefine"])
+      for (const name of INCLUSIONS)
         for (const node of directXsdChildren(document.root, name)) this.include(node, document);
     }
     this.documents = this.find();
@@ -75,13 +77,21 @@ class Loading {
     // Without a location it can mean a document that another one imports
     const absent = [...this.unlocated].filter((namespace) => !present.has(namespace));
     const unloaded = new Set([...this.unloaded, ...absent]);
-    const { redefinitions, errors } = findRedefinitions({
+    const { targets } = this;
+    const { replacements, errors } = findOverrides(roots[0], roots, targets);
+    const found = findRedefinitions({ roots, targets, replacements, unloaded });
+    this.errors.push(...errors, ...found.errors);
+    const homes = [...replacements].flatMap(([{ ownerDocument }, node]) =>
+      [node, ...schemaNodes(node)].map((n) => [n, ownerDocument.documentElement] as const),
+    );
+    return {
       roots,
-      included: this.included,
+      nodes: roots.flatMap((root) => schemaNodes(root, replacements)),
+      homes: new Map(homes),
       unloaded,
-    });
-    this.errors.push(...errors);
-    return { roots, unloaded, redefinitions, isResolved: true };
+      redefinitions: found.redefinitions,
+      isResolved: true,
+    };
   }
 
   private import(node: Element, base: string | undefined): void {
@@ -93,19 +103,20 @@ class Loading {
       return;
     }
     const { root } = this.documentOf(text, location, namespace);
+    this.targets.set(node, root);
     const found = targetNamespaceOf(root);
     if (found === (namespace ?? "")) return;
     const reason = `gives a schema with another target namespace: "${found}"`;
     this.errors.push(invalid(`${tagOf(node)} ${reason}.`, found));
   }
 
-  /** Structures 1.0, 4.2.1 and 4.2.2: Inclusion, and Redefinition Constraints and Semantics. */
+  /** Structures 1.1, 4.2.3 to 4.2.5: Inclusion, Redefinition, and Override Constraints and Semantics. */
   private include(node: Element, { root, location: base }: Loaded): void {
     const location = locationOf(node, base);
     const text = this.ask({ location, base });
     const namespace = targetNamespaceOf(root);
     if (text === undefined) {
-      this.unloaded.add(namespace); // No error, unless something in it is redefined (Structures 1.1, 4.2.3 and 4.2.4)
+      this.unloaded.add(namespace); // No error, unless something in it is redefined (Structures 1.1, 4.2.3 to 4.2.5)
       if (node.localName === "redefine" && childrenOf(node).length > 0)
         this.errors.push(
           invalid(
@@ -116,7 +127,7 @@ class Loading {
       return;
     }
     const part = this.partOf(text, location, namespace).root;
-    this.included.set(node, part);
+    this.targets.set(node, part);
     const found = targetNamespaceOf(part);
     if (found === namespace) return;
     const reason = `gives a schema with another target namespace: "${found}"`;
@@ -167,6 +178,8 @@ export class SchemaLoader {
       );
     const documents = {
       roots: [root],
+      nodes: schemaNodes(root),
+      homes: new Map(),
       unloaded: unloadedNamespaces(root),
       redefinitions: {
         globals: directChildElements(root),

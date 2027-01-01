@@ -82,11 +82,17 @@ const XSI_ATTRIBUTES = new Set(["type", "nil", "schemaLocation", "noNamespaceSch
 const namesIn = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
 
-/** The XSD elements below `node`, without the content of annotations: that is free text. */
-export const schemaNodes = (node: Element): Element[] =>
+/**
+ * The XSD elements below `node`, each declaration replaced as an xs:override asks. Not those in an xs:override itself, of
+ * which some may replace nothing, nor the content of annotations: that is free text.
+ */
+export const schemaNodes = (node: Element, replacements?: Map<Element, Element>): Element[] =>
   directChildElements(node)
     .filter((child) => child.namespaceURI === XSD_NAMESPACE && child.localName !== "annotation")
-    .flatMap((child) => [child, ...schemaNodes(child)]);
+    .map((child) => replacements?.get(child) ?? child)
+    .flatMap((child) =>
+      child.localName === "override" ? [child] : [child, ...schemaNodes(child, replacements)],
+    );
 
 /** The names of each kind, with the target namespace of the schema in front. */
 type Declared = Map<Kind, Set<string>>;
@@ -125,8 +131,7 @@ const declareNames = (
 
 /** Reports every reference to something that does not exist, and every name that is declared twice. */
 export const checkNames = (documents: SchemaDocuments, version: XsdVersion): ValidationError[] => {
-  const { roots, unloaded, redefinitions, isResolved } = documents;
-  const nodes = roots.flatMap(schemaNodes);
+  const { roots, unloaded, nodes, redefinitions, isResolved } = documents;
   const declared: Declared = new Map();
   const duplicates = [
     ...declareNames(

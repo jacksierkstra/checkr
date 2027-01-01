@@ -1,5 +1,4 @@
 import { XsdVersion } from "@lib/types/xsdVersion.js";
-import { schemaNodes } from "@lib/xsd/checks/names.js";
 import {
   directChildElements,
   directXsdChildren,
@@ -64,7 +63,7 @@ export class Definitions {
     readonly xsdVersion: XsdVersion,
   ) {
     const { roots } = documents;
-    this.nodes = roots.flatMap(schemaNodes);
+    this.nodes = documents.nodes;
     this.namespaces = new Map(roots.map((root) => [root, targetNamespaceOf(root)]));
     for (const node of documents.redefinitions.globals) {
       if (node.localName === "defaultOpenContent")
@@ -86,9 +85,9 @@ export class Definitions {
     );
   }
 
-  /** The xs:schema that a node is in. Its defaults, such as `blockDefault`, apply to the node. */
+  /** The xs:schema that a node is in, or that an xs:override puts it in. Its defaults, such as `blockDefault`, apply to the node. */
   rootOf(node: Element): Element {
-    return node.ownerDocument.documentElement;
+    return this.documents.homes.get(node) ?? node.ownerDocument.documentElement;
   }
 
   /** The target namespace of the xs:schema that a node is in. */
@@ -103,8 +102,8 @@ export class Definitions {
 
   isGlobal(node: Element): boolean {
     const parent = node.parentNode as Element;
-    const isRedefined = parent.localName === "redefine" && this.documents.isResolved;
-    return isRedefined || parent === this.rootOf(node);
+    const isInPlace = /^(redefine|override)$/.test(parent.localName) && this.documents.isResolved;
+    return isInPlace || parent === this.rootOf(node);
   }
 
   /** The xs:defaultOpenContent of the xs:schema that a node is in. */

@@ -604,6 +604,149 @@ describe("a redefined schema", () => {
   });
 });
 
+describe("an overridden schema", () => {
+  const override = (body: string, location = "o.xsd") =>
+    `<xs:override schemaLocation="${location}">${body}</xs:override>`;
+  const include = (location: string) => `<xs:include schemaLocation="${location}"/>`;
+  const type = (base: string, name = "t") =>
+    `<xs:simpleType name="${name}"><xs:restriction base="xs:${base}"/></xs:simpleType>`;
+  const r = (content: string, attribute = "") =>
+    `<a:r xmlns:a="urn:a" ${attribute}>${content}</a:r>`;
+  const codes = (xml: string, xsd: string, files: Files) => codesOf(xml, xsd, files, "1.1");
+
+  const INT = schema("a", type("int") + element("r", 'type="a:t"'));
+
+  it("uses a type that need not derive from the old one, for its own elements", () => {
+    const main = schema("a", override(type("date")));
+    expect(codes(r("2027-01-02"), main, { "o.xsd": INT })).toEqual([]);
+    expect(codes(r("1"), main, { "o.xsd": INT })).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it.each([
+    ["an element", element("x", 'type="xs:date"')],
+    [
+      "a group",
+      `<xs:group name="g">${sequence('<xs:element name="x" type="xs:date" form="unqualified"/>')}</xs:group>`,
+    ],
+    [
+      "a complex type",
+      `<xs:complexType name="c">${sequence('<xs:element name="x" type="xs:date"/>')}</xs:complexType>`,
+    ],
+  ])("can replace %s", (_, body) => {
+    const other = schema(
+      "a",
+      `<xs:group name="g">${sequence('<xs:element ref="a:x"/>')}</xs:group>` +
+        `<xs:complexType name="c"><xs:group ref="a:g"/></xs:complexType>` +
+        element("x", 'type="xs:int"') +
+        element("r", 'type="a:c"'),
+    );
+    const [open, close] = body.startsWith("<xs:element") ? ["a:x", "a:x"] : ["x", "x"];
+    const xml = (value: string) => r(`<${open}>${value}</${close}>`);
+    const main = schema("a", override(body));
+    expect(codes(xml("2027-01-02"), main, { "o.xsd": other })).toEqual([]);
+    expect(codes(xml("1"), main, { "o.xsd": other })).toHaveLength(1);
+  });
+
+  it("can replace an attribute and an attribute group", () => {
+    const attribute = (base: string) => `<xs:attribute name="p" type="xs:${base}"/>`;
+    const group = (name: string) =>
+      `<xs:attributeGroup name="h"><xs:attribute name="${name}"/></xs:attributeGroup>`;
+    const uses = '<xs:attribute ref="a:p"/><xs:attributeGroup ref="a:h"/>';
+    const other = schema("a", attribute("int") + group("q") + element("r", "", holding(uses)));
+    const main = schema("a", override(attribute("date") + group("s")));
+    expect(codes(r("", 'a:p="2027-01-02" s=""'), main, { "o.xsd": other })).toEqual([]);
+    expect(codes(r("", 'a:p="1" q=""'), main, { "o.xsd": other })).toHaveLength(2);
+  });
+
+  it("ignores what replaces nothing, such as a simple type for a complex one", () => {
+    const main = schema(
+      "a",
+      override(type("date", "u") + `<xs:complexType name="t"/>` + element("n", 'type="a:none"')),
+    );
+    expect(codes(r("1"), main, { "o.xsd": INT })).toEqual([]);
+    const uses = main.replace("</xs:schema>", `${element("v", 'type="a:u"')}</xs:schema>`);
+    expect(codes(r("1"), uses, { "o.xsd": INT })).toEqual(INVALID);
+  });
+
+  it("also replaces in the schemas that the other one includes or overrides, and goes before those", () => {
+    const main = schema("a", override(type("date"), "m.xsd"));
+    for (const between of [include("o.xsd"), override(""), override(type("boolean"))]) {
+      const files = { "m.xsd": schema("a", between), "o.xsd": INT };
+      expect(codes(r("2027-01-02"), main, files)).toEqual([]);
+      for (const value of ["1", "true"]) expect(codes(r(value), main, files)).toHaveLength(1);
+    }
+  });
+
+  it("replaces a redefinition, but nothing in the schema that is redefined", () => {
+    const self =
+      '<xs:simpleType name="t"><xs:restriction base="a:t"><xs:minInclusive value="5"/></xs:restriction></xs:simpleType>';
+    const files = {
+      "m.xsd": schema("a", `<xs:redefine schemaLocation="o.xsd">${self}</xs:redefine>`),
+      "o.xsd": INT,
+    };
+    const main = schema(
+      "a",
+      override(self.replace('"5"', '"3"') + element("r", 'type="xs:date"'), "m.xsd"),
+    );
+    expect(codes(r("3"), main, files)).toEqual([]);
+    expect(codes(r("2"), main, files)).toHaveLength(1);
+    expect(codes("<x/>", schema("a", override(type("int"), "m.xsd")), files)).toEqual(INVALID);
+  });
+
+  it("gives what it replaces the defaults of the other schema", () => {
+    const body = element("r", "", holding(sequence('<xs:element name="x"/>')));
+    const other = schema("a", body.replace('"x"', '"y"'), 'elementFormDefault="qualified"');
+    const main = schema("a", override(body));
+    expect(codes(r("<a:x/>"), main, { "o.xsd": other })).toEqual([]);
+    expect(codes(r("<x/>"), main, { "o.xsd": other })).not.toEqual([]);
+  });
+
+  it("looks up prefixes and xs:import where the new declaration is written", () => {
+    const main = `<xs:schema ${XS} xmlns:z="urn:b" targetNamespace="urn:a">${imports("b")}${override(element("r", 'type="z:t"'))}</xs:schema>`;
+    const files = { "o.xsd": INT, "b.xsd": schema("b", type("date")) };
+    expect(codes(r("2027-01-02"), main, files)).toEqual([]);
+    expect(codes(r("1"), main, files)).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it("gets the namespace of the schema that overrides it, when it has none", () => {
+    const plain = `<xs:schema ${XS}>${type("int")}${element("r", 'type="t"')}</xs:schema>`;
+    expect(codes(r("2027-01-02"), schema("a", override(type("date"))), { "o.xsd": plain })).toEqual(
+      [],
+    );
+  });
+
+  it("may be in a circle that changes nothing", () => {
+    const main = schema("a", override(type("date")));
+    const other = INT.replace("<xs:simpleType", `${include("main.xsd")}<xs:simpleType`);
+    expect(codes(r("2027-01-02"), main, { "o.xsd": other, "main.xsd": main })).toEqual([]);
+    const changed = schema("a", override(type("date")) + type("int", "u"));
+    const back = INT.replace(
+      "<xs:simpleType",
+      `${override(type("date", "u"), "main.xsd")}<xs:simpleType`,
+    );
+    expect(codes("<x/>", changed, { "o.xsd": back, "main.xsd": changed })).toEqual(INVALID);
+  });
+
+  it("may not be used in two ways, nor have a name twice or another namespace", () => {
+    const check = (body: string, o = INT) => codes("<x/>", schema("a", body), { "o.xsd": o });
+    expect(check(override(type("date")) + include("o.xsd"))).toEqual(INVALID);
+    expect(check(override(type("date")) + override(type("time")))).toEqual(INVALID);
+    expect(check(override("") + include("o.xsd"))).toEqual(["UNEXPECTED_ELEMENT"]);
+    expect(check(override(type("date") + type("time")))).toEqual(INVALID);
+    expect(check(override(type("date")), schema("b", ""))).toEqual(INVALID);
+  });
+
+  it("is skipped when it is not supplied, with and without resolveSchema", () => {
+    const main = schema("a", override(type("int")) + element("r", 'type="a:t"'));
+    expect(codes(r("x"), main, {})).toEqual([]);
+    expect(new Checkr({ xsdVersion: "1.1" }).validate(r("x"), main).errors).toEqual([]);
+  });
+
+  it("does not exist in 1.0", () => {
+    expect(codesOf("<x/>", schema("a", override(type("int"))), { "o.xsd": INT })).toEqual(INVALID);
+  });
+});
+
 describe("resolveSchema in XSD 1.1", () => {
   it("lets a schema refer to xsi:type without an xs:import", () => {
     const main = schema(

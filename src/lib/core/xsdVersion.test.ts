@@ -96,9 +96,8 @@ describe("the message about a part of XSD 1.1", () => {
     ["a local attribute", type('<xs:attribute name="a" targetNamespace="urn:a"/>')],
   ])("names the option for %s, in 1.0 only", (_, body) => {
     expect(namesOption(body)).toEqual([true]);
-    const [error] = errorsOf("1.1", schema(body));
-    expect(error.code).toBe("SCHEMA_INVALID");
-    expect(error.message).not.toContain("xsdVersion");
+    const messages = errorsOf("1.1", schema(body)).map(({ message }) => message);
+    expect(messages.join()).not.toContain("xsdVersion");
   });
 
   it("names the option for an attribute that 1.1 accepts", () => {

@@ -1,6 +1,9 @@
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 
+/** The elements that bring in a schema of the same namespace. */
+export const INCLUSIONS = ["include", "redefine", "override"];
+
 /** Which definitions the xs:redefine elements of a schema replace (Structures 1.0, 4.2.2). */
 export interface Redefinitions {
   /** All children of each xs:schema and xs:redefine, without the definitions that are replaced. */
@@ -15,6 +18,10 @@ export interface Redefinitions {
 export interface SchemaDocuments {
   /** The xs:schema of each. */
   roots: Element[];
+  /** The XSD elements in them, each declaration replaced as an xs:override asks. */
+  nodes: Element[];
+  /** The xs:schema in which an xs:override puts a node: its defaults apply there (Structures 1.1, 4.2.5). */
+  homes: Map<Element, Element>;
   /** The namespaces in which a name that no document declares may be declared in a schema that is not loaded. */
   unloaded: Set<string>;
   redefinitions: Redefinitions;
@@ -27,11 +34,11 @@ const importedNamespaces = (root: Element): string[] =>
 
 /**
  * The namespaces in which a name that this document does not declare may be declared in a schema that is not loaded
- * (ADR-009): those of each xs:import, and the target namespace when there is an xs:include or xs:redefine.
+ * (ADR-009): those of each xs:import, and the target namespace when there is an xs:include, xs:redefine or xs:override.
  */
 export const unloadedNamespaces = (root: Element): Set<string> => {
   const unloaded = new Set(importedNamespaces(root));
-  if (["include", "redefine"].some((name) => directXsdChildren(root, name).length > 0))
+  if (INCLUSIONS.some((name) => directXsdChildren(root, name).length > 0))
     unloaded.add(targetNamespaceOf(root));
   return unloaded;
 };

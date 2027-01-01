@@ -45,13 +45,13 @@ new Checkr({ resolveSchema: ({ location, base, namespace }) => string | undefine
 - **It is synchronous**, because `validate()` is. A caller that has to wait loads the texts first. Returning a Promise is a programmer error and throws (ADR-018), and so
   does an error that the function throws itself.
 - **Without `resolveSchema` nothing changes:** these elements are skipped, and what they may declare is not checked.
-- **With it, a document that is not supplied** is allowed for `xs:import` and `xs:include`, as the specification says (Structures 1.1, 4.2.3 and 4.2.6.2), and names
-  that are not found in that namespace are not checked. For an `xs:redefine` that redefines something (Structures 1.1, 4.2.4) and for `xs:override` it is `SCHEMA_INVALID`. The owner changed this for `xs:include` on
-  2027-01-02: it was an error at first, but six W3C tests expect a valid schema. A caller that wants an error throws one.
+- **With it, a document that is not supplied** is allowed, as the specification says (Structures 1.1, 4.2.3, 4.2.5 and 4.2.6.2), and names that are not found in that
+  namespace are not checked. Only an `xs:redefine` that redefines something needs its document (Structures 1.1, 4.2.4): without it that is `SCHEMA_INVALID`. At first
+  a missing `xs:include` or `xs:override` was an error as well. The owner decided on 2027-01-02 to follow the specification. A caller that wants an error throws one.
 - **A document is recognised by its text and target namespace**, not by its location. So a circle of documents ends, and one document by two paths counts once.
 - **`xsi:schemaLocation` is not followed.** The specification leaves that to the processor, and a document should not choose the schema that judges it.
 - The nodes of all documents form one `Schema` ([ADR-035](./ADR-035-one-schema-model.md)). Defaults such as `elementFormDefault` and `blockDefault` stay those of the document in which
-  a node is written.
+  a node is written. What an `xs:override` puts in place of a declaration gets those of the document that had it (Structures 1.1, 4.2.5).
 
 ---
 

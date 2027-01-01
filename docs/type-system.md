@@ -48,7 +48,7 @@ Its records of types and values are the input for identity constraints (`identit
 
 A name that is not found is a mistake, unless a schema that is not loaded may declare it (ADR-009); then it is not checked.
 `src/lib/xsd/utils/notLoaded.ts` decides that for the schema checks and the validator. It is so in a namespace of an `xs:import`, and
-in the target namespace when the schema has an `xs:include` or `xs:redefine`. This goes for a child or attribute under a strict wildcard,
+in the target namespace when the schema has an `xs:include`, `xs:redefine` or `xs:override`. This goes for a child or attribute under a strict wildcard,
 an `xsi:type`, and the `refer` of an `xs:keyref`. What the schema does declare is always checked.
 
 A namespace for which the document names a schema in `xsi:schemaLocation` counts too, but only for an element without a declaration and
@@ -132,7 +132,7 @@ In both versions an ID or reference is also found in a list, a union and a deriv
 
 ### Schemas in several documents
 
-`SchemaLoader` (`src/lib/xsd/documents.ts`) asks `resolveSchema` for each `xs:import`, `xs:include` and `xs:redefine`, also for those in the schemas that it gets
+`SchemaLoader` (`src/lib/xsd/documents.ts`) asks `resolveSchema` for each `xs:import`, `xs:include`, `xs:redefine` and `xs:override`, also for those in the schemas that it gets
 ([ADR-036](./adr/ADR-036-schemas-from-the-caller.md)). The nodes of all documents form one `Schema`. `Definitions` looks a name up by its namespace, and asks the
 `xs:schema` around a node for its target namespace and for defaults such as `blockDefault`.
 
@@ -141,6 +141,9 @@ In both versions an ID or reference is also found in a list, a union and a deriv
   its `xs:schema`: `namespaceOfReference` then puts a name without a prefix in that namespace. Names in values and in XPath do not change.
 - An `xs:redefine` hides the definitions that it replaces: every name stands for the new one, in all schemas. `findRedefinitions` (`src/lib/xsd/redefinitions.ts`)
   notes what the reference of a new definition to its own name stands for, and `Definitions` looks there first. Two schemas that redefine the same thing declare its name twice.
+- An `xs:override` puts declarations in the place of others, in the schema that it names and in all that one includes or overrides. `findOverrides`
+  (`src/lib/xsd/overrides.ts`) finds which, and the checks see only the new ones. Names and prefixes in them are looked up where they are written, but defaults come from
+  the schema that they are put in: `Definitions.rootOf` gives that one. What replaces nothing is ignored.
 - A schema that is not supplied may declare anything in its namespace, so a name that is not found there is not checked. An `xs:import` without a
   `schemaLocation` can also mean a schema that another one brings in; then that one counts.
 - With `resolveSchema`, a document must import each namespace that it refers to. Without it, such a reference is no error ([ADR-034](./adr/ADR-034-schema-validation.md)).
@@ -254,7 +257,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F, or 1.1, appendix G
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
-   namespace that needs an `xs:import` is only an error with [`resolveSchema`](#schemas-in-several-documents), nor is one that an `xs:include` or `xs:redefine` in the schema may
+   namespace that needs an `xs:import` is only an error with [`resolveSchema`](#schemas-in-several-documents), nor is one that an `xs:include`, `xs:redefine` or `xs:override` in the schema may
    resolve: those are not loaded (ADR-009, ADR-036). What such a reference refers to is not checked. Only `defaultAttributes` of XSD 1.1 needs the `xs:import`.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
@@ -345,7 +348,7 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 
 ## Known Limitations
 
-- **A name that an `xs:import`, `xs:include` or `xs:redefine` may declare is not checked** when its schema is not loaded. With an
+- **A name that an `xs:import`, `xs:include`, `xs:redefine` or `xs:override` may declare is not checked** when its schema is not loaded. With an
   `xs:include`, that hides a typing mistake in a name of the target namespace under a strict wildcard or in an `xsi:type`.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD 1.0 does not allow it, but the W3C suite calls such a schema valid
