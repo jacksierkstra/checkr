@@ -1,12 +1,12 @@
-const CHECKR_NAMESPACE = "urn:checkr";
+import { noteOn, setNote } from "@lib/xsd/utils/nodes.js";
 
 /** Remembers on an xs:schema where its document comes from, for messages. */
 export const setLocation = (root: Element, location: string): void =>
-  root.setAttributeNS(CHECKR_NAMESPACE, "checkr:location", location);
+  setNote(root, "location", location);
 
 /** What to add to a message about a node: nothing in the schema that was passed to `validate()`. */
 export const placeOf = (node: Element): string => {
-  const location = node.ownerDocument.documentElement.getAttributeNS(CHECKR_NAMESPACE, "location");
+  const location = noteOn(node.ownerDocument.documentElement, "location");
   return location ? ` in "${location}"` : "";
 };
 

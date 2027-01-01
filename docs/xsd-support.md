@@ -112,7 +112,7 @@ All 44 XSD 1.0 built-in types are validated — 19 primitives (`xs:string`, `xs:
 ## Mistakes in the schema
 A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not validated. Checked today:
 - ✅ References to a type, element, attribute, group, attribute group or key that does not exist
-- ✅ With `resolveSchema`, an `xs:import` of the own namespace or of a schema with another one, and a reference into a namespace that its document does not import
+- ✅ With `resolveSchema`, an `xs:import` of the own namespace, an `xs:import` or `xs:include` that gives a schema with another namespace, and a reference into a namespace that its document does not import
 - ✅ Two global declarations of one kind, or two identity constraints, with the same name
 - ✅ Elements, attributes and attribute values that XSD 1.0 does not have, or not in that place, order or number
 - ✅ Combinations that are not allowed, such as `ref` with `name`, `default` with `fixed`, or `minOccurs` above `maxOccurs`
@@ -143,4 +143,5 @@ of XSD 1.1 are applied on a wildcard, in both versions; only 1.1 compares them.
 
 ## Schemas in several documents
 - ✅ `xs:import`, when the caller supplies the other schema with `resolveSchema` ([ADR-036](./adr/ADR-036-schemas-from-the-caller.md)). Without that option it is skipped. See [how it works](./type-system.md#schemas-in-several-documents)
-- 🚧 `xs:include` and `xs:redefine` are skipped, and give `SCHEMA_INVALID` when `resolveSchema` is used
+- ✅ `xs:include`, in the same way. A schema without a target namespace gets that of each schema that includes it
+- 🚧 `xs:redefine` is skipped, and gives `SCHEMA_INVALID` when `resolveSchema` is used

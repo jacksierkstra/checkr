@@ -3,6 +3,7 @@ import { Definitions, childrenOf } from "@lib/xsd/checks/definitions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { placeOf } from "@lib/xsd/utils/locations.js";
+import { namespaceOfReference } from "@lib/xsd/utils/nodes.js";
 import { isMissing } from "@lib/xsd/utils/notLoaded.js";
 
 const NOTATION = "xs:NOTATION";
@@ -35,8 +36,8 @@ export const checkNotations = (
 
   const isUnknown = (enumeration: Element): boolean => {
     const [, prefix = ""] = (enumeration.getAttribute("value") ?? "").trim().split(":").reverse();
-    const namespace = enumeration.lookupNamespaceURI(prefix) ?? "";
-    if (prefix && !namespace) return prefix !== "xml";
+    const namespace = namespaceOfReference(prefix, enumeration);
+    if (prefix && !namespace) return true;
     const isDeclared = definitions.find("notation", enumeration, "value") !== undefined;
     return isMissing(definitions.documents, enumeration, namespace, isDeclared);
   };

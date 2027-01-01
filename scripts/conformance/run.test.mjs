@@ -20,8 +20,8 @@ const FILES = {
   "data/a.xsd": xsd("<!-- <s:import/> -->"),
   "data/b.xsd": xsd().replace(" xmlns", ' targetNamespace="urn:b" xmlns'),
   "data/import.xsd": xsd('<s:import schemaLocation=" ./b.xsd"/>'),
-  "data/include.xsd": xsd("<s:include/>"),
-  "data/indirect.xsd": xsd('<s:import schemaLocation="include.xsd"/><s:import schemaLocation="indirect.xsd"/>'),
+  "data/redefine.xsd": xsd("<s:redefine/>"),
+  "data/indirect.xsd": xsd('<s:include schemaLocation="redefine.xsd"/><s:import schemaLocation="indirect.xsd"/>'),
   "data/a.xml": "<a/>",
 };
 const doc = (href) => `<schemaDocument xlink:href="../data/${href}"/>`;
@@ -83,8 +83,8 @@ test("selection: version is honoured on set, test and expected", () => {
 
 test("selection: every out-of-scope schema is skipped with its reason", () => {
   const reason = (body) => select(body)[0][1];
-  assert.match(reason(schemaTest(doc("include.xsd") + VALID)), /^include, redefine/);
-  assert.match(reason(schemaTest(doc("indirect.xsd") + VALID)), /^include, redefine/);
+  assert.match(reason(schemaTest(doc("redefine.xsd") + VALID)), /^redefine/);
+  assert.match(reason(schemaTest(doc("indirect.xsd") + VALID)), /^redefine/);
   assert.match(reason(schemaTest(doc("gone.xsd") + VALID)), /^file missing/);
   assert.match(reason(instance(VALID)), /^no schema document/);
   assert.match(reason(schemaTest(doc("a.xsd") + '<expected validity="indeterminate"/>')), /^no single expected/);

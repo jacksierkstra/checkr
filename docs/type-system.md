@@ -132,11 +132,13 @@ In both versions an ID or reference is also found in a list, a union and a deriv
 
 ### Schemas in several documents
 
-`SchemaLoader` (`src/lib/xsd/documents.ts`) asks `resolveSchema` for each `xs:import`, also for those in the schemas that it gets
+`SchemaLoader` (`src/lib/xsd/documents.ts`) asks `resolveSchema` for each `xs:import` and `xs:include`, also for those in the schemas that it gets
 ([ADR-036](./adr/ADR-036-schemas-from-the-caller.md)). The nodes of all documents form one `Schema`. `Definitions` looks a name up by its namespace, and asks the
 `xs:schema` around a node for its target namespace and for defaults such as `blockDefault`.
 
 - A text counts once, whatever its locations are. So two schemas can import each other. Two different schemas that declare the same name are a mistake.
+- An included schema without a target namespace gets that of the schema that includes it. It is parsed once for each namespace that it gets, and `adoptNamespace` notes that on
+  its `xs:schema`: `namespaceOfReference` then puts a name without a prefix in that namespace. Names in values and in XPath do not change.
 - A schema that is not supplied may declare anything in its namespace, so a name that is not found there is not checked. An `xs:import` without a
   `schemaLocation` can also mean a schema that another one brings in; then that one counts.
 - With `resolveSchema`, a document must import each namespace that it refers to. Without it, such a reference is no error ([ADR-034](./adr/ADR-034-schema-validation.md)).
@@ -347,4 +349,4 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD 1.0 does not allow it, but the W3C suite calls such a schema valid
   (`particlesZ007`). XSD 1.1 only forbids to validate a value with it, so there the member accepts no value.
 - **The prefix of an `xs:QName` in `$value` of an `xs:assertion` is looked up in the schema**, not in the document. An `xs:assert` does use the document.
-- **`xs:include` and `xs:redefine` are not supported yet.** See [ADR-036](./adr/ADR-036-schemas-from-the-caller.md).
+- **`xs:redefine` is not supported yet.** See [ADR-036](./adr/ADR-036-schemas-from-the-caller.md).

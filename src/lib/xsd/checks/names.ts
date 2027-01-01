@@ -1,6 +1,10 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
-import { directChildElements, namespaceOfPrefix, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
+import {
+  directChildElements,
+  namespaceOfReference,
+  targetNamespaceOf,
+} from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE, XSI_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { placeOf } from "@lib/xsd/utils/locations.js";
 import { SchemaDocuments, isMissing } from "@lib/xsd/utils/notLoaded.js";
@@ -142,7 +146,7 @@ export const checkNames = (documents: SchemaDocuments, version: XsdVersion): Val
       return true;
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml" && !isResolved) return true;
-    const namespace = namespaceOfPrefix(prefix, node) ?? "";
+    const namespace = namespaceOfReference(prefix, node);
     if (prefix && !namespace) return false;
     if (
       namespace === XSD_NAMESPACE &&

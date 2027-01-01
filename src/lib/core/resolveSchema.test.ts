@@ -156,8 +156,8 @@ describe("an imported schema", () => {
     expect(codesOf("<x/>", main, { "1/b.xsd": B, "2/b.xsd": other })).toEqual(INVALID);
   });
 
-  it.each(["include", "redefine"])("may not have an xs:%s yet", (name) => {
-    const main = schema("a", `<xs:${name} schemaLocation="o.xsd"/>`);
+  it("may not have an xs:redefine yet", () => {
+    const main = schema("a", '<xs:redefine schemaLocation="o.xsd"/>');
     expect(codesOf("<x/>", main, {})).toEqual(INVALID);
     expect(new Checkr().validate("<x/>", main).errors).not.toContainEqual(
       expect.objectContaining({ code: "SCHEMA_INVALID" }),
@@ -308,6 +308,127 @@ describe("what goes over several schemas", () => {
         "ATTRIBUTE_INVALID",
       ]);
     }
+  });
+});
+
+describe("an included schema", () => {
+  const include = (location: string) => `<xs:include schemaLocation="${location}"/>`;
+  const INT = '<xs:simpleType name="t"><xs:restriction base="xs:int"/></xs:simpleType>';
+  const r = (value: string, name = "a") => `<r xmlns="urn:${name}">${value}</r>`;
+  const plain = (body: string, attributes = "") =>
+    `<xs:schema ${XS} ${attributes}>${body}</xs:schema>`;
+
+  it("adds its declarations, in a chain and a circle", () => {
+    const main = schema("a", include("x/1.xsd") + element("r", 'type="a:t"'));
+    const files = {
+      "x/1.xsd": schema("a", include("2.xsd") + include("../main.xsd")),
+      "x/2.xsd": schema("a", INT + element("s", 'type="a:t"')),
+      "main.xsd": main,
+    };
+    expect(codesOf(r("1"), main, files)).toEqual([]);
+    expect(codesOf(r("x"), main, files)).toEqual(["TYPE_MISMATCH"]);
+    expect(codesOf('<s xmlns="urn:a">x</s>', main, files)).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it("gives what the same schema in one document gives", () => {
+    const list = element("r", "", holding(sequence(element("i", 'type="a:t" maxOccurs="2"'))));
+    const whole = schema("a", list + INT);
+    const main = schema("a", include("t.xsd") + list);
+    for (const content of ["", "<i>1</i>", "<i>x</i>", "<i/><i/><i/>", "<j/>"]) {
+      const xml = `<a:r xmlns:a="urn:a">${content}</a:r>`;
+      expect(validate(xml, main, { "t.xsd": schema("a", INT) })).toEqual(validate(xml, whole, {}));
+    }
+  });
+
+  it("gets the namespace of each schema that includes it, when it has none", () => {
+    const shared = plain(
+      INT + element("r", 'type="t"') + element("s", "", holding(sequence('<xs:element ref="r"/>'))),
+    );
+    const main = schema("a", imports("b") + include("s.xsd") + element("q", 'type="a:t"'));
+    const files = { "b.xsd": schema("b", include("s.xsd")), "s.xsd": shared };
+    for (const name of ["a", "b"]) {
+      expect(codesOf(r("1", name), main, files)).toEqual([]);
+      expect(codesOf(r("x", name), main, files)).toEqual(["TYPE_MISMATCH"]);
+      expect(codesOf(`<s xmlns="urn:${name}"><r>1</r></s>`, main, files)).toEqual([]);
+    }
+    expect(codesOf("<r>1</r>", main, files)).toEqual(["UNEXPECTED_ELEMENT"]);
+  });
+
+  it("gets that namespace through another one without", () => {
+    const files = {
+      "1.xsd": plain(include("2.xsd") + element("r", 'type="t"')),
+      "2.xsd": plain(INT),
+    };
+    expect(codesOf(r("x"), schema("a", include("1.xsd")), files)).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it("keeps an unqualified element and the key of an adopted schema in place", () => {
+    const keyed = plain(
+      element(
+        "r",
+        "",
+        holding(sequence(element("i", 'type="xs:int" maxOccurs="9"'))) +
+          '<xs:key name="k"><xs:selector xpath="i"/><xs:field xpath="."/></xs:key>' +
+          '<xs:keyref name="f" refer="k"><xs:selector xpath="i"/><xs:field xpath="."/></xs:keyref>',
+      ),
+    );
+    const main = schema("a", include("k.xsd"));
+    const xml = (items: string) => `<a:r xmlns:a="urn:a">${items}</a:r>`;
+    expect(codesOf(xml("<i>1</i><i>2</i>"), main, { "k.xsd": keyed })).toEqual([]);
+    expect(codesOf(xml("<i>1</i><i>1</i>"), main, { "k.xsd": keyed })).toHaveLength(1);
+  });
+
+  it("can also be imported as it is", () => {
+    const main = schema("a", include("s.xsd") + '<xs:import schemaLocation="s.xsd"/>');
+    const files = { "s.xsd": plain(element("r", 'type="xs:int"')) };
+    for (const xml of ["<r>x</r>", r("x")])
+      expect(codesOf(xml, main, files)).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it("may not have another target namespace, be something else, or declare a name again", () => {
+    const main = schema("a", include("o.xsd") + INT);
+    expect(codesOf("<x/>", main, { "o.xsd": schema("b", "") })).toEqual(INVALID);
+    expect(codesOf("<x/>", main, { "o.xsd": "<o/>" })).toContain("SCHEMA_INVALID");
+    expect(codesOf("<x/>", main, { "o.xsd": schema("a", INT) })).toEqual(INVALID);
+    expect(codesOf("<x/>", schema("", include("o.xsd")), { "o.xsd": schema("b", "") })).toEqual(
+      INVALID,
+    );
+  });
+
+  it("is not there when the caller does not supply it, and what it may declare is not checked", () => {
+    const main = schema(
+      "a",
+      include("o.xsd") + element("r", 'type="a:t"') + element("s", 'type="xs:int"'),
+    );
+    expect(codesOf(r("x"), main, {})).toEqual([]);
+    expect(codesOf('<s xmlns="urn:a">x</s>', main, {})).toEqual(["TYPE_MISMATCH"]);
+    const wrong = main.replace("a:t", "no");
+    expect(codesOf("<x/>", wrong, {})).toEqual(INVALID);
+  });
+
+  it("counts once when two documents include it", () => {
+    const main = schema("a", include("1.xsd") + include("2.xsd"));
+    const files = {
+      "1.xsd": schema("a", include("t.xsd")),
+      "2.xsd": plain(include("./t.xsd")),
+      "t.xsd": plain(INT + element("r", 'type="t"')),
+    };
+    expect(codesOf(r("x"), main, files)).toEqual(["TYPE_MISMATCH"]);
+  });
+
+  it("keeps its own defaultAttributes and xs:defaultOpenContent in 1.1", () => {
+    const open = '<xs:defaultOpenContent><xs:any processContents="skip"/></xs:defaultOpenContent>';
+    const group =
+      '<xs:attributeGroup name="g"><xs:attribute name="x" use="required"/></xs:attributeGroup>';
+    const type = (name: string) => element(name, "", holding(sequence(element("e", ""))));
+    const main = schema("a", include("o.xsd") + type("r"));
+    const files = { "o.xsd": plain(open + group + type("s"), 'defaultAttributes="g"') };
+    const xml = (name: string, attribute: string, more: string) =>
+      `<a:${name} xmlns:a="urn:a" ${attribute}><e/>${more}</a:${name}>`;
+    expect(codesOf(xml("s", 'x="1"', "<z/>"), main, files, "1.1")).toEqual([]);
+    expect(codesOf(xml("s", "", ""), main, files, "1.1")).toEqual(["ATTRIBUTE_MISSING"]);
+    expect(codesOf(xml("r", "", ""), main, files, "1.1")).toEqual([]);
+    expect(codesOf(xml("r", "", "<z/>"), main, files, "1.1")).toHaveLength(1);
   });
 });
 

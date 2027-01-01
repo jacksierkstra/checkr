@@ -2,6 +2,6 @@
  "$comment": "W3C tests for XSD 1.0 that checkr fails today. This list may only shrink.",
  "generatedBy": "npm run conformance -- --shrink",
  "suiteCommit": "7bc3365c652a322f3d762021b3879eb92dae7e30",
- "run": 39128,
+ "run": 39224,
  "failures": {}
 }

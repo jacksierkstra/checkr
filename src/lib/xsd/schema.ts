@@ -21,7 +21,7 @@ import {
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { NameConstraint, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
-import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
+import { nameKey, namespaceOfReference } from "@lib/xsd/utils/nodes.js";
 
 /** What an xs:element says about the elements that match it. */
 export interface ElementDeclaration {
@@ -159,7 +159,7 @@ export class Schema {
   keyOf(keyref: Element): { name: string; isDeclared: boolean; isLoaded: boolean } {
     const [name, prefix = ""] = tokensOf(keyref, "refer")[0].split(":").reverse();
     const isDeclared = this.definitions.find("key", keyref, "refer") !== undefined;
-    const namespace = namespaceOfPrefix(prefix, keyref) ?? "";
+    const namespace = namespaceOfReference(prefix, keyref);
     return { name, isDeclared, isLoaded: isDeclared || this.isComplete(namespace) !== false };
   }
 

@@ -6,7 +6,7 @@ import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { ResolverError, SchemaInvalidError, throwIfAny } from "@lib/xsd/schemaErrors.js";
 import { removeExcludedNodes } from "@lib/xsd/utils/conditionalInclusion.js";
 import { resolveLocation, setLocation } from "@lib/xsd/utils/locations.js";
-import { directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
+import { adoptNamespace, directXsdChildren, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 import { SchemaDocuments, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 
 /** An xs:schema and the location of its document. */
@@ -26,14 +26,19 @@ const checkImport = (node: Element, root: Element): ValidationError[] => {
 };
 
 const unsupportedIn = (root: Element): ValidationError[] =>
-  ["include", "redefine"]
-    .flatMap((name) => directXsdChildren(root, name))
-    .map((node) => invalid(`${tagOf(node)} is not supported yet.`, node.localName));
+  directXsdChildren(root, "redefine").map((node) =>
+    invalid(`${tagOf(node)} is not supported yet.`, node.localName),
+  );
 
-/** Reads the documents of one schema: the one that was passed, and those that its xs:import elements ask for. */
+const locationOf = (node: Element, base: string | undefined): string | undefined => {
+  const hint = node.getAttribute("schemaLocation")?.trim();
+  return hint === undefined ? undefined : resolveLocation(hint, base);
+};
+
+/** Reads the documents of one schema: the one that was passed, and those that each xs:import and xs:include asks for. */
 class Loading {
   readonly errors: ValidationError[] = [];
-  /** By text, so a circle ends and a document with two locations counts once. */
+  /** By text, and by the namespace that it got from an xs:include. So a circle ends and a document with two locations counts once. */
   private loaded = new Map<string, Loaded>();
   private unloaded = new Set<string>();
   /** The namespaces of each xs:import without a location that gave nothing. */
@@ -52,8 +57,9 @@ class Loading {
       for (const node of directXsdChildren(document.root, "import")) {
         const mistakes = checkImport(node, document.root);
         this.errors.push(...mistakes);
-        if (mistakes.length === 0) this.follow(node, document.location);
+        if (mistakes.length === 0) this.import(node, document.location);
       }
+      for (const node of directXsdChildren(document.root, "include")) this.include(node, document);
     }
   }
 
@@ -65,10 +71,9 @@ class Loading {
     return { roots, unloaded: new Set([...this.unloaded, ...absent]), isResolved: true };
   }
 
-  private follow(node: Element, base: string | undefined): void {
+  private import(node: Element, base: string | undefined): void {
     const namespace = node.getAttribute("namespace")?.trim();
-    const hint = node.getAttribute("schemaLocation")?.trim();
-    const location = hint === undefined ? undefined : resolveLocation(hint, base);
+    const location = locationOf(node, base);
     const text = this.ask({ location, base, namespace });
     if (text === undefined) {
       (location === undefined ? this.unlocated : this.unloaded).add(namespace ?? "");
@@ -79,6 +84,35 @@ class Loading {
     if (found === (namespace ?? "")) return;
     const reason = `gives a schema with another target namespace: "${found}"`;
     this.errors.push(invalid(`${tagOf(node)} ${reason}.`, found));
+  }
+
+  /** Structures 1.0, 4.2.1: Inclusion Constraints and Semantics. */
+  private include(node: Element, { root, location: base }: Loaded): void {
+    const location = locationOf(node, base);
+    const text = this.ask({ location, base });
+    const namespace = targetNamespaceOf(root);
+    if (text === undefined) {
+      this.unloaded.add(namespace); // No error (Structures 1.1, 4.2.3)
+      return;
+    }
+    const found = targetNamespaceOf(this.partOf(text, location, namespace).root);
+    if (found === namespace) return;
+    const reason = `gives a schema with another target namespace: "${found}"`;
+    this.errors.push(invalid(`${tagOf(node)} ${reason}.`, found));
+  }
+
+  /** An included document. One without a target namespace counts once for each namespace that it gets. */
+  private partOf(text: string, location: string | undefined, namespace: string): Loaded {
+    const known = this.loaded.get(text);
+    if (known && (!namespace || targetNamespaceOf(known.root))) return known;
+    const key = `${namespace} ${text}`;
+    const adopted = this.loaded.get(key);
+    if (adopted) return adopted;
+    const document = { root: this.read(text, location ?? namespace), location };
+    const isAdopted = namespace !== "" && targetNamespaceOf(document.root) === "";
+    if (isAdopted) adoptNamespace(document.root, namespace);
+    this.loaded.set(isAdopted ? key : text, document);
+    return document;
   }
 
   private documentOf(text: string, location?: string, namespace = "no namespace"): Loaded {

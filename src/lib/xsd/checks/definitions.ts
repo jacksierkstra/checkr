@@ -4,6 +4,7 @@ import {
   directChildElements,
   directXsdChildren,
   namespaceOfPrefix,
+  namespaceOfReference,
   targetNamespaceOf,
 } from "@lib/xsd/utils/nodes.js";
 import { SchemaDocuments } from "@lib/xsd/utils/notLoaded.js";
@@ -165,7 +166,7 @@ export class Definitions {
   namespaceOf(node: Element): string {
     if (node.hasAttribute("ref")) {
       const [, prefix = ""] = tokensOf(node, "ref")[0].split(":").reverse();
-      return namespaceOfPrefix(prefix, node) ?? "";
+      return namespaceOfReference(prefix, node);
     }
     if (node.hasAttribute("targetNamespace")) return targetNamespaceOf(node);
     const formDefault = `${node.localName}FormDefault`;
@@ -226,6 +227,6 @@ export class Definitions {
 
   private lookUp(kind: Kind, qname: string, node: Element): Element | undefined {
     const [localName, prefix = ""] = qname.split(":").reverse();
-    return this.global(kind, namespaceOfPrefix(prefix, node) ?? "", localName);
+    return this.global(kind, namespaceOfReference(prefix, node), localName);
   }
 }
