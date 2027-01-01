@@ -93,6 +93,17 @@ A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `value
 - No value is within a `minInclusive` or `maxInclusive` of `NaN`. In both versions `NaN` is the same as itself in an enumeration or key, and zero the
   same as negative zero.
 
+### Patterns in XSD 1.1
+
+The grammar is that of Datatypes 1.1, appendix G. It differs from that of 1.0 in two ways, both in `src/lib/xsd/utils/xsdPattern.ts`:
+
+- A `-` in a character class is a plain character after a range or an escape: `[a-c-1-4]` is `a` to `c`, `-` and `1` to `4`, and `[\w-.]` is correct. A
+  range still cannot begin or end with a `-` without a backslash, as in `[a--z]`.
+- `\p{IsNowhere}` and `\P{IsNowhere}`, with the name of a block that checkr does not know, match every character. In 1.0 they are `SCHEMA_INVALID`. checkr
+  knows the block names of XSD 1.0 only, so a later name such as `IsGreekandCoptic` also matches every character.
+
+The functions `matches` and `tokenize` of XPath 2.0 refer to the patterns of XSD 1.0, and keep that grammar.
+
 ### Assertions
 
 An assertion of XSD 1.1 holds an [XPath expression](./xsd-support.md#xpath-in-xsd-11), which is compiled once, with the schema. One that is false, or that gives an
@@ -147,7 +158,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from a processor of the chosen version. In XSD 1.1 a wrong value of such
    an attribute is a mistake, and an excluded `xs:schema` becomes an empty one.
 2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
-   values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F
+   values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F, or 1.1, appendix G
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may

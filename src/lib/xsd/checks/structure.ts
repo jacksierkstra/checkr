@@ -27,9 +27,9 @@ const VALUE_TYPES = new Map<string, RegExp>([
   ["anyDerivation", setOf("extension|restriction|list|union")],
 ]);
 
-const isPattern = (value: string): boolean => {
+const isPattern = (value: string, version: XsdVersion): boolean => {
   try {
-    patternToRegExp(value);
+    patternToRegExp(value, version);
     return true;
   } catch {
     return false;
@@ -38,7 +38,7 @@ const isPattern = (value: string): boolean => {
 
 const isValid = (value: string, type: string, version: XsdVersion): boolean => {
   if (type === "attributeName") return value !== "xmlns" && isValid(value, "NCName", version);
-  if (type === "pattern") return isPattern(value);
+  if (type === "pattern") return isPattern(value, version);
   if (type === "notQName")
     return isValid(value.replace(/##defined(Sibling)?(?= |$)/g, "_"), "qnames", version);
   if (type === "qnames") return value.split(" ").every((name) => isValid(name, "QName", version));

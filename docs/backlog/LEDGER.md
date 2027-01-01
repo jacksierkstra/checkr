@@ -65,7 +65,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-059 | Reuse the parsed schema between calls | todo | P2 |
 | CK-060 | Add the xsdVersion option and measure XSD 1.1 | done | P1 |
 | CK-061 | Add the simple types and facets of XSD 1.1 | done | P1 |
-| CK-062 | Apply the pattern dialect of XSD 1.1 | todo | P3 |
+| CK-062 | Apply the pattern dialect of XSD 1.1 | done | P3 |
 | CK-063 | Apply the rules for xs:ID and xs:ENTITY of XSD 1.1 | todo | P2 |
 | CK-064 | Add the declarations of XSD 1.1 for attributes and elements | todo | P2 |
 | CK-065 | Apply identity constraints by XSD 1.1 | todo | P2 |

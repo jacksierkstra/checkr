@@ -3,7 +3,7 @@ id: CK-062
 title: Apply the pattern dialect of XSD 1.1
 area: xsd
 priority: P3
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/research/xsd-11.md]
 optional_context: [docs/type-system.md]
@@ -60,3 +60,21 @@ CK-060. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+`patternToRegExp` (`src/lib/xsd/utils/xsdPattern.ts`) takes the version of XSD, and keeps the compiled patterns of each version apart. In 1.1 mode a `-` in a class
+is a plain character wherever it does not begin or end a range, and both `\p{IsX}` and `\P{IsX}` match every character when the block X is not known. 1.0 mode is unchanged.
+
+- W3C: 35 tests for XSD 1.1 are fixed, all that the acceptance criteria name, and `baseline-1.1.json` went from 590 to 555 tests. XSD 1.0 has the same results.
+- The JavaScript in `dist` grows by 0.4%, from 304,558 to 305,636 characters without source maps.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+**An unknown block name is not reported in 1.1 mode.** The text is stronger than the brief says: Datatypes 1.1, G.4.2.4, gives such a name the meaning "every character", and
+allows an error only when the user asks for one. It also says that a processor should warn. checkr has no warnings, so a typing mistake in a block name goes unnoticed.
+
+**Left out:**
+
+- Block names that are newer than XSD 1.0. `src/lib/xsd/utils/unicodeBlocks.ts` has only those of 1.0, so in 1.1 mode `\p{IsGreekandCoptic}` matches every character. The
+  specification asks for the blocks of a later Unicode version, and JavaScript cannot give them: that needs a larger table, and so a brief.
+- `matches` and `tokenize` in XPath keep the grammar of 1.0, because Functions and Operators for XPath 2.0 refers to that one.
+
+**Surprises:** `[a--]` and `[+--]` are wrong in both versions, but `[a-c--]` is correct in 1.1: after a range the first `-` starts a new part. `[\w-.]` is correct in 1.1 as well.

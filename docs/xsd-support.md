@@ -11,6 +11,8 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ Values: `+INF`, the year `0000`, `24:00:00` as the same `xs:time` as `00:00:00`, and any text as `xs:anyURI`
 - ✅ An `xs:union` may not contain itself, nor a type made from it. `xs:anySimpleType` and `xs:anyAtomicType` cannot be a member or item type
 - ✅ `final="extension"` on an `xs:simpleType`, and no types in the namespace `http://www.w3.org/2001/XMLSchema-datatypes`
+- ✅ Patterns: a `-` between the ranges of a class, such as `[a-c-1-4]`, and a `\p{Is...}` with a block that is not known, which matches every
+  character. See [the differences](./type-system.md#patterns-in-xsd-11)
 - ✅ `xs:assert` in a complex type and `xs:assertion` in a simple one, with `xpathDefaultNamespace`, also on `xs:schema`. A value or element that does not
   satisfy one gives `ASSERTION_FAILED`. See [how assertions work](./type-system.md#assertions)
 - ✅ `xs:alternative`, which chooses the type of an element by its attributes, with `xs:error` as a type that no element can have, and `inheritable` on

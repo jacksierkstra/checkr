@@ -296,7 +296,7 @@ export const faultsOf = (type: SimpleType, raw: string): ValueFault[] => {
   const wrongType = typeFaults(text, raw, type);
   const isReadable = type.variety !== "atomic" || wrongType.length === 0;
   const faults: ValueFault[] = [];
-  const { enumeration, patterns, facets } = type;
+  const { enumeration, patterns, facets, xsdVersion } = type;
   if (isReadable && enumeration && !enumeration.some((value) => isSame(type, value, raw)))
     faults.push({
       kind: "enumeration",
@@ -304,7 +304,9 @@ export const faultsOf = (type: SimpleType, raw: string): ValueFault[] => {
       expected: enumeration,
       actual: text,
     });
-  for (const step of patterns.filter((s) => !s.some((p) => patternToRegExp(p).test(text))))
+  for (const step of patterns.filter(
+    (s) => !s.some((p) => patternToRegExp(p, xsdVersion).test(text)),
+  ))
     faults.push({
       kind: "pattern",
       reason: `must match pattern "${step.join("|")}", but found "${text}"`,

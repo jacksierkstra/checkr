@@ -79,40 +79,6 @@
    "particlesZ028/particlesZ028",
    "particlesZ031/particlesZ031"
   ],
-  "msMeta/Regex_w3c.xml": [
-   "reF20/reF20",
-   "reF20/reF20.i",
-   "reF21/reF21",
-   "reF21/reF21.i",
-   "reF22/reF22",
-   "reF22/reF22.i",
-   "reF23/reF23",
-   "reF23/reF23.i",
-   "reG26/reG26",
-   "reG26/reG26.v",
-   "reG27/reG27",
-   "reG27/reG27.v",
-   "reG28/reG28",
-   "reG28/reG28.v",
-   "reG29/reG29",
-   "reG29/reG29.v",
-   "reG30/reG30",
-   "reG30/reG30.v",
-   "reG31/reG31",
-   "reG31/reG31.v",
-   "reG32/reG32",
-   "reG32/reG32.v",
-   "reG33/reG33",
-   "reG33/reG33.v",
-   "reH19/reH19",
-   "reH19/reH19.v",
-   "reH20/reH20",
-   "reH20/reH20.i",
-   "reH21/reH21",
-   "reH21/reH21.i",
-   "reK88/reK88",
-   "reK88/reK88.v"
-  ],
   "msMeta/Wildcards_w3c.xml": [
    "wildZ013/wildZ013"
   ],
@@ -407,9 +373,6 @@
    "open202/open202.xsd"
   ],
   "saxonMeta/Simple.testSet": [
-   "simple045/simple045.n01.xml",
-   "simple045/simple045.v01.xml",
-   "simple045/simple045.xsd",
    "simple093/simple093.xsd"
   ],
   "saxonMeta/Subsgroup.testSet": [

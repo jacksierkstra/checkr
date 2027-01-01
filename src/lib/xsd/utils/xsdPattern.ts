@@ -1,3 +1,4 @@
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { UNICODE_BLOCKS } from "@lib/xsd/utils/unicodeBlocks.js";
 
 // XML 1.0 (fifth edition), productions 4 and 4a, as the inside of a character class
@@ -32,18 +33,23 @@ const ESCAPE =
 
 const codePoint = (code: number): string => `\\u{${code.toString(16)}}`;
 
-/** The inside of a character class for \p{Is..} or \P{Is..}; undefined for any other token. */
-const blockChars = (token: string): string | undefined => {
-  const [, kind, name] = /^\\([pP])\{Is(.*)\}$/.exec(token) ?? [];
-  const block = UNICODE_BLOCKS[name];
-  if (!block) return undefined;
-  const [first, last] = block;
+/**
+ * The inside of a character class for \p{Is..} or \P{Is..}; undefined for any other token. In 1.1 both match every
+ * character when the block is not known (Datatypes 1.1, G.4.2.4).
+ */
+const blockChars = (token: string, version: XsdVersion): string | undefined => {
+  const [, kind, name] = /^\\([pP])\{Is([A-Za-z0-9-]+)\}$/.exec(token) ?? [];
+  if (!name) return undefined;
+  if (!Object.hasOwn(UNICODE_BLOCKS, name))
+    return version === "1.1" ? String.raw`\u{0}-\u{10FFFF}` : undefined;
+  const [first, last] = UNICODE_BLOCKS[name];
   if (kind === "p") return `${codePoint(first)}-${codePoint(last)}`;
   const before = first > 0 ? `${codePoint(0)}-${codePoint(first - 1)}` : "";
   return `${before}${codePoint(last + 1)}-${codePoint(0x10ffff)}`;
 };
 
-const setChars = (token: string): string | undefined => ESCAPES[token] ?? blockChars(token);
+const setChars = (token: string, version: XsdVersion): string | undefined =>
+  ESCAPES[token] ?? blockChars(token, version);
 
 /** A token for one character, such as `^` or `\-`, without its special meaning. Others stay as they are. */
 const literal = (token: string): string => {
@@ -53,22 +59,38 @@ const literal = (token: string): string => {
 };
 
 /**
+ * Whether the hyphen that this token is, or that follows it, needs a backslash. In 1.0 a plain hyphen is first or last
+ * in a class. In 1.1 it can be anywhere but at the start or end of a range (Datatypes 1.1, G.4.1).
+ */
+const isWrongHyphen = (
+  token: string,
+  rest: string[],
+  isFirst: boolean,
+  version: XsdVersion,
+): boolean => {
+  const next = rest.slice(0, 3).join("");
+  if (version === "1.0") return token === "-" && !isFirst && !/^(\]|-\[)/.test(next);
+  if (setChars(token, version) || !/^-(?!\[|\]|-\[)/.test(next)) return false;
+  return token === "-" || rest[1] === "-";
+};
+
+/**
  * Takes the tokens of a character class, whose `[` is already gone. JavaScript has no subtraction without the
  * `v` flag: `[a-[b]]` becomes "not b, then a". What JavaScript allows and XSD does not is a SyntaxError.
  */
-const translateClass = (tokens: string[]): string => {
+const translateClass = (tokens: string[], version: XsdVersion): string => {
   const negation = tokens[0] === "^" ? tokens.shift() : "";
   let chars = "";
   let excluded = "";
   while (tokens.length > 0 && tokens[0] !== "]") {
     const token = tokens.shift()!;
-    const set = setChars(token);
+    const set = setChars(token, version);
     if (token === "-" && tokens[0] === "[") {
       tokens.shift();
-      excluded = `(?!${translateClass(tokens)})`;
+      excluded = `(?!${translateClass(tokens, version)})`;
       break;
     }
-    if (token === "[" || (token === "-" && chars && !/^(\]|-\[)/.test(tokens.slice(0, 2).join(""))))
+    if (token === "[" || isWrongHyphen(token, tokens, !chars, version))
       throw new SyntaxError(`A ${token} at this place in a character class needs a backslash`);
     if (!set && token !== "-" && tokens[0] === "-" && !["[", "]", "-"].includes(tokens[1])) {
       tokens.shift();
@@ -81,56 +103,64 @@ const translateClass = (tokens: string[]): string => {
   return `(?:${excluded}[${negation}${chars}])`;
 };
 
-const translateToken = (token: string, rest: string[]): string => {
-  if (token === "[") return translateClass(rest);
+const translateToken = (token: string, rest: string[], version: XsdVersion): string => {
+  if (token === "[") return translateClass(rest, version);
   if (token === ".") return String.raw`[^\n\r]`;
   // JavaScript gives `a*?` and `(?:a)` a meaning, but has none for these
   if (token === "?") return "{0,1}";
   if (/^(?:[\^$]|\\[^A-Za-z0-9])$/u.test(token)) return literal(token);
-  const set = setChars(token);
+  const set = setChars(token, version);
   return set ? `[${set}]` : token;
 };
 
 /** A schema uses a pattern for every value of its type. Limited, because one process can read many schemas. */
-const COMPILED = new Map<string, RegExp>();
+const COMPILED = { "1.0": new Map<string, RegExp>(), "1.1": new Map<string, RegExp>() };
 const MAX_COMPILED = 500;
 
 /** What a token outside a character class means in a dialect, where that differs from XSD. */
 type Dialect = (token: string, previous: string) => string | undefined;
 
 /** The source of a JavaScript expression with the `u` flag. Throws a SyntaxError for an escape that is not known. */
-export const translatePattern = (pattern: string, dialect: Dialect = () => undefined): string => {
+export const translatePattern = (
+  pattern: string,
+  dialect: Dialect = () => undefined,
+  version: XsdVersion = "1.0",
+): string => {
   const tokens = pattern.match(TOKENS) ?? [];
   const isUnknown = (token: string): boolean =>
-    token.startsWith("\\") && !ESCAPE.test(token) && !blockChars(token) && !dialect(token, "");
+    token.startsWith("\\") &&
+    !ESCAPE.test(token) &&
+    !blockChars(token, version) &&
+    !dialect(token, "");
   const unknown = tokens.find(isUnknown);
   if (unknown) throw new SyntaxError(`Unknown escape ${unknown}`);
   let source = "";
   let previous = "";
   while (tokens.length > 0) {
     const token = tokens.shift()!;
-    source += dialect(token, previous) ?? translateToken(token, tokens);
+    source += dialect(token, previous) ?? translateToken(token, tokens, version);
     previous = token;
   }
   return source;
 };
 
-const compile = (pattern: string): RegExp => {
-  const source = translatePattern(pattern);
+const compile = (pattern: string, version: XsdVersion): RegExp => {
+  const source = translatePattern(pattern, undefined, version);
   // Compiled on its own first: the group around it would make `a)(b` correct
   return new RegExp(`^(?:${new RegExp(source, "u").source})$`, "u");
 };
 
 /**
- * The regular expression for an XSD pattern (Datatypes, appendix F). It matches the whole value.
+ * The regular expression for an XSD pattern (Datatypes 1.0, appendix F, or 1.1, appendix G). It matches the whole value.
  * Throws a SyntaxError for a pattern that XSD does not allow.
  */
-export const patternToRegExp = (pattern: string): RegExp => {
-  let expression = COMPILED.get(pattern);
+export const patternToRegExp = (pattern: string, version: XsdVersion = "1.0"): RegExp => {
+  const compiled = COMPILED[version];
+  let expression = compiled.get(pattern);
   if (!expression) {
-    expression = compile(pattern);
-    if (COMPILED.size >= MAX_COMPILED) COMPILED.clear();
-    COMPILED.set(pattern, expression);
+    expression = compile(pattern, version);
+    if (compiled.size >= MAX_COMPILED) compiled.clear();
+    compiled.set(pattern, expression);
   }
   return expression;
 };
