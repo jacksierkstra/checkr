@@ -30,13 +30,12 @@ extends the check of values to defaults, lists and unions (Structures 1.1, G.1.7
 - Several `xs:ID` attributes on one element, and a `default` or `fixed` on an `xs:ID`, in 1.1 mode.
 - An ID belongs to an element: that of its attribute, or the parent of an element whose value it is. The same ID twice for one element is allowed, for two elements it is `DUPLICATE_ID`.
 - IDs and references in lists, unions, derived types and defaults.
-- `xs:ENTITY` and `xs:ENTITIES`, also as a default: find out first whether both parsers give access to the entities of the DTD. Nine tests, `id017` to `id021`, need this. If a parser does not, stop and report the options.
 - Tests through `Checkr.validate`, with one that shows that 1.0 mode still rejects or judges it as before.
 - `docs/xsd-support.md` lists the feature, and `docs/type-system.md` says how it works.
 
 ## Acceptance Criteria
 
-- `Id.testSet` and `idIDREF.testSet` pass for 1.1, except for the entity tests when those cannot be done.
+- `Id.testSet` and `idIDREF.testSet` pass for 1.1, except for the entity tests (Out of Scope).
 - `elemZ016` passes for 1.1.
 - In 1.0 mode a second `xs:ID` attribute is still `SCHEMA_INVALID`.
 - The outcome has the number of W3C tests fixed for XSD 1.1, the growth of the JavaScript in `dist`, and the effect on the benchmark.
@@ -44,6 +43,8 @@ extends the check of values to defaults, lists and unions (Structures 1.1, G.1.7
 ## Out of Scope
 
 - Validation against a DTD (ADR-033).
+- Whether an `xs:ENTITY` or `xs:ENTITIES` names an entity of the DTD. The DOM does not give them: `@xmldom/xmldom` only has the text of the DTD, and jsdom has nothing. The owner decided on 2027-01-01
+  that these types stay as they are. Nine tests, in `id017` to `id021`, need this and stay in the baseline; the outcome lists them, and `docs/xsd-support.md` names the gap.
 
 ## Risks
 
