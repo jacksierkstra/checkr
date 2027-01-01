@@ -42,7 +42,7 @@ A new `SchematronPipelineParserImpl` parses the Schematron document into an inte
 For each `<sch:rule context="...">`, the validator:
 1. Evaluates the `context` XPath against the XML document to find matching nodes.
 2. For each matching node, evaluates each `<sch:assert test="...">` XPath.
-3. Failed assertions produce `ValidationError` with a new code: `ASSERTION_FAILED`.
+3. Failed assertions produce a `ValidationError` with the code `ASSERTION_FAILED`, which `xs:assert` and `xs:assertion` of XSD 1.1 use as well.
 
 ### XPath dependency
 Uses checkr's own engine for a subset of XPath 2.0 (see ADR-029). Schematron patterns match nodes in the whole document, so it may need more of XPath than XSD 1.1 does.

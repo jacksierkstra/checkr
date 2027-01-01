@@ -92,7 +92,7 @@ From Structures 1.1, appendix G, and Datatypes 1.1, appendix I. Left out: editor
 | `xs:alternative`, `inheritable`, `xs:error` | CK-073 |
 | Attributes: `defaultAttributes`, `targetNamespace` on a local declaration, circular attribute groups | CK-064 |
 | Several heads in `substitutionGroup` | CK-064 |
-| `mixed` on `xs:complexType` and `xs:complexContent` may not differ | CK-064 |
+| `mixed` on `xs:complexType` and `xs:complexContent` may not differ | CK-072 |
 | Several `xs:ID` attributes; defaults on `xs:ID`; rules for `xs:ID`, `xs:IDREF` and `xs:ENTITY` in lists, unions and defaults | CK-063 |
 | Identity constraints with `ref`; skipped nodes do not count | CK-065 |
 | `xs:anyAtomicType`, `xs:dateTimeStamp`, `xs:yearMonthDuration`, `xs:dayTimeDuration`, `explicitTimezone` | CK-061 |

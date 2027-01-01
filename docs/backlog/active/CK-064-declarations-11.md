@@ -33,7 +33,6 @@ research note.
 - Several names in `substitutionGroup`. The type must fit every head; a circular group stays an error.
 - Attribute groups that contain themselves: each group in the circle has the attributes of all of them.
 - `use="prohibited"` with `fixed` is an error. `ref="xsi:type"` and the other `xsi:` attributes can be used and required.
-- `mixed` on an `xs:complexType` and its `xs:complexContent` may not differ.
 - Tests through `Checkr.validate`, with one that shows that 1.0 mode still rejects or judges it as before.
 - `docs/xsd-support.md` lists the feature, and `docs/type-system.md` says how it works.
 
