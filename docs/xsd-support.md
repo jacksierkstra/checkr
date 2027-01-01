@@ -1,5 +1,13 @@
 # Supported XSD features
 
+Checkr follows XSD 1.0 by default, and this page is about that version unless it says otherwise.
+
+## XSD 1.1
+`new Checkr({ xsdVersion: "1.1" })` chooses XSD 1.1 ([ADR-028](./adr/ADR-028-xsd-11-support.md)). Support is not complete. What differs from 1.0 today:
+- ✅ Conditional inclusion: `vc:minVersion` and the other `vc:` attributes are compared with version 1.1, a wrong value of one is a mistake in
+  the schema, and an `xs:schema` that is left out itself counts as empty
+- 🚧 Everything else that only 1.1 has, such as `xs:assert`, `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
+
 ## Structure and content models
 - ✅ `xs:sequence`, `xs:choice`
 - ✅ `xs:all` — order-independent children, each allowed at most once; per-child `minOccurs`/`maxOccurs` enforced (XSD 1.0: element-only children, no nesting)
@@ -74,8 +82,8 @@ The checks run in steps, and a step only runs when the ones before it found noth
 A reference to something that an `xs:import`, `xs:include` or `xs:redefine` would have to load is not an error. A few other
 mistakes are not found, see the [known limitations](./type-system.md#known-limitations). Decision: [ADR-034](./adr/ADR-034-schema-validation.md).
 
-An element with a condition such as `vc:minVersion="1.1"` that XSD 1.0 does not meet is left out. `notNamespace` and `notQName`
-of XSD 1.1 are applied on a wildcard.
+An element with a condition such as `vc:minVersion="1.1"` that the chosen version does not meet is left out. `notNamespace` and `notQName`
+of XSD 1.1 are applied on a wildcard, in both versions.
 
 ## Out of scope
 - 🚧 **`xs:import`, `xs:include`, `xs:redefine`** — single-document schemas only; multi-document composition is not supported. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

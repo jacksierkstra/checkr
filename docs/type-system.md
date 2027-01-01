@@ -49,7 +49,7 @@ an `xsi:type`, and the `refer` of an `xs:keyref`. What the schema does declare i
 A namespace for which the document names a schema in `xsi:schemaLocation` counts too, but only for an element without a declaration and
 for what a wildcard accepts, and never when it is the target namespace.
 
-`notNamespace` and `notQName` are the only parts of XSD 1.1 that are applied. The comparison of a restriction with its base ignores them.
+`notNamespace` and `notQName` of XSD 1.1 are applied in both versions. The comparison of a restriction with its base ignores them.
 
 ## Facets
 
@@ -93,7 +93,8 @@ from the union; nothing derives from a type that an element declares in place. T
 These things happen to a schema before it is used. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
 From step 4 on, a step only runs when the ones before it found nothing, because it relies on that.
 
-1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from an XSD 1.0 processor.
+1. `removeExcludedNodes` leaves out the elements that `vc:` attributes keep from a processor of the chosen version. In XSD 1.1 a wrong value of such
+   an attribute is a mistake, and an excluded `xs:schema` becomes an empty one.
 2. `checkStructure` compares each element with its row in the table of `src/lib/xsd/checks/shapes.ts`: its attributes, their
    values, its children, and what may not be combined. A pattern must follow Datatypes 1.0, appendix F
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.

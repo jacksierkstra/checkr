@@ -1,3 +1,4 @@
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { schemaNodes } from "@lib/xsd/checks/names.js";
 import {
   directChildElements,
@@ -47,7 +48,11 @@ export class Definitions {
   /** The global declarations and the keys, by kind and name. */
   private declared = new Map<string, Element>();
 
-  constructor(readonly root: Element) {
+  constructor(
+    readonly root: Element,
+    /** For a rule that differs per version: the checks and `Schema` ask for it where they apply the rule (ADR-028). */
+    readonly xsdVersion: XsdVersion,
+  ) {
     this.nodes = schemaNodes(root);
     this.targetNamespace = targetNamespaceOf(root);
     this.unloaded = unloadedNamespaces(root);

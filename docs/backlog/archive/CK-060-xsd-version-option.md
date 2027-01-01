@@ -3,7 +3,7 @@ id: CK-060
 title: Add the xsdVersion option and measure XSD 1.1
 area: core
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [docs/adr/ADR-028-xsd-11-support.md, docs/adr/ADR-021-narrow-public-api.md, docs/research/xsd-11.md]
 optional_context: [docs/type-system.md]
@@ -68,3 +68,18 @@ None. CK-059 changes `Checkr` as well; the two can be done in either order. Crea
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+`new Checkr({ xsdVersion: "1.1" })` chooses XSD 1.1; another value than `"1.0"` or `"1.1"` throws a `RangeError`. A check or `Schema` that needs the version reads
+`Definitions.xsdVersion`. No rule but conditional inclusion differs yet.
+
+The W3C check runs both versions: 40 of 38,098 tests fail for XSD 1.0, as before, and 1,270 of 40,074 for 1.1. Of those 1,270, 25 are in `unreachable.json` and 1,245 in
+`scripts/conformance/baseline-1.1.json`, which the owner created on 2027-01-01. That is 6 more than in the research note: 9 tests have an `xs:assert` or `xs:assertion` that
+1.0 leaves out by a `vc:` attribute and 1.1 does not, and 3 with a wrong `vc:` value pass now. The check takes about 16 seconds instead of 11.
+
+What would surprise you:
+
+- `--init` needs `--xsd-version`, so it never writes both baselines. `--shrink` does both unless told otherwise.
+- `vc:typeUnavailable=""` excludes its element in 1.1 (Structures 1.1, 4.2.2), but not in 1.0 mode, which did not change.
+- `vc:typeAvailable` and `vc:facetAvailable` use `BUILTIN_TYPE_NAMES` and `FACET_NAMES`, which both versions share. The first brief that adds a 1.1 type or facet has to split
+  them, or 1.0 changes.
+- An element or attribute that only 1.1 has is listed at the end of `src/lib/xsd/checks/shapes.ts`, for the hint in the message. A brief that adds one to 1.1 keeps it there.

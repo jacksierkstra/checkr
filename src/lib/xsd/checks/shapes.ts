@@ -161,5 +161,25 @@ const SHAPES = new Map(
   ROWS.flatMap((row) => words(row[0]).map((name) => [name, shapeOf(name, row)] as const)),
 );
 
+/** The elements that only XSD 1.1 has. */
+const ELEMENTS_OF_11 = new Set(
+  words("alternative assert assertion defaultOpenContent explicitTimezone openContent override"),
+);
+
+/** The attributes that only XSD 1.1 has, each with the `parent/name` of the elements that may have it. */
+const ATTRIBUTES_OF_11 = new Map<string, RegExp>([
+  ["defaultAttributes", /\/schema$/],
+  ["defaultAttributesApply", /\/complexType$/],
+  ["inheritable", /\/attribute$/],
+  ["ref", /\/(unique|key|keyref)$/],
+  ["targetNamespace", /^(?!schema\/).*\/(element|attribute)$/],
+  ["xpathDefaultNamespace", /\/(schema|selector|field)$/],
+]);
+
+export const isElementOf11 = (name: string): boolean => ELEMENTS_OF_11.has(name);
+
+export const isAttributeOf11 = (attribute: string, name: string, parent = ""): boolean =>
+  ATTRIBUTES_OF_11.get(attribute)?.test(`${parent}/${name}`) ?? false;
+
 export const shapeFor = (name: string, parent = ""): Shape | undefined =>
   SHAPES.get(`${parent}/${name}`) ?? SHAPES.get(name);

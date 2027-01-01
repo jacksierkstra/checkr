@@ -7,7 +7,7 @@ describe("Validator", () => {
 
   beforeAll(() => {
     const xmlParser = new XMLParserImpl();
-    const xsdParser = new XSDParserImpl(xmlParser);
+    const xsdParser = new XSDParserImpl(xmlParser, "1.0");
     validator = new ValidatorImpl(xmlParser, xsdParser);
   });
 

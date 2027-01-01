@@ -8,7 +8,7 @@ import { JSDOM } from "jsdom";
 
 import { renderHtml, renderMarkdown } from "../lib/report.mjs";
 import { conformanceReport, explainFailures } from "./results.mjs";
-import { compare, judge, perContributor, setApart, shrink } from "./run.mjs";
+import { compare, judge, perContributor, setApart, shrink, unreachableIn } from "./run.mjs";
 import { decode, testSets, testsInSet } from "./suite.mjs";
 
 const { DOMParser } = new JSDOM().window;
@@ -28,13 +28,13 @@ const instance = (expected, attrs = "") =>
   `<instanceTest name="i" ${attrs}><instanceDocument xlink:href="../data/a.xml"/>${expected}</instanceTest>`;
 
 /** Tests found in one group, as [id, skip reason or expected validity]. */
-function select(groupBody, setAttrs = "") {
+function select(groupBody, setAttrs = "", version = "1.0") {
   const set = `<testSet ${NS} ${setAttrs}><testGroup name="g">${groupBody}</testGroup></testSet>`;
   const read = (file) => (file === "meta/x.testSet" ? set : (FILES[file] ?? null));
-  return [...testsInSet("meta/x.testSet", { read, parse })].map((t) => [t.id, t.skip ?? t.expected]);
+  return [...testsInSet("meta/x.testSet", { read, parse, version })].map((t) => [t.id, t.skip ?? t.expected]);
 }
 
-test("selection: single-document XSD 1.0 tests run; a commented-out import does not matter", () => {
+test("selection: single-document tests run; a commented-out import does not matter", () => {
   assert.deepEqual(select(schemaTest(doc("a.xsd") + VALID) + instance('<expected validity="invalid"/>')), [
     ["g/s", "valid"],
     ["g/i", "invalid"],
@@ -44,10 +44,14 @@ test("selection: single-document XSD 1.0 tests run; a commented-out import does 
 test("selection: version is honoured on set, test and expected", () => {
   const schema = schemaTest(doc("a.xsd") + VALID);
   const both = '<expected validity="valid" version="1.0"/><expected validity="invalid" version="1.1"/>';
-  assert.deepEqual(select(schema, 'version="1.1"'), [["g/s", "XSD 1.1 only"]]);
+  const skipped = "only for another version of XSD";
+  assert.deepEqual(select(schema, 'version="1.1"'), [["g/s", skipped]]);
+  assert.deepEqual(select(schema, 'version="1.1"', "1.1"), [["g/s", "valid"]]);
+  assert.deepEqual(select(schema, 'version="1.0"', "1.1"), [["g/s", skipped]]);
   assert.deepEqual(select(schema, 'version="1.0 1.1"'), [["g/s", "valid"]]);
-  assert.deepEqual(select(schema + instance(VALID, 'version="1.1"'))[1], ["g/i", "XSD 1.1 only"]);
+  assert.deepEqual(select(schema + instance(VALID, 'version="1.1"'))[1], ["g/i", skipped]);
   assert.deepEqual(select(schema + instance(both))[1], ["g/i", "valid"]);
+  assert.deepEqual(select(schema + instance(both), "", "1.1")[1], ["g/i", "invalid"]);
 });
 
 test("selection: every out-of-scope schema is skipped with its reason", () => {
@@ -119,15 +123,31 @@ test("setApart takes the unreachable tests out of the failures, and reports thos
   assert.deepEqual(setApart(failures, {}), { open: failures, passing: [] });
 });
 
-test("unreachable.json gives a reason for each test, and shares none with the baseline", () => {
-  const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
-  const { failures } = read("baseline.json");
-  for (const [set, reasons] of Object.entries(read("unreachable.json").tests))
-    for (const [id, reason] of Object.entries(reasons)) {
+test("unreachableIn keeps the tests of one version, with their reasons", () => {
+  const tests = {
+    a: { 1: { versions: "1.0", reason: "x" }, 2: { versions: "1.0 1.1", reason: "y" } },
+    b: { 3: { versions: "1.0", reason: "z" } },
+  };
+  assert.deepEqual(unreachableIn("1.0", tests), { a: { 1: "x", 2: "y" }, b: { 3: "z" } });
+  assert.deepEqual(unreachableIn("1.1", tests), { a: { 2: "y" } });
+});
+
+const readJson = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+
+test("unreachable.json gives versions and a reason for each test", () => {
+  for (const entries of Object.values(readJson("unreachable.json").tests))
+    for (const [id, { versions, reason }] of Object.entries(entries)) {
+      assert.match(versions, /^(1\.0|1\.1|1\.0 1\.1)$/, id);
       assert.match(reason, /\w+ .+\.$/, id);
-      assert.ok(!failures[set]?.includes(id), id);
     }
 });
+
+for (const [version, file] of [["1.0", "baseline.json"], ["1.1", "baseline-1.1.json"]])
+  test(`unreachable.json shares no test with the baseline for XSD ${version}`, () => {
+    const { failures } = readJson(file);
+    for (const [set, reasons] of Object.entries(unreachableIn(version, readJson("unreachable.json").tests)))
+      for (const id of Object.keys(reasons)) assert.ok(!failures[set]?.includes(id), id);
+  });
 
 test("perContributor sums the test sets of one contributor", () => {
   const perSet = new Map([
@@ -146,22 +166,27 @@ test("explainFailures tells unreachable, known and new failures apart", () => {
   assert.deepEqual(reasons, ["why", "Known failure, in the baseline.", "New failure."]);
 });
 
-test("the results show the figures of the run and every failure, escaped", () => {
+test("the results show the figures of each version and every failure, escaped", () => {
+  const tally = { run: 4, failed: 1, contributors: [["a", { run: 4, failed: 1 }]], skipped: [["no schema document", 7]] };
   const results = {
-    run: 4,
-    failed: 1,
-    contributors: [["a", { run: 4, failed: 1 }]],
-    skipped: [["XSD 1.1 only", 7]],
-    failures: [{ set: "a/x", id: "g|<i>", reason: "New failure." }],
+    versions: [
+      { ...tally, version: "1.0", failures: [{ set: "a/x", id: "g|<i>", reason: "New failure." }] },
+      { ...tally, version: "1.1", failed: 2, failures: [] },
+    ],
     about: [{ label: "CI run", text: "42", url: "https://example.org/42" }],
   };
-  const html = renderHtml(conformanceReport(results));
-  assert.match(html, /passed: 3\/4 \(75\.0%\)/);
-  assert.match(html, /<td>XSD 1\.1 only<\/td><td>7<\/td>/);
+  const report = conformanceReport(results);
+  const html = renderHtml(report);
+  assert.match(html, /passed: XSD 1\.0 3\/4 \(75\.0%\), XSD 1\.1 2\/4 \(50\.0%\)/);
+  assert.match(html, /XSD 1\.0: failing tests.*XSD 1\.1: failing tests/s);
+  assert.match(html, /<td>no schema document<\/td><td>7<\/td>/);
   assert.match(html, /<td>a\/x<\/td><td>g\|&lt;i&gt;<\/td><td>New failure\.<\/td>/);
   assert.match(html, /<a href="https:\/\/example\.org\/42">42<\/a>/);
-  assert.deepEqual(conformanceReport(results).card, { figure: "75.0%", caption: "3 of 4 W3C tests for XSD 1.0 pass." });
-  const markdown = renderMarkdown(conformanceReport(results));
-  assert.match(markdown, /passed: 3\/4 \(75\.0%\)/);
+  assert.deepEqual(report.card, {
+    figure: "75.0%",
+    caption: "3 of 4 W3C tests for XSD 1.0 pass. 2 of 4 W3C tests for XSD 1.1 pass.",
+  });
+  const markdown = renderMarkdown(report);
+  assert.match(markdown, /passed: XSD 1\.0 3\/4 \(75\.0%\)/);
   assert.match(markdown, /\| a\/x \| g\\\|&lt;i&gt; \| New failure\. \|/);
 });

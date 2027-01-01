@@ -1,5 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { Shape, shapeFor } from "@lib/xsd/checks/shapes.js";
+import { XsdVersion } from "@lib/types/xsdVersion.js";
+import { Shape, isAttributeOf11, isElementOf11, shapeFor } from "@lib/xsd/checks/shapes.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType, normalizeSpace } from "@lib/xsd/utils/builtinTypeCheck.js";
@@ -60,14 +61,31 @@ export const tagOf = (node: Element): string => {
   return key ? `<${node.nodeName} ${key}="${node.getAttribute(key)}">` : `<${node.nodeName}>`;
 };
 
-const checkAttributes = (node: Element, shape: Shape): ValidationError[] => {
+/** What to add to the message about something that only XSD 1.1 has. */
+const HINTS: Record<XsdVersion, string> = {
+  "1.0": ' It is part of XSD 1.1: use new Checkr({ xsdVersion: "1.1" }).',
+  "1.1": " checkr does not support this part of XSD 1.1 yet.",
+};
+
+/** One element to check, with its place and the version of XSD that applies. */
+interface Checked {
+  node: Element;
+  parent?: string;
+  shape: Shape;
+  version: XsdVersion;
+}
+
+const checkAttributes = ({ node, parent, shape, version }: Checked): ValidationError[] => {
   const errors = Array.from(node.attributes).flatMap(({ name, namespaceURI, value: raw }) => {
     if (name === "xml:lang" && !isValid(normalizeSpace(raw, "collapse"), "language"))
       return [invalid(`"${raw}" is not a language for "xml:lang" on ${tagOf(node)}.`, raw)];
     // The schema for schemas leaves other namespaces free, and a namespace declaration is in one
     if (namespaceURI && namespaceURI !== XSD_NAMESPACE) return [];
     const type = shape.attributes.get(name)?.type;
-    if (!type) return [invalid(`The attribute "${name}" is not allowed on ${tagOf(node)}.`, name)];
+    if (!type) {
+      const hint = isAttributeOf11(name, node.localName, parent) ? HINTS[version] : "";
+      return [invalid(`The attribute "${name}" is not allowed on ${tagOf(node)}.${hint}`, name)];
+    }
     // The spaces in a pattern count
     const value = type === "pattern" ? raw : (valueOf(node, name) ?? "");
     if (isValid(value, type)) return [];
@@ -112,12 +130,16 @@ const checkCombinations = (node: Element, shape: Shape, children: string[]): Val
   return errors;
 };
 
-const checkContent = (node: Element, shape: Shape): ValidationError[] => {
+const checkContent = ({ node, shape, version }: Checked): ValidationError[] => {
   const children = directChildElements(node);
   const allowed = new Set(shape.content.match(/\w+/g));
   const errors = children
     .filter((child) => child.namespaceURI !== XSD_NAMESPACE || !allowed.has(child.localName))
-    .map((child) => invalid(`${tagOf(child)} is not allowed in ${tagOf(node)}.`, child.nodeName));
+    .map((child) => {
+      const isOf11 = child.namespaceURI === XSD_NAMESPACE && isElementOf11(child.localName);
+      const hint = isOf11 ? HINTS[version] : "";
+      return invalid(`${tagOf(child)} is not allowed in ${tagOf(node)}.${hint}`, child.nodeName);
+    });
 
   const names = children.map((child) => child.localName);
   if (errors.length === 0 && !shape.order.test(names.map((name) => `${name},`).join("")))
@@ -135,7 +157,7 @@ const checkContent = (node: Element, shape: Shape): ValidationError[] => {
 };
 
 /** Reports everything in the schema that the schema for schemas does not allow, and every `id` that is used twice. */
-export const checkStructure = (root: Element): ValidationError[] => {
+export const checkStructure = (root: Element, version: XsdVersion): ValidationError[] => {
   if (root.namespaceURI !== XSD_NAMESPACE || root.localName !== "schema")
     return [invalid(`The root of a schema must be <schema> of ${XSD_NAMESPACE}.`, root.nodeName)];
 
@@ -151,7 +173,8 @@ export const checkStructure = (root: Element): ValidationError[] => {
   const check = (node: Element, parent?: string): ValidationError[] => {
     const shape = node.namespaceURI === XSD_NAMESPACE && shapeFor(node.localName, parent);
     if (!shape) return []; // Reported on the parent
-    const errors = checkAttributes(node, shape);
+    const checked = { node, parent, shape, version };
+    const errors = checkAttributes(checked);
     // These two hold free text
     if (node.localName === "appinfo" || node.localName === "documentation") return errors;
     const children = directChildElements(node);
@@ -163,7 +186,7 @@ export const checkStructure = (root: Element): ValidationError[] => {
         shape,
         children.map((child) => child.localName),
       ),
-      ...checkContent(node, shape),
+      ...checkContent(checked),
       ...children.flatMap((child) => check(child, node.localName)),
     ];
   };

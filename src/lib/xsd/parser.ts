@@ -1,5 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { XMLDocument } from "@lib/types/xml.js";
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
 import { AttributeUses, checkAttributes } from "@lib/xsd/checks/attributeUses.js";
 import { checkContentModels } from "@lib/xsd/checks/contentModels.js";
@@ -36,22 +37,25 @@ const throwIfAny = (...found: ValidationError[][]): void => {
 };
 
 export class XSDParserImpl implements XSDParser {
-  constructor(private xmlParser: XMLParser) {}
+  constructor(
+    private xmlParser: XMLParser,
+    private xsdVersion: XsdVersion,
+  ) {}
 
   parse(xsd: string): Schema {
     const doc = this.xmlParser.parse(xsd);
     if (!doc.documentElement) throw new Error("Invalid XML: No document element found.");
-    removeExcludedNodes(doc);
+    throwIfAny(removeExcludedNodes(doc, this.xsdVersion));
     return this.read(doc);
   }
 
   /** Throws the mistakes in the schema (ADR-034). Each group of checks relies on it that those before found nothing. */
   private read(doc: XMLDocument): Schema {
     const root = doc.documentElement;
-    throwIfAny(checkStructure(root), checkNames(root));
+    throwIfAny(checkStructure(root, this.xsdVersion), checkNames(root));
 
     normalizeBuiltinNames(doc);
-    const definitions = new Definitions(root);
+    const definitions = new Definitions(root, this.xsdVersion);
     const simpleTypes = new SimpleTypes(definitions);
     throwIfAny(checkCycles(definitions));
     throwIfAny(checkIdentityConstraints(definitions), checkExclusions(definitions));

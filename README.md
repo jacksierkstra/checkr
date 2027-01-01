@@ -59,9 +59,20 @@ false [
 
 `validateAsync` takes the same arguments and returns a promise.
 
+### XSD 1.1
+
+Checkr follows XSD 1.0, unless you ask for 1.1:
+
+```ts
+new Checkr({ xsdVersion: "1.1" }).validate(xml, xsd);
+```
+
+Support for 1.1 is not complete: a schema with a part that Checkr does not support yet, such as `xs:assert`, gives a `SCHEMA_INVALID`
+error. The version is never taken from the schema.
+
 ## W3C conformance
 
-On every push to `main`, CI runs Checkr against the [W3C XSD test suite](https://github.com/w3c/xsdtests). It fails when a test
+On every push to `main`, CI runs Checkr against the [W3C XSD test suite](https://github.com/w3c/xsdtests), for XSD 1.0 and 1.1. It fails when a test
 that used to pass breaks. **[See the latest results](https://jacksierkstra.github.io/checkr/w3c/)**, including the tests that fail and
 those that are not run.
 

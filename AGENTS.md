@@ -113,9 +113,9 @@ locally.
 The ratchet (`node scripts/maintainability/ratchet.mjs`) fails new complexity, size, dead-code,
 duplication and layering findings. Never add to its baseline to pass; fix or report. When you fix a
 listed finding, run it with `--shrink`; only the owner runs `--init`. While you write code:
-`docs/maintainability.md`. The same rules hold for the W3C baseline, `scripts/conformance/baseline.json`:
-shrink it with `npm run conformance -- --shrink`. `scripts/conformance/unreachable.json` lists the tests that cannot pass, with
-a reason each; only the owner approves an addition.
+`docs/maintainability.md`. The same rules hold for the W3C baselines in `scripts/conformance/`, `baseline.json` for
+XSD 1.0 and `baseline-1.1.json`: shrink them with `npm run conformance -- --shrink`. `scripts/conformance/unreachable.json` lists the
+tests that cannot pass, each with a reason and the versions for which it holds; only the owner approves an addition.
 
 ## Definition of Done
 The change is complete, every rule above holds, the targeted check passes, then `auto` passes.

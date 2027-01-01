@@ -51,16 +51,16 @@ export const reader = (dir) => (file) => {
 const children = (el, name) => Array.from(el.childNodes).filter((n) => n.nodeType === 1 && n.localName === name);
 
 /** `version` lists the XSD versions something applies to; without a 1.x token it applies to all. */
-function appliesToXsd10(el) {
+function appliesTo(el, version) {
   const versions = (el.getAttribute("version") ?? "").split(/\s+/).filter((v) => /^1\.\d$/.test(v));
-  return versions.length === 0 || versions.includes("1.0");
+  return versions.length === 0 || versions.includes(version);
 }
 
-/** "valid" or "invalid"; null when the suite gives no single verdict for XSD 1.0. */
-function expectedValidity(test) {
+/** "valid" or "invalid"; null when the suite gives no single verdict for the version. */
+function expectedValidity(test, version) {
   const found = new Set(
     children(test, "expected")
-      .filter(appliesToXsd10)
+      .filter((e) => appliesTo(e, version))
       .map((e) => e.getAttribute("validity")),
   );
   const [only] = found;
@@ -78,19 +78,19 @@ function composesDocuments(xsd, parse) {
 }
 
 /** The group's one schema as { xsd, expected }, or { skip: reason }. */
-function groupSchema(schemaTests, resolve, { read, parse }) {
+function groupSchema(schemaTests, resolve, { read, parse, version }) {
   const docs = schemaTests.flatMap((t) => children(t, "schemaDocument").map(resolve));
   if (docs.length === 0) return { skip: "no schema document" };
   if (docs.length > 1) return { skip: "several schema documents (ADR-009)" };
   const xsd = read(docs[0]);
   if (xsd === null) return { skip: "file missing from the suite" };
   if (composesDocuments(xsd, parse)) return { skip: "import, include, redefine or override (ADR-009)" };
-  return { xsd, expected: expectedValidity(schemaTests[0]) };
+  return { xsd, expected: expectedValidity(schemaTests[0], version) };
 }
 
-function describeTest(test, inScope, schema, { resolve, read }) {
-  if (!inScope || !appliesToXsd10(test)) return { skip: "XSD 1.1 only" };
-  const expected = expectedValidity(test);
+function describeTest(test, inScope, schema, { resolve, read, version }) {
+  if (!inScope || !appliesTo(test, version)) return { skip: "only for another version of XSD" };
+  const expected = expectedValidity(test, version);
   if (!expected) return { skip: "no single expected result" };
   if (schema.skip) return { skip: schema.skip };
   if (test.localName === "schemaTest") return { kind: "schema", expected, schema };
@@ -100,22 +100,23 @@ function describeTest(test, inScope, schema, { resolve, read }) {
 
 /**
  * Every test in one test set file, as { set, id, kind, expected, schema, xml? } or { set, id, skip }.
- * Tests of one group share one `schema` object. `io` is { read(file), parse(xml) }.
+ * Tests of one group share one `schema` object. `io` is { read(file), parse(xml), version }: "1.0" or "1.1" of XSD.
  */
 export function* testsInSet(set, io) {
-  const root = io.parse(io.read(set)).documentElement;
+  const { read, version } = io;
+  const root = io.parse(read(set)).documentElement;
   const resolve = (el) => path.posix.join(path.posix.dirname(set), el.getAttributeNS(XLINK, "href"));
   const seen = new Map();
   for (const group of children(root, "testGroup")) {
     const schemaTests = children(group, "schemaTest");
-    const schema = groupSchema(schemaTests.filter(appliesToXsd10), resolve, io);
-    const inScope = appliesToXsd10(root) && appliesToXsd10(group);
+    const schema = groupSchema(schemaTests.filter((t) => appliesTo(t, version)), resolve, io);
+    const inScope = appliesTo(root, version) && appliesTo(group, version);
     for (const test of [...schemaTests, ...children(group, "instanceTest")]) {
       const name = `${group.getAttribute("name")}/${test.getAttribute("name")}`;
       const count = (seen.get(name) ?? 0) + 1;
       seen.set(name, count);
       const id = count > 1 ? `${name}#${count}` : name;
-      yield { set, id, ...describeTest(test, inScope, schema, { resolve, read: io.read }) };
+      yield { set, id, ...describeTest(test, inScope, schema, { resolve, read, version }) };
     }
   }
 }
