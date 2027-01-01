@@ -1,5 +1,5 @@
 import { Accepts, ContentMatch, isLeaf } from "@lib/validator/contentMatch.js";
-import { Particle } from "@lib/xsd/checks/particles.js";
+import { ContentModel, Particle } from "@lib/xsd/checks/particles.js";
 
 /** Where a child stands in a particle, and that particle in the one around it. */
 interface Place {
@@ -89,9 +89,10 @@ const withoutWorse = (places: Place[]): Place[] => {
 /**
  * Matches the children of an element with its content model from first to last, as XSD 1.1 does where an xs:element and an
  * xs:any compete (Structures 1.1, 3.8.4.2). The xs:element takes the child, also when only the xs:any would let the
- * rest fit. An xs:all does not occur in the model.
+ * rest fit. An xs:all does not occur in the model. Open content takes each child that no particle can take (3.4.4.3).
  */
-export const matchPath = (model: Particle, count: number, accepts: Accepts): ContentMatch => {
+export const matchPath = (model: ContentModel, count: number, accepts: Accepts): ContentMatch => {
+  const { open } = model;
   const particles = new Array<Particle | undefined>(count).fill(undefined);
   let options = entriesOf(model, 0);
   let isValid = isEmptiable(model);
@@ -99,7 +100,12 @@ export const matchPath = (model: Particle, count: number, accepts: Accepts): Con
     const fitting = options.filter(({ particle }) => accepts(particle, i));
     const elements = fitting.filter(({ particle }) => particle.kind === "element");
     const places = withoutWorse(elements.length > 0 ? elements : fitting);
-    if (places.length === 0) return { isValid: false, particles };
+    if (places.length === 0) {
+      if (!open || !accepts(open.wildcard, i)) return { isValid: false, particles };
+      particles[i] = open.wildcard;
+      if (open.mode === "suffix") options = [];
+      continue;
+    }
     particles[i] = places[0].particle;
     options = places.flatMap(placesAfter);
     isValid = places.some(endsAll);

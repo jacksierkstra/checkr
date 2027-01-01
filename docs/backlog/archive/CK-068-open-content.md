@@ -3,7 +3,7 @@ id: CK-068
 title: Support open content
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-067]
 required_context: [docs/research/xsd-11.md, docs/type-system.md, docs/adding-an-xsd-feature.md]
 optional_context: []
@@ -63,3 +63,22 @@ CK-067, and CK-066 through it. Shrinks the W3C baseline for XSD 1.1 (hence `touc
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has all that Deliver lists. `contentModelOf` gives a `ContentModel`: the particles of a type, with `open` next to them. `openContentNodeOf` in `content.ts` says which
+`xs:openContent` or `xs:defaultOpenContent` applies. `matchPath` and `matchAll` give it each child that no particle can take.
+
+- W3C: 150 tests for XSD 1.1 are fixed, and `baseline-1.1.json` went from 292 to 142 tests. `Open.testSet`, `openContent.testSet` and `wild074` pass. XSD 1.0 has the same results.
+- The JavaScript in `dist` grows by 2.2%, from 324,565 to 331,860 characters without source maps.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+What would surprise you:
+
+- A declared element that is there too often goes to the open content when that accepts it (`open025`). A lax or strict one must then still have the type that the declaration gives.
+- In `suffix` mode an extra element before a declared one is a `SEQUENCE_VIOLATION` with the extra element as `element`. All other errors with that code name the parent.
+- `mode="none"` in an extension keeps the open content of the base (`open031`). It only keeps the `xs:defaultOpenContent` out.
+- In an `xs:restriction` an `xs:openContent` needs a group after it, although the text of the specification makes the group optional: the schema for schemas asks for it, and
+  `complex018` tests it.
+- `matchAll` replaces `allEnds` in both versions. It relies on an `xs:all` being the whole content, which `checkContentModels` makes sure of.
+- Left for CK-069: a restriction with an element that only the open content of the base accepts is rejected, and open content in a restriction that accepts an element which
+  the base declares and the restriction leaves out is not.
+- The test in `xsdVersion.test.ts` for an element that 1.1 mode does not support used `xs:openContent`. It now uses `xs:override`.

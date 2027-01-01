@@ -5,6 +5,7 @@ import {
   derivationOf,
   isTrue,
   occursNever,
+  tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 
 /** The content of a type (Structures 1.0, 3.4.2). Content of a type that is not loaded is undefined. */
@@ -61,8 +62,8 @@ export const ownContent = (complexType: Element, definitions: Definitions): Cont
   return { kind, isEmptiable: !particle || isEmptiable(particle, definitions) };
 };
 
-/** The content of a type with all that it inherits. */
-export const contentOf = (type: Type, definitions: Definitions): Content | undefined => {
+/** The content of a type with all that it inherits, without its own open content. */
+const explicitContentOf = (type: Type, definitions: Definitions): Content | undefined => {
   if (type === undefined) return undefined;
   if (type === "xs:anyType") return { kind: "mixed", isEmptiable: true };
   if (typeof type === "string" || type.localName === "simpleType")
@@ -75,4 +76,34 @@ export const contentOf = (type: Type, definitions: Definitions): Content | undef
   const base = contentOf(definitions.baseOf(type), definitions);
   if (!base || own.kind === "empty") return base;
   return { kind: own.kind, isEmptiable: own.isEmptiable && base.isEmptiable };
+};
+
+/**
+ * The xs:openContent of an xs:complexType, or the xs:defaultOpenContent that applies to it (Structures 1.1, 3.4.2.3.3);
+ * undefined when it adds nothing.
+ */
+export const openContentNodeOf = (
+  complexType: Element,
+  definitions: Definitions,
+): Element | undefined => {
+  const isByDefault = (node: Element): boolean => {
+    const kind = explicitContentOf(complexType, definitions)?.kind;
+    return kind !== "simple" && (kind !== "empty" || isTrue(node, "appliesToEmpty"));
+  };
+  const own = childrenOf(derivationOf(complexType) ?? complexType).find(
+    ({ localName }) => localName === "openContent",
+  );
+  if (own) return tokensOf(own, "mode")[0] === "none" ? undefined : own;
+  const { defaultOpenContent } = definitions;
+  return defaultOpenContent && isByDefault(defaultOpenContent) ? defaultOpenContent : undefined;
+};
+
+/** The content of a type with all that it inherits. Empty content that is open can have child elements. */
+export const contentOf = (type: Type, definitions: Definitions): Content | undefined => {
+  const content = explicitContentOf(type, definitions);
+  const isOpen =
+    content?.kind === "empty" &&
+    typeof type === "object" &&
+    openContentNodeOf(type, definitions) !== undefined;
+  return isOpen ? { kind: "elements", isEmptiable: true } : content;
 };

@@ -32,7 +32,10 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
 - ✅ `ref` on `xs:key`, `xs:unique` and `xs:keyref`, and `xpathDefaultNamespace` for `xs:selector` and `xs:field`. What a wildcard skips is not selected. See
   [how it works](./type-system.md#identity-constraints-in-xsd-11)
-- 🚧 Everything else that only 1.1 has, such as `xs:override` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
+- ✅ `xs:openContent` with the modes `none`, `interleave` and `suffix`, and `xs:defaultOpenContent` with `appliesToEmpty`.
+  See [how it works](./type-system.md#open-content-in-xsd-11)
+- 🚧 A restriction with an element that only the open content of its base accepts is rejected
+- 🚧 Everything else that only 1.1 has, such as `xs:override`, gives a `SCHEMA_INVALID` error, as in 1.0
 
 ## XPath in XSD 1.1
 checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert`, `xs:assertion`

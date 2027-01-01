@@ -63,7 +63,7 @@ have it, so the union can allow a name that neither of them allows (Structures 1
 An `xs:element` and an `xs:any` may compete in 1.1. The `xs:element` takes the child, also when only the `xs:any` would let the rest fit: `(a?, any)`
 rejects a single `a` and accepts two (Structures 1.1, 3.8.4.2). `matchPath` (`src/lib/validator/contentPath.ts`) does this for a content model with an
 `xs:any`. It goes through the children from first to last with all places that fit, and keeps only those of an `xs:element` when there is one.
-All other content, and an `xs:all`, goes to `matchContent`.
+It also does this for [open content](#open-content-in-xsd-11). All other content, and an `xs:all`, goes to `matchContent`.
 
 An element that a strict or lax `xs:any` accepts must have a type that derives from that of an `xs:element` with its name in the content of the type or
 its base. Without a declaration of its own it gets that type. Attributes do not have this check.
@@ -77,6 +77,18 @@ An `xs:all` can have elements that repeat, `xs:any`, and an `xs:group` that hold
 No other choice can be better, because two elements, or two wildcards, may not compete.
 
 An `xs:all` cannot extend mixed content without child elements: that counts as an empty `xs:sequence` (Structures 1.1, 3.4.2.3.3).
+
+### Open content in XSD 1.1
+
+`contentModelOf` gives the particles of a type with `open`: what its `xs:openContent`, or else the `xs:defaultOpenContent` of the schema, accepts besides. It is not one
+of the particles, so the check for ambiguity does not see it. Content that is empty without it counts as element-only, with an `xs:sequence` without parts.
+
+- **In a document** a child goes to the open content when no particle can take it at that place, also a declared element that is there too often (Structures 1.1, 3.4.4.3). With
+  `suffix`, all children after the first of those go to the open content too. `matchPath` and, for an `xs:all`, `matchAll` do this. An element that only the open content
+  accepts, before a declared one, is a `SEQUENCE_VIOLATION` with the name of that extra element.
+- **An extension** accepts what its own `xs:any` or that of its base accepts, with its own `processContents`. Without one, or with the mode `none`, it has the open content of its base.
+  It cannot be `suffix` when its base is `interleave`, also when that comes from the `xs:defaultOpenContent`.
+- **A restriction** does not inherit open content. What it has must be within the open content of the base, or without particles within an `xs:any` of the base.
 
 ### Identity constraints in XSD 1.1
 
@@ -224,7 +236,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
     substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
     (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
     inherits. In XSD 1.0 an `xs:any` with `notNamespace` or `notQName` is not compared. In XSD 1.1 an `xs:element` and an `xs:any` may match the same element, and an element must also have the same alternatives as the global one with its
-    name, when an `xs:any` next to it accepts that one. Two tests are the same when they compile to the same expression.
+    name, when an `xs:any` next to it or the open content accepts that one. This step also compares the mode of open content in an extension with that of the base. Two tests are the same when they compile to the same expression.
 12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
     when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. In XSD 1.1 the order in an `xs:all` does not matter, and an

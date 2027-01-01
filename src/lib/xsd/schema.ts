@@ -9,10 +9,14 @@ import {
 import { Content, contentOf } from "@lib/xsd/checks/content.js";
 import { Definitions, Type, isTrue, localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
-import { constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { fixedValueOf } from "@lib/xsd/checks/fixedValues.js";
-import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
+import {
+  ContentModel,
+  Particle,
+  contentModelOf,
+  wildcardConstraintOf,
+} from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { NameConstraint, NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
@@ -54,8 +58,8 @@ export interface TypeDefinition {
   content: Content["kind"] | undefined;
   /** For simple content; undefined when it is not loaded. */
   simpleType?: SimpleType;
-  /** For element-only and mixed content; undefined when that has no child elements. */
-  model?: Particle;
+  /** For element-only and mixed content; undefined when that cannot have child elements. */
+  model?: ContentModel;
   attributes: Pick<Attributes, "wildcard" | "isKnown"> & {
     /** By namespace and name. */
     uses: Map<string, AttributeDeclaration>;
@@ -203,7 +207,7 @@ export class Schema {
   }
 
   /** Whether an xs:element or xs:any in a content model accepts the child at an index, also by its substitution group. */
-  acceptsIn(model: Particle, children: Element[]): (leaf: Particle, index: number) => boolean {
+  acceptsIn(model: ContentModel, children: Element[]): (leaf: Particle, index: number) => boolean {
     const keys = children.map(nameKey);
     return ({ kind, node }, i) =>
       kind === "any"
@@ -257,14 +261,14 @@ export class Schema {
   }
 
   /** Which elements an xs:any accepts in a content model. */
-  private wildcardOf(any: Element, model: Particle): NameConstraint {
+  private wildcardOf(any: Element, model: ContentModel): NameConstraint {
     const inModel = remembered(this.wildcards, model, () => new Map<Element, NameConstraint>());
     return remembered(inModel, any, () => {
       const isSibling: NameTest = (namespace, localName) =>
         elementsIn(model).some((element) =>
           this.substitutions.matchesOf(element).has(`${namespace} ${localName}`),
         );
-      return constraintOf(any, this.definitions, isSibling);
+      return wildcardConstraintOf(any, model, this.definitions, isSibling);
     });
   }
 

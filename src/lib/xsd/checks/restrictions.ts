@@ -1,5 +1,6 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
+import { contentOf } from "@lib/xsd/checks/content.js";
 import {
   Definitions,
   childrenOf,
@@ -12,7 +13,14 @@ import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { comparedPart, constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { keepsFixedValue } from "@lib/xsd/checks/fixedValues.js";
-import { Particle, contentModelOf, processContentsOf } from "@lib/xsd/checks/particles.js";
+import {
+  ContentModel,
+  OpenContent,
+  Particle,
+  contentModelOf,
+  processContentsOf,
+  wildcardConstraintOf,
+} from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { PROCESS_STRENGTH, allowsName, isWithin } from "@lib/xsd/utils/attributeWildcard.js";
@@ -39,6 +47,10 @@ const occursOnce = ({ min, max }: Particle): boolean => min === 1 && max === 1;
 const isLoaded = ({ kind, parts }: Particle): boolean =>
   kind !== "unknown" && parts.every(isLoaded);
 
+/** Whether the base only has at the end what the restriction accepts anywhere. */
+const endsOpen = (own: ContentModel, base: ContentModel): boolean =>
+  own.open?.mode === "interleave" && base.open?.mode === "suffix";
+
 /** Compares the content of a restriction with that of its base. */
 class Restrictions {
   constructor(
@@ -50,15 +62,33 @@ class Restrictions {
 
   /** Whether a type allows no content that its base does not. What is not loaded counts as fitting. */
   isValid(complexType: Element): boolean {
-    const [own, base] = [complexType, this.definitions.baseOf(complexType)].map((type) =>
+    const baseType = this.definitions.baseOf(complexType);
+    const [own, base] = [complexType, baseType].map((type) =>
       contentModelOf(type, this.definitions),
     );
     // An empty restriction is compared with its base by `checkDerivations`
     if (!own || !isLoaded(own) || (base && !isLoaded(base))) return true;
     const [particle] = this.simplify(own);
     const [baseParticle] = base ? this.simplify(base) : [];
-    if (!particle) return !baseParticle || isEmptiable(baseParticle);
-    return baseParticle !== undefined && this.fits(particle, baseParticle);
+    const fits = particle
+      ? baseParticle !== undefined && this.fits(particle, baseParticle)
+      : !baseParticle || isEmptiable(baseParticle);
+    if (!fits || !own.open || !contentOf(baseType, this.definitions)) return fits;
+    if (base?.open)
+      return (!particle || !endsOpen(own, base)) && this.fitsOpen(own.open, base, base.open);
+    // Without particles the open content is all that there is, so an xs:any in the base can allow it
+    return !particle && baseParticle !== undefined && this.fits(own.open.wildcard, baseParticle);
+  }
+
+  /** Whether open content accepts nothing that the open content of the base does not. Its own xs:any extends no other. */
+  private fitsOpen({ wildcard }: OpenContent, base: ContentModel, baseOpen: OpenContent): boolean {
+    const { node } = baseOpen.wildcard;
+    return (
+      isWithin(
+        constraintOf(wildcard.node, this.definitions),
+        wildcardConstraintOf(node, base, this.definitions),
+      ) && strengthOf(wildcard.node) >= strengthOf(node)
+    );
   }
 
   /**

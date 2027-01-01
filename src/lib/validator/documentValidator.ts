@@ -15,7 +15,7 @@ import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { actualType, nameOf } from "@lib/validator/xsiType.js";
 import { assertionFault } from "@lib/xsd/checks/assertions.js";
 import { Type } from "@lib/xsd/checks/definitions.js";
-import { Particle, processContentsOf } from "@lib/xsd/checks/particles.js";
+import { ContentModel, Particle, processContentsOf } from "@lib/xsd/checks/particles.js";
 import { ValueFault, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
@@ -231,6 +231,7 @@ export class DocumentValidator {
     const accepts = this.schema.acceptsIn(model, children);
     const { isValid, particles } = this.match(model, children.length, accepts);
     const leaves = isValid ? [] : elementsFirst(leavesOf(model));
+    if (!isValid && model.open) leaves.push(model.open.wildcard);
     if (!isValid && content) this.reportContent(node, children, model);
     children.forEach((child, i) => {
       // Behind a mistake the name decides
@@ -245,19 +246,25 @@ export class DocumentValidator {
     return this.schema.elementsWin && leavesOf(model).some(({ kind }) => kind === "any");
   }
 
-  private match(model: Particle, count: number, accepts: Accepts): ContentMatch {
-    const needsPath = model.kind !== "all" && this.hasPrecedence(model);
+  private match(model: ContentModel, count: number, accepts: Accepts): ContentMatch {
+    const needsPath =
+      model.kind !== "all" && (model.open !== undefined || this.hasPrecedence(model));
     return (needsPath ? matchPath : matchContent)(model, count, accepts);
   }
 
-  private reportContent(node: Element, children: Element[], model: Particle): void {
+  private reportContent(node: Element, children: Element[], model: ContentModel): void {
     const leaves = leavesOf(model);
     const accepts = this.schema.acceptsIn(model, children);
     const isBlocked: Accepts = (leaf, i) => this.schema.isBlocked(leaf, children[i]);
+    const { open } = model;
     const known: number[] = [];
+    /** What only the open content accepts. */
+    const extra: number[] = [];
     children.forEach((child, i) => {
       if (leaves.some((leaf) => accepts(leaf, i))) {
         known.push(i);
+      } else if (open && accepts(open.wildcard, i)) {
+        extra.push(i);
       } else if (leaves.some((leaf) => isBlocked(leaf, i))) {
         known.push(i);
         this.report(child, "DERIVATION_BLOCKED", "is blocked from substituting its head");
@@ -265,15 +272,25 @@ export class DocumentValidator {
         this.report(child, "UNEXPECTED_ELEMENT", `is not declared for <${node.localName}>`);
       }
     });
+    const lastKnown = known.at(-1) ?? 0;
+    for (const i of open?.mode === "suffix" ? extra : [])
+      if (i < lastKnown)
+        this.report(
+          children[i],
+          "SEQUENCE_VIOLATION",
+          `can only be after the elements that are declared for <${node.localName}>`,
+        );
     // The rest can have mistakes of its own
     const acceptsKnown: Accepts = (leaf, i) => accepts(leaf, known[i]) || isBlocked(leaf, known[i]);
     const { isValid, particles } = this.match(model, known.length, acceptsKnown);
     if (isValid) return;
-    const rest = known.map((i) => children[i]);
-    const errors = contentErrors(model, rest, acceptsKnown, node.localName);
+    const left = [...known.keys()].filter((k) => !open || particles[k] !== open.wildcard);
+    const rest = left.map((k) => children[known[k]]);
+    const acceptsLeft: Accepts = (leaf, i) => acceptsKnown(leaf, left[i]);
+    const errors = contentErrors(model, rest, acceptsLeft, node.localName);
     // An xs:any that misses a child which an xs:element took looks like a wrong order
     const acceptsTaken: Accepts = (leaf, i) =>
-      acceptsKnown(leaf, i) && (particles[i] ?? leaf).kind === leaf.kind;
+      acceptsLeft(leaf, i) && (particles[left[i]] ?? leaf).kind === leaf.kind;
     this.errors.push(
       ...(errors[0].code === "SEQUENCE_VIOLATION" && this.hasPrecedence(model)
         ? contentErrors(model, rest, acceptsTaken, node.localName)

@@ -31,12 +31,14 @@ const WILDCARD =
   "namespace:wildcard processContents:processContents notNamespace:notNamespace notQName:notQName";
 const NOT_BOTH = { conflicts: { namespace: "notNamespace" } };
 const MODEL_GROUP = "(all|choice|sequence)";
+const PARTICLE = "(group|all|choice|sequence)?";
 const PARTICLES = "(element|group|choice|sequence|any)*";
 const DEFINITIONS = "simpleType|complexType|group|attributeGroup";
 const SCHEMA =
   "targetNamespace:namespace version:token finalDefault:anyDerivation blockDefault:elementBlock " +
   "attributeFormDefault:form elementFormDefault:form";
-const SCHEMA_CONTENT = `(include|import|redefine|annotation)* ((${DEFINITIONS}|element|attribute|notation) annotation*)*`;
+const INCLUSIONS = "(include|import|redefine|annotation)*";
+const DECLARATIONS = `((${DEFINITIONS}|element|attribute|notation) annotation*)*`;
 const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
 const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
 
@@ -101,11 +103,24 @@ const attributeRows = (more = "", moreLocal = "", conflicts = {}): Row[] => [
   ],
 ];
 
-/** The rows of types, with the facets that there are, what comes after the attributes, and the attributes of 1.1. */
-const typeRows = (facetNames: Set<string>, last = "", more = ""): Row[] => {
+/** What only 1.1 has in a type. */
+interface TypeParts {
+  /** The particle of complex content, with what can be before it. */
+  particle: string;
+  /** The same in a restriction. */
+  restricted: string;
+  /** The children after the attributes. */
+  last: string;
+  /** The attributes of an xs:complexType. */
+  more: string;
+}
+
+/** The rows of types, with the facets that there are. */
+const typeRows = (facetNames: Set<string>, parts?: TypeParts): Row[] => {
+  const { particle = PARTICLE, restricted = PARTICLE, last = "", more = "" } = parts ?? {};
   const facets = `(${[...facetNames].join("|")})*`;
   const attributes = `${ATTRIBUTES} ${last}`.trim();
-  const content = `(group|all|choice|sequence)? ${attributes}`;
+  const content = `${particle} ${attributes}`;
   const type = `(simpleContent|complexContent|(${content}))`;
   return [
     [
@@ -115,7 +130,8 @@ const typeRows = (facetNames: Set<string>, last = "", more = ""): Row[] => {
     ],
     ["complexType", `mixed:boolean ${more}`, type],
     ["simpleContent/extension", "base!:QName", attributes],
-    ["complexContent/restriction complexContent/extension", "base!:QName", content],
+    ["complexContent/extension", "base!:QName", content],
+    ["complexContent/restriction", "base!:QName", `${restricted} ${attributes}`],
     ["simpleContent/restriction", "base!:QName", `simpleType? ${facets} ${attributes}`],
     ["restriction", "base:QName", `simpleType? ${facets}`, { oneOf: "base simpleType" }],
   ];
@@ -127,7 +143,7 @@ const typeRows = (facetNames: Set<string>, last = "", more = ""): Row[] => {
  * of the content are added, except where NO_ID and OWN_ANNOTATION say otherwise.
  */
 const ROWS: Row[] = [
-  ["schema", SCHEMA, SCHEMA_CONTENT],
+  ["schema", SCHEMA, `${INCLUSIONS} ${DECLARATIONS}`],
   ["include", "schemaLocation!:anyURI"],
   ["redefine", "schemaLocation!:anyURI", `(annotation|${DEFINITIONS})*`],
   ["import", "namespace:namespace schemaLocation:anyURI"],
@@ -178,8 +194,22 @@ const REFERABLE = "(selector field+)?";
 
 /** The rows that XSD 1.1 adds, or has instead of those of 1.0. */
 const ROWS_OF_11: Row[] = [
-  ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`, SCHEMA_CONTENT],
-  ...typeRows(FACET_NAMES["1.1"], "assert*", "defaultAttributesApply:boolean"),
+  [
+    "schema",
+    `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`,
+    `${INCLUSIONS} (defaultOpenContent annotation*)? ${DECLARATIONS}`,
+  ],
+  // `checkCombinations` has the rule on `mode` and the xs:any
+  ["openContent", "mode:openContentMode", "any?"],
+  ["defaultOpenContent", "mode:defaultOpenContentMode appliesToEmpty:boolean", "any"],
+  ["openContent/any defaultOpenContent/any", WILDCARD, "", NOT_BOTH],
+  ...typeRows(FACET_NAMES["1.1"], {
+    particle: `openContent? ${PARTICLE}`,
+    // The schema for schemas asks for a particle next to the xs:openContent (W3C bug 16786)
+    restricted: "(openContent? (group|all|choice|sequence))?",
+    last: "assert*",
+    more: "defaultAttributesApply:boolean",
+  }),
   ...elementRows({
     heads: "qnames",
     occursInAll: OCCURS,

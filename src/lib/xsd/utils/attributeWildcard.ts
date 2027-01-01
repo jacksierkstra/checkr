@@ -139,10 +139,10 @@ export const hasNoUnion = (a: AttributeWildcard, b: AttributeWildcard): boolean 
 };
 
 /**
- * Structures 1.1, 3.10.6.3. Without `##defined` in both it is not in the union, which then allows names that neither
- * of the two allows.
+ * Structures 1.1, 3.10.6.3. Without `##defined` or `##definedSibling` in both it is not in the union, which then allows
+ * names that neither of the two allows.
  */
-const unionOf = (a: NameConstraint, b: NameConstraint): NameConstraint => {
+export const unionOf = (a: NameConstraint, b: NameConstraint): NameConstraint => {
   const sides = [
     { excludes: a.excludes, other: b },
     { excludes: b.excludes, other: a },
@@ -160,6 +160,7 @@ const unionOf = (a: NameConstraint, b: NameConstraint): NameConstraint => {
         ),
       ),
       isDefined: b.excludes.isDefined && a.excludes.isDefined,
+      isSibling: b.excludes.isSibling && a.excludes.isSibling,
     },
   };
 };

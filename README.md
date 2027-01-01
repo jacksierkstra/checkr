@@ -86,7 +86,7 @@ const { errors } = new Checkr({ xsdVersion: "1.1" }).validate('<range min="10" m
 console.log(errors[0].code, errors[0].expected); // ASSERTION_FAILED @min le @max
 ```
 
-Support for 1.1 is not complete: a schema with a part that Checkr does not support yet, such as `xs:openContent`, gives a `SCHEMA_INVALID`
+Support for 1.1 is not complete: a schema with a part that Checkr does not support yet, such as `xs:override`, gives a `SCHEMA_INVALID`
 error. The version is never taken from the schema.
 
 ## W3C conformance

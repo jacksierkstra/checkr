@@ -21,6 +21,8 @@ const VALUE_TYPES = new Map<string, RegExp>([
   ["explicitTimezone", /^(optional|required|prohibited)$/],
   ["wildcard", /^(##any|##other|((##targetNamespace|##local|(?!##)\S+)( |$))*)$/],
   ["notNamespace", /^((##targetNamespace|##local|(?!##)\S+)( |$))*$/],
+  ["openContentMode", /^(none|interleave|suffix)$/],
+  ["defaultOpenContentMode", /^(interleave|suffix)$/],
   ["elementBlock", setOf("extension|restriction|substitution")],
   ["derivation", setOf("extension|restriction")],
   ["simpleDerivation", setOf("list|union|restriction")],
@@ -124,6 +126,10 @@ const checkCombinations = (
 
   if (node.localName === "notation" && !has("public") && !has("system"))
     errors.push(invalid(`${tagOf(node)} needs "public" or "system".`, "notation"));
+
+  // Structures 1.1, 3.4.3
+  if (node.localName === "openContent" && has("any") === (valueOf(node, "mode") === "none"))
+    errors.push(invalid(`${tagOf(node)} needs an xs:any, unless its mode is "none".`, "any"));
 
   const use = valueOf(node, "use") ?? "optional";
   if (node.hasAttribute("default") && use !== "optional")

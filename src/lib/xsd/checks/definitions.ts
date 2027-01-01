@@ -52,6 +52,8 @@ export class Definitions {
   readonly targetNamespace: string;
   /** Where a name that is not found may be declared in a schema that is not loaded. */
   readonly unloaded: Set<string>;
+  /** The xs:defaultOpenContent of the schema. */
+  readonly defaultOpenContent?: Element;
   /** The global declarations and the identity constraints, by kind and name. */
   private declared = new Map<string, Element>();
 
@@ -64,6 +66,7 @@ export class Definitions {
     this.targetNamespace = targetNamespaceOf(root);
     this.unloaded = unloadedNamespaces(root);
     for (const node of directChildElements(root)) {
+      if (node.localName === "defaultOpenContent") this.defaultOpenContent = node;
       const kind = node.localName.replace(/^(simple|complex)Type$/, "type");
       this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
     }

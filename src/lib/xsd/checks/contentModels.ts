@@ -2,13 +2,14 @@ import { ValidationError } from "@lib/types/validation.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Ambiguities } from "@lib/xsd/checks/ambiguity.js";
-import { Definitions, childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
-import { constraintOf } from "@lib/xsd/checks/exclusions.js";
+import { Definitions, childrenOf, derivationOf, localNameOf } from "@lib/xsd/checks/definitions.js";
 import {
+  ContentModel,
   Particle,
   contentModelOf,
   particleOf,
   processContentsOf,
+  wildcardConstraintOf,
 } from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { Match, Substitutions } from "@lib/xsd/checks/substitutions.js";
@@ -56,7 +57,7 @@ const inconsistentElements = (
 
 /** Structures 1.1, 3.8.6.3: the elements with other alternatives than the global one with their name, which a wildcard accepts. */
 const conflictsWithWildcard = (
-  model: Particle,
+  model: ContentModel,
   definitions: Definitions,
   substitutions: Substitutions,
   alternatives: Alternatives,
@@ -65,9 +66,9 @@ const conflictsWithWildcard = (
   const elements = parts.filter(({ kind }) => kind === "element");
   const isSibling: NameTest = (namespace, localName) =>
     elements.some(({ node }) => substitutions.matchesOf(node).has(`${namespace} ${localName}`));
-  const wildcards = parts
+  const wildcards = [...parts, ...(model.open ? [model.open.wildcard] : [])]
     .filter(({ kind, node }) => kind === "any" && processContentsOf(node) !== "skip")
-    .map(({ node }) => constraintOf(node, definitions, isSibling));
+    .map(({ node }) => wildcardConstraintOf(node, model, definitions, isSibling));
   return elements.filter((element) =>
     [...substitutions.matchesOf(element.node).values()].some(({ node, namespace }) => {
       const name = localNameOf(node);
@@ -80,6 +81,16 @@ const conflictsWithWildcard = (
     }),
   );
 };
+
+/** Structures 1.1, 3.4.6.2: an extension cannot keep to the end what its base accepts anywhere. Its wildcard has that of its base. */
+const narrowsOpenContent = (
+  type: Element,
+  { open }: ContentModel,
+  definitions: Definitions,
+): boolean =>
+  open?.mode === "suffix" &&
+  derivationOf(type)?.localName === "extension" &&
+  contentModelOf(definitions.baseOf(type), definitions)?.open?.mode === "interleave";
 
 const MISPLACED_ALL: Record<XsdVersion, string> = {
   "1.0": "must be the whole content of a type, and occur once",
@@ -99,7 +110,7 @@ export const checkContentModels = (
     const name = kind === "element" ? localNameOf(node) : node.localName;
     if (!errors.has(node)) errors.set(node, invalid(`${tagOf(node)} ${reason}.`, name));
   };
-  const check = (model: Particle): void => {
+  const check = (model: ContentModel): void => {
     const [misplaced, groups] = [misplacedAll(model), misplacedGroups(model)];
     for (const all of misplaced) report(all, MISPLACED_ALL[definitions.xsdVersion]);
     for (const group of groups) report(group, "cannot be in an xs:all");
@@ -121,7 +132,10 @@ export const checkContentModels = (
     const model = isGroup
       ? particleOf(childrenOf(node)[0], definitions)
       : contentModelOf(node, definitions);
-    if (model) check(model);
+    if (!model) continue;
+    check(model);
+    if (narrowsOpenContent(node, model, definitions))
+      report({ ...model, node }, "has open content at the end, but its base has it anywhere");
   }
   return [...errors.values()];
 };
