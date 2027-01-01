@@ -98,8 +98,10 @@ export class AttributeUses {
     this.errors.set(node, invalid(`${tagOf(node)} ${reason}.`, actual));
   }
 
-  private isId(use: Element): boolean {
-    return this.simpleTypes.typeOf(this.definitions.typeOf(use))?.builtin === "xs:ID";
+  /** Whether it is an xs:ID of which a type can only have one. In 1.1 there can be more. */
+  private isSingleId(use: Element): boolean {
+    const type = this.simpleTypes.typeOf(this.definitions.typeOf(use));
+    return type?.builtin === "xs:ID" && type.xsdVersion === "1.0";
   }
 
   /** Adds attributes to those of `target`, and reports the ones that cannot be there together. */
@@ -109,8 +111,8 @@ export class AttributeUses {
       const other = target.uses.get(key);
       if (other && other !== use) this.report(use, "is declared twice in one type or group", name);
       if (
-        this.isId(use) &&
-        [...target.uses].some(([otherKey, node]) => otherKey !== key && this.isId(node))
+        this.isSingleId(use) &&
+        [...target.uses].some(([otherKey, node]) => otherKey !== key && this.isSingleId(node))
       )
         this.report(use, "is a second xs:ID in one type or group", name);
       target.uses.set(key, use);

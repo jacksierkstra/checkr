@@ -112,10 +112,13 @@ export class AttributeValidator {
     if (global) this.check(attr, global);
     else if (isStrict && this.located.isKnown(namespaceURI))
       this.report(localName, 'must be declared in the schema (processContents="strict")');
-    if (this.countIds() > 1) this.report(localName, "is a second xs:ID in one element");
+    if (this.countSingleIds() > 1) this.report(localName, "is a second xs:ID in one element");
   }
 
-  private countIds(): number {
-    return [...this.values.values()].filter(({ type }) => type?.builtin === "xs:ID").length;
+  /** Counts each xs:ID of which an element can only have one. In 1.1 there can be more. */
+  private countSingleIds(): number {
+    return [...this.values.values()].filter(
+      ({ type }) => type?.builtin === "xs:ID" && type.xsdVersion === "1.0",
+    ).length;
   }
 }

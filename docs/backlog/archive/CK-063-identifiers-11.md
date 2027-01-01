@@ -3,7 +3,7 @@ id: CK-063
 title: Apply the rules for xs:ID and xs:ENTITY of XSD 1.1
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/research/xsd-11.md, docs/type-system.md]
 optional_context: []
@@ -63,3 +63,19 @@ CK-060. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has all that Deliver lists. `identifierErrors` now collects the elements that each `xs:ID` belongs to, instead of a count. Lists, unions, derived types and defaults were already
+read from the records of the walk, so they only needed the checks of the schema to let them through.
+
+- W3C: 110 tests for XSD 1.1 are fixed, and `baseline-1.1.json` went from 122 to 12 tests. `idIDREF.testSet`, `elemZ016` and `idZ011` pass. XSD 1.0 has the same results.
+- Nine entity tests stay in the baseline, as the owner decided: `id017.n01`, and `n01` and `n02` of `id018`, `id019`, `id020` and `id021`. `docs/xsd-support.md` names the gap.
+- The JavaScript in `dist` grows by 0.4%, from 352,519 to 353,913 characters without the source map comments.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+What would surprise you:
+
+- An `xs:ID` as the value of the root element belongs to no element, so it is an error in 1.1 (`s3_3_4ii26`, `s3_3_4ii27`). It gets the code `UNRESOLVED_IDREF`, because there is no public
+  code of its own for it.
+- `id022` is about identity constraints: in 1.1 a list of one item is the same value as that item. `valueKey` does this for keys. `isSame`, for enumerations and fixed values, does not.
+- The message of `DUPLICATE_ID` no longer says how often the ID is there, in both versions: with defaults that is not what the document shows. `actual` has the number, which in 1.1 is that of elements.
+- One test for 1.1 mode changed: `alternatives.test.ts` expected a duplicate for two children of one parent, which 1.1 allows. No test of 1.0 mode changed.

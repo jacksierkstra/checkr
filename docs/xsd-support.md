@@ -33,9 +33,12 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
   [how it works](./type-system.md#identity-constraints-in-xsd-11)
 - ✅ `xs:openContent` with the modes `none`, `interleave` and `suffix`, and `xs:defaultOpenContent` with `appliesToEmpty`.
   See [how it works](./type-system.md#open-content-in-xsd-11)
+- ✅ Several `xs:ID` attributes on one element, and a `default` or `fixed` on an `xs:ID`. The same ID may be there more than once for one element.
+  See [how it works](./type-system.md#xsid-in-xsd-11)
 - ✅ A restriction may have any content model that accepts nothing which its base does not, such as an `xs:choice` in another order, or an `xs:sequence`
   for an `xs:all`. See [how the two are compared](./type-system.md#restrictions-in-xsd-11)
 - ✅ An `xs:complexContent` cannot extend a type with simple content, also when it only adds attributes
+- 🚧 An `xs:ENTITY` or `xs:ENTITIES` only has to be a name, or a list of names, in both versions. Whether the DTD declares that entity is not checked
 - 🚧 A restriction that is too large to compare with its base is rejected, with a message that says so
 - 🚧 Everything else that only 1.1 has, such as `xs:override`, gives a `SCHEMA_INVALID` error, as in 1.0
 
@@ -120,8 +123,8 @@ A mistake in the schema gives `SCHEMA_INVALID` errors, and the document is not v
 - ✅ A type that its base does not allow: a base of the wrong kind, one that is `final`, a list of lists, a restriction that is mixed when its base is not, or an extension that is mixed when its base is not or the other way around
 - ✅ A member of a substitution group whose type does not derive from that of the head
 - ✅ A `notQName` for a name that the wildcard does not allow anyway, and an `xs:anyAttribute` that cannot be combined with that of its base
-- ✅ An attribute that a type has twice, a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
-- ✅ A `default` or `fixed` that its type does not accept, or on an `xs:ID`
+- ✅ An attribute that a type has twice, in XSD 1.0 a second `xs:ID` attribute, and attributes or an `xs:anyAttribute` that a restriction may not have
+- ✅ A `default` or `fixed` that its type does not accept, or in XSD 1.0 on an `xs:ID`
 - ✅ An ambiguous content model: an element that can match two particles, such as the second `a` of `(a?, a)`, or, in XSD 1.0, a declared element next to an `xs:any` that also accepts it
 - ✅ Two elements with one name and different types in one content model
 - ✅ An `xs:all` that is not the whole content of a type, or that a group reference repeats

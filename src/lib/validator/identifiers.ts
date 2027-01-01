@@ -4,41 +4,56 @@ import { SimpleType, itemsOf, memberOf, normalizeFor } from "@lib/xsd/checks/sim
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
 
 interface Identifiers {
-  /** How often each xs:ID is there. */
-  ids: Map<string, number>;
+  /** What has each xs:ID: in 1.1 the elements that it belongs to, in 1.0 something else each time that it is there. */
+  ids: Map<string, Set<object>>;
   refs: string[];
+  /** In 1.1 each xs:ID that is the value of the root: it would belong to the parent. */
+  unowned: string[];
 }
 
-const collect = (type: SimpleType | undefined, raw: string, found: Identifiers): void => {
+const addId = (id: string, owner: Node | null, { xsdVersion }: SimpleType, found: Identifiers) => {
+  if (xsdVersion === "1.1" && owner?.nodeType !== 1) {
+    found.unowned.push(id);
+    return;
+  }
+  const owners = found.ids.get(id) ?? new Set();
+  found.ids.set(id, owners.add(xsdVersion === "1.1" && owner ? owner : {}));
+};
+
+/** Collects the identifiers in a value. An xs:ID in it belongs to `owner`. */
+const collect = ({ type, raw }: Value, owner: Node | null, found: Identifiers): void => {
   if (!type) return;
   if (type.variety === "union") {
-    collect(memberOf(type, raw), raw, found);
+    collect({ type: memberOf(type, raw), raw }, owner, found);
     return;
   }
   const text = normalizeFor(raw, type);
   if (type.variety === "list") {
-    itemsOf(text).forEach((item) => collect(type.parts[0], item, found));
+    itemsOf(text).forEach((item) => collect({ type: type.parts[0], raw: item }, owner, found));
   } else if (isValidBuiltinType(text, type.builtin)) {
-    if (type.builtin === "xs:ID") found.ids.set(text, (found.ids.get(text) ?? 0) + 1);
+    if (type.builtin === "xs:ID") addId(text, owner, type, found);
     if (type.builtin === "xs:IDREF") found.refs.push(text);
   }
 };
 
-/** Reports each xs:ID that is there more than once, and each xs:IDREF without one (Structures 1.0, 3.3.4). */
+/**
+ * Reports each xs:ID that is there more than once, and each xs:IDREF without one (Structures 1.0, 3.3.4). In 1.1 an xs:ID
+ * may be there more than once for one element, and must belong to one (Structures 1.1, 3.3.4.5 and 3.17.5.2).
+ */
 export const identifierErrors = (assessments: Assessments): ValidationError[] => {
-  const found: Identifiers = { ids: new Map(), refs: [] };
-  for (const { value, attributes } of assessments.values()) {
-    const values: (Value | undefined)[] = [value, ...attributes.values()];
-    for (const one of values) if (one) collect(one.type, one.raw, found);
+  const found: Identifiers = { ids: new Map(), refs: [], unowned: [] };
+  for (const [node, { value, attributes }] of assessments) {
+    if (value) collect(value, node.parentNode, found);
+    for (const attribute of attributes.values()) collect(attribute, node, found);
   }
   const duplicates = [...found.ids]
-    .filter(([, count]) => count > 1)
+    .filter(([, { size }]) => size > 1)
     .map(
-      ([id, count]): ValidationError => ({
+      ([id, { size }]): ValidationError => ({
         code: "DUPLICATE_ID",
-        message: `ID value "${id}" appears ${count} times in the document.`,
+        message: `ID value "${id}" is not unique in the document.`,
         expected: 1,
-        actual: count,
+        actual: size,
       }),
     );
   const unresolved = found.refs
@@ -51,5 +66,13 @@ export const identifierErrors = (assessments: Assessments): ValidationError[] =>
         actual: ref,
       }),
     );
-  return [...duplicates, ...unresolved];
+  const unowned = found.unowned.map(
+    (id): ValidationError => ({
+      code: "UNRESOLVED_IDREF",
+      message: `ID value "${id}" belongs to no element, because it is the value of the root.`,
+      expected: "an element that the xs:ID belongs to",
+      actual: id,
+    }),
+  );
+  return [...duplicates, ...unresolved, ...unowned];
 };

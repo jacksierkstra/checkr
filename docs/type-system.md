@@ -115,7 +115,20 @@ out, for each type with an `xs:restriction` in `xs:complexContent`.
   `Definitions.xpathNamespaceOf` finds it, for assertions and alternatives too. It does not apply to attributes.
 - **What a wildcard skips** is left out of what a selector or field selects: an element with all that is in it, or an attribute. `DocumentValidator` records it in `skipped`.
   In 1.0 such nodes do count, so a key on a skipped element that does not have the field gives `MISSING_REQUIRED_ELEMENT`.
+- **A list of one item** is the same value as that item, so a keyref of a list type can refer to a key of its item type.
 - **In a restriction** an element has at least the constraints of the element in the base, which it repeats by `ref`. In 1.0 it can have none.
+
+### `xs:ID` in XSD 1.1
+
+`identifierErrors` (`src/lib/validator/identifiers.ts`) finds the element that each `xs:ID` belongs to (Structures 1.1, 3.17.5.2). That is the element with the attribute,
+or the parent of an element with the ID as its value.
+
+- The same ID for two elements is `DUPLICATE_ID`. More than once for one element is allowed, as in two attributes, a list, or two children. In 1.0 each time counts.
+- An `xs:ID` as the value of the root belongs to no element, which is `UNRESOLVED_IDREF`. In 1.0 it is accepted.
+- A `default` or `fixed` counts for every element that lacks the attribute and for every empty element. So two elements without an attribute that has a default ID are a
+  `DUPLICATE_ID`, although the ID is not in the document.
+
+In both versions an ID or reference is also found in a list, a union and a derived type. In a union the member type that accepts the value decides.
 
 ## Facets
 
@@ -240,10 +253,10 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    are no error.
 8. `checkNotations` finds an `xs:NOTATION` without an enumeration as the type of an element, attribute, list item or simple content,
    and an enumeration of a notation that the schema does not declare.
-9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple. In XSD 1.1 it also finds a
+9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple. In XSD 1.0 an `xs:ID` can have neither. In XSD 1.1 it also finds a
    local `targetNamespace` that is not that of the schema outside a restriction.
-10. `checkAttributes` collects the attributes of each type, with groups, the `defaultAttributes` of the schema and the base type. It finds a name or an `xs:ID` that is
-    there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
+10. `checkAttributes` collects the attributes of each type, with groups, the `defaultAttributes` of the schema and the base type. It finds a name that is there twice, in XSD 1.0 a
+    second `xs:ID`, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
     whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In XSD 1.1 a restriction cannot
     change `inheritable` either. In an extension it finds an
     `xs:anyAttribute` that in XSD 1.0 no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.

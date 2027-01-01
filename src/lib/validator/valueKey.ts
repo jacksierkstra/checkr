@@ -59,8 +59,12 @@ const keyFor = (type: SimpleType, raw: string, node: Element): string => {
   }
   const text = normalizeFor(raw, type);
   const [item] = type.parts;
-  if (type.variety === "list")
-    return `list ${JSON.stringify(itemsOf(text).map((one) => (item ? keyFor(item, one, node) : one)))}`;
+  if (type.variety === "list") {
+    const keys = itemsOf(text).map((one) => (item ? keyFor(item, one, node) : one));
+    // In 1.1 a list of one item is the same value as that item (Datatypes 1.1, 2.2.2)
+    const isItem = type.xsdVersion === "1.1" && item && keys.length === 1;
+    return isItem ? keys[0] : `list ${JSON.stringify(keys)}`;
+  }
   const isValid = isValidBuiltinType(text, type.builtin, type.xsdVersion);
   // A value of xs:anySimpleType has no type of its own, so it is compared as text
   const primitive = type.primitive === "xs:anySimpleType" ? "xs:string" : type.primitive;

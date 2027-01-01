@@ -58,7 +58,8 @@ const checkValue = (
       : report("needs a type with simple content, or with mixed content that can be empty");
 
   const simpleType = simpleTypes.typeOf(type);
-  if (simpleType?.builtin === "xs:ID") return report("is not allowed on an xs:ID");
+  if (simpleType?.builtin === "xs:ID" && simpleType.xsdVersion === "1.0")
+    return report("is not allowed on an xs:ID");
   return !simpleType || accepts(simpleType, value) ? [] : report("is not a value of its type");
 };
 

@@ -147,8 +147,12 @@ describe("xs:alternative", () => {
         <xs:element ref="r" maxOccurs="unbounded"/></xs:sequence></xs:complexType>${content}</xs:element>`;
     const key = (name: string, kind: string, more = "") =>
       `<xs:${kind} name="${name}" ${more}><xs:selector xpath="r"/><xs:field xpath="${name}"/></xs:${kind}>`;
-    const ids = element(alternative("@kind='id'", "id"), "", root(""));
-    const two = (attributes: string) => `<root><r ${attributes}>a</r><r ${attributes}>a</r></root>`;
+    // An xs:ID belongs to the parent, so each has one of its own
+    const roots = `<xs:element name="roots"><xs:complexType><xs:sequence>
+        <xs:element ref="root" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element>`;
+    const ids = element(alternative("@kind='id'", "id"), "", root("") + roots);
+    const two = (attributes: string) =>
+      `<roots>${`<root><r ${attributes}>a</r></root>`.repeat(2)}</roots>`;
     expect(codesOf(two(""), ids)).toEqual([]);
     expect(codesOf(two('kind="id"'), ids)).toHaveLength(1);
 
