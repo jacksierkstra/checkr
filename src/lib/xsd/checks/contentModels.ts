@@ -1,9 +1,17 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Ambiguities } from "@lib/xsd/checks/ambiguity.js";
-import { Definitions, Type, childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
-import { Particle, contentModelOf, particleOf } from "@lib/xsd/checks/particles.js";
+import { Definitions, childrenOf, localNameOf } from "@lib/xsd/checks/definitions.js";
+import { nameTestOf } from "@lib/xsd/checks/exclusions.js";
+import {
+  Particle,
+  contentModelOf,
+  particleOf,
+  processContentsOf,
+} from "@lib/xsd/checks/particles.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
-import { Substitutions } from "@lib/xsd/checks/substitutions.js";
+import { Match, Substitutions } from "@lib/xsd/checks/substitutions.js";
+import { NameTest } from "@lib/xsd/utils/attributeWildcard.js";
 
 const partsWithin = (particle: Particle): Particle[] =>
   particle.parts.flatMap((part) => [part, ...partsWithin(part)]);
@@ -14,23 +22,59 @@ const misplacedAll = (model: Particle): Particle[] => [
   ...partsWithin(model).filter(({ kind }) => kind === "all"),
 ];
 
-/** Structures 1.0, 3.8.6: Element Declarations Consistent. */
-const inconsistentElements = (model: Particle, substitutions: Substitutions): Particle[] => {
-  const types = new Map<string, Type>();
+/** Structures 1.0, 3.8.6: Element Declarations Consistent. In 1.1 the alternatives count as well. */
+const inconsistentElements = (
+  model: Particle,
+  substitutions: Substitutions,
+  alternatives: Alternatives,
+): Particle[] => {
+  const known = new Map<string, Match>();
   return partsWithin(model).filter((particle) => {
     if (particle.kind !== "element") return false;
-    return [...substitutions.matchesOf(particle.node)].some(([name, { type }]) => {
-      const other = types.get(name);
-      types.set(name, other ?? type);
-      return other !== undefined && type !== undefined && other !== type;
+    return [...substitutions.matchesOf(particle.node)].some(([name, match]) => {
+      if (!match.type) return false;
+      const other = known.get(name);
+      if (!other) known.set(name, match);
+      return (
+        other !== undefined &&
+        (other.type !== match.type || !alternatives.areSame(other.node, match.node))
+      );
     });
   });
+};
+
+/** Structures 1.1, 3.8.6.3: the elements with other alternatives than the global one with their name, which a wildcard accepts. */
+const conflictsWithWildcard = (
+  model: Particle,
+  definitions: Definitions,
+  substitutions: Substitutions,
+  alternatives: Alternatives,
+): Particle[] => {
+  const parts = partsWithin(model);
+  const elements = parts.filter(({ kind }) => kind === "element");
+  const isSibling: NameTest = (namespace, localName) =>
+    elements.some(({ node }) => substitutions.matchesOf(node).has(`${namespace} ${localName}`));
+  const wildcards = parts
+    .filter(({ kind, node }) => kind === "any" && processContentsOf(node) !== "skip")
+    .map(({ node }) => nameTestOf(node, definitions, isSibling));
+  return elements.filter((element) =>
+    [...substitutions.matchesOf(element.node).values()].some(({ node, namespace }) => {
+      const name = localNameOf(node);
+      const global = definitions.global("element", namespace, name);
+      return (
+        global !== undefined &&
+        !alternatives.areSame(node, global) &&
+        wildcards.some((accepts) => accepts(namespace, name))
+      );
+    }),
+  );
 };
 
 /** Reports each content model that breaks a rule of Structures 1.0, 3.8.6. */
 export const checkContentModels = (
   definitions: Definitions,
   substitutions: Substitutions,
+  alternatives: Alternatives,
 ): ValidationError[] => {
   // One error for each node: a type has the content of its base and of groups as well
   const errors = new Map<Element, ValidationError>();
@@ -42,8 +86,13 @@ export const checkContentModels = (
     const misplaced = misplacedAll(model);
     for (const all of misplaced) report(all, "must be the whole content of a type, and occur once");
     if (misplaced.length > 0) return;
-    for (const element of inconsistentElements(model, substitutions))
-      report(element, "has another type than an element with the same name next to it");
+    for (const element of inconsistentElements(model, substitutions, alternatives))
+      report(
+        element,
+        "has another type or other alternatives than an element with the same name next to it",
+      );
+    for (const element of conflictsWithWildcard(model, definitions, substitutions, alternatives))
+      report(element, "has other alternatives than the global element that an xs:any accepts here");
     new Ambiguities(substitutions, (particle, other) =>
       report(particle, `is ambiguous: an element that it matches can also be ${tagOf(other.node)}`),
     ).check(model);

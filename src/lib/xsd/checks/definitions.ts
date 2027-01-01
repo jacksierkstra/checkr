@@ -86,7 +86,7 @@ export class Definitions {
     return BUILTIN_TYPE_NAMES[this.xsdVersion].has(localName) ? `xs:${localName}` : undefined;
   }
 
-  /** The type of an element or attribute declaration, or of the one that it refers to. */
+  /** The type of an element or attribute declaration, or of the one that it refers to, and that of an xs:alternative. */
   typeOf(declaration: Element | undefined): Type {
     if (!declaration) return undefined;
     const isElement = declaration.localName === "element";
@@ -133,8 +133,7 @@ export class Definitions {
   }
 
   /** The derivations that an element blocks, itself or by its complex type (Structures 1.0, 3.3.4 and 3.3.6). */
-  blockedBy(element: Element): string[] {
-    const type = this.typeOf(element);
+  blockedBy(element: Element, type = this.typeOf(element)): string[] {
     const isComplex = typeof type === "object" && type.localName === "complexType";
     // Only an element can block substitution: a type ignores it in `blockDefault` (3.4.2)
     const byType = isComplex ? this.blockOf(type).filter((name) => name !== "substitution") : [];

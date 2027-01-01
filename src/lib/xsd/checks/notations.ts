@@ -12,6 +12,7 @@ const NOTATION = "xs:NOTATION";
  */
 const TYPE_USES = new Map([
   ["element", "type"],
+  ["alternative", "type"],
   ["attribute", "type"],
   ["list", "itemType"],
   ["extension", "base"],

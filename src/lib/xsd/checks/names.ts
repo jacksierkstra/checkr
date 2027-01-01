@@ -48,6 +48,7 @@ const REFERENCES = new Map<string, [attribute: string, kind: Kind][]>([
       ["ref", "attribute"],
     ],
   ],
+  ["alternative", [["type", "type"]]],
   ["restriction", [["base", "type"]]],
   ["extension", [["base", "type"]]],
   ["list", [["itemType", "type"]]],
@@ -113,6 +114,7 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
   ];
 
   const exists = (qname: string, kind: Kind, node: Element): boolean => {
+    if (version === "1.0" && node.localName === "alternative") return true; // It is a mistake itself
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
     const namespace = node.lookupNamespaceURI(prefix) ?? "";

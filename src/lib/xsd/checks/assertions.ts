@@ -8,7 +8,7 @@ import { Expression } from "@lib/xsd/xpath/expression.js";
 import { AtomicValue, XPathNode } from "@lib/xsd/xpath/item.js";
 import { StaticContext } from "@lib/xsd/xpath/names.js";
 
-/** An xs:assert or xs:assertion. */
+/** An xs:assert or xs:assertion, or the test of an xs:alternative. */
 export interface Assertion {
   /** The expression as the schema has it. */
   test: string;
@@ -17,14 +17,15 @@ export interface Assertion {
   names: Pick<StaticContext, "namespaceOf" | "elementNamespace">;
 }
 
-/** The assertions of a schema. Each is compiled once, also when no type that is used has it. */
+/** The assertions of a schema, and the tests of its alternatives. Each is compiled once, also when no type that is used has it. */
 export class Assertions {
   readonly errors: ValidationError[] = [];
   private compiled = new Map<Element, Assertion>();
 
   constructor(private definitions: Definitions) {
     for (const node of definitions.nodes)
-      if (node.localName === "assert" || node.localName === "assertion") this.compile(node);
+      if (/^(assert|assertion|alternative)$/.test(node.localName) && node.hasAttribute("test"))
+        this.compile(node);
   }
 
   private compile(node: Element): void {
@@ -33,12 +34,18 @@ export class Assertions {
       namespaceOf: (prefix: string) => namespaceOfPrefix(prefix, node),
       elementNamespace: this.definitions.xpathNamespaceOf(node),
     };
-    const result = compileXPath(test, { ...names, variables: ["value"] });
+    const variables = node.localName === "alternative" ? [] : ["value"];
+    const result = compileXPath(test, { ...names, variables });
     if ("error" in result)
       this.errors.push(
         invalid(`The test "${test}" of ${tagOf(node)} is wrong: ${result.error}`, test),
       );
     else this.compiled.set(node, { test, expression: result.expression, names });
+  }
+
+  /** The test of an xs:alternative; undefined for one without, and for any other node. */
+  testOf(node: Element): Assertion | undefined {
+    return this.compiled.get(node);
   }
 
   /** The assertions directly in a node. */

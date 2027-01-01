@@ -37,15 +37,51 @@ const SCHEMA =
   "attributeFormDefault:form elementFormDefault:form";
 const SCHEMA_CONTENT = `(include|import|redefine|annotation)* ((${DEFINITIONS}|element|attribute|notation) annotation*)*`;
 const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
-const ELEMENT_CONTENT = "(simpleType|complexType)? (unique|key|keyref)*";
 const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
-const LOCAL_ELEMENT: Row[3] = {
-  oneOf: "name ref",
-  conflicts: {
-    ...TYPE_ONCE,
-    ref: "type nillable block default fixed form simpleType complexType unique key keyref",
-  },
+
+/** The rows of elements, with what comes after the type. */
+const elementRows = (afterType = ""): Row[] => {
+  const content = `(simpleType|complexType)? ${afterType} (unique|key|keyref)*`;
+  const ref = "type nillable block default fixed form simpleType complexType unique key keyref";
+  const local: Row[3] = {
+    oneOf: "name ref",
+    conflicts: { ...TYPE_ONCE, ref: `${ref} ${afterType.replace("*", "")}` },
+  };
+  return [
+    [
+      "schema/element",
+      `${ELEMENT} name!:NCName substitutionGroup:QName abstract:boolean final:derivation`,
+      content,
+      { conflicts: TYPE_ONCE },
+    ],
+    ["element", `${ELEMENT} ref:QName form:form ${OCCURS}`, content, local],
+    [
+      "all/element",
+      `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne`,
+      content,
+      local,
+    ],
+  ];
 };
+
+/** The rows of attributes, with the attributes that only one version has. */
+const attributeRows = (more = ""): Row[] => [
+  [
+    "schema/attribute",
+    `name!:attributeName type:QName ${VALUE} ${more}`,
+    "simpleType?",
+    { conflicts: { type: "simpleType", default: "fixed" } },
+  ],
+  [
+    "attribute",
+    `name:attributeName ref:QName type:QName use:use form:form ${VALUE} ${more}`,
+    "simpleType?",
+    {
+      oneOf: "name ref",
+      conflicts: { type: "simpleType", default: "fixed", ref: "type form simpleType" },
+    },
+  ],
+];
 
 /** The rows of types, with the facets that there are and what comes after the attributes. */
 const typeRows = (facetNames: Set<string>, last = ""): Row[] => {
@@ -81,38 +117,12 @@ const ROWS: Row[] = [
   ["appinfo documentation", "source:anyURI"],
   ["notation", "name!:NCName public:token system:anyURI"],
 
-  [
-    "schema/element",
-    `${ELEMENT} name!:NCName substitutionGroup:QName abstract:boolean final:derivation`,
-    ELEMENT_CONTENT,
-    { conflicts: TYPE_ONCE },
-  ],
-  ["element", `${ELEMENT} ref:QName form:form ${OCCURS}`, ELEMENT_CONTENT, LOCAL_ELEMENT],
-  [
-    "all/element",
-    `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne`,
-    ELEMENT_CONTENT,
-    LOCAL_ELEMENT,
-  ],
+  ...elementRows(),
   ["unique key", "name!:NCName", "selector field+"],
   ["keyref", "name!:NCName refer!:QName", "selector field+"],
   ["selector field", "xpath!:token"],
 
-  [
-    "schema/attribute",
-    `name!:attributeName type:QName ${VALUE}`,
-    "simpleType?",
-    { conflicts: { type: "simpleType", default: "fixed" } },
-  ],
-  [
-    "attribute",
-    `name:attributeName ref:QName type:QName use:use form:form ${VALUE}`,
-    "simpleType?",
-    {
-      oneOf: "name ref",
-      conflicts: { type: "simpleType", default: "fixed", ref: "type form simpleType" },
-    },
-  ],
+  ...attributeRows(),
   ["schema/attributeGroup redefine/attributeGroup", "name!:NCName", ATTRIBUTES],
   ["attributeGroup", "ref!:QName"],
   ["anyAttribute", WILDCARD, "", NOT_BOTH],
@@ -149,6 +159,14 @@ const ROWS: Row[] = [
 const ROWS_OF_11: Row[] = [
   ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI`, SCHEMA_CONTENT],
   ...typeRows(FACET_NAMES["1.1"], "assert*"),
+  ...elementRows("alternative*"),
+  [
+    "alternative",
+    "test:string type:QName xpathDefaultNamespace:anyURI",
+    "(simpleType|complexType)?",
+    { oneOf: "type simpleType complexType" },
+  ],
+  ...attributeRows("inheritable:boolean"),
   ["assert assertion", "test!:string xpathDefaultNamespace:anyURI"],
   [
     "schema/simpleType redefine/simpleType",

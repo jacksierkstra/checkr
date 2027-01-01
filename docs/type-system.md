@@ -17,7 +17,9 @@ The classes behind `Schema` are private, and the schema checks use them directly
 - `SimpleTypes` gives a simple type with all that it inherits: every facet, the patterns of each step, and the types of list items and
   union members.
 - `AttributeUses` gives the attributes of a type and its `xs:anyAttribute`, with groups and the base.
-- `Assertions` has each `xs:assert` and `xs:assertion` with its compiled expression, and gives those of a complex type and its base.
+- `Assertions` has each `xs:assert` and `xs:assertion` with its compiled expression, and gives those of a complex type and its base. It has the
+  tests of the alternatives too.
+- `Alternatives` gives the types that an element chooses from with `xs:alternative`, each with its test. The last one is the default.
 - `contentModelOf` gives its particles in order, with groups and what an extension inherits.
 - `Substitutions` gives the elements that may stand in for another, by `block` and the derivation of their types. An element that
   blocks substitution passes on no members to the head of its own group.
@@ -31,7 +33,7 @@ A name is a built-in type when its prefix is bound to the XSD namespace where th
 
 `DocumentValidator` (`src/lib/validator/documentValidator.ts`) walks the document once. For each element:
 
-1. `actualType` gives its type: that of `xsi:type`, or else the declared one.
+1. `actualType` gives its type: that of `xsi:type`, or else the one that an [`xs:alternative`](#type-alternatives) chooses, or else the declared one.
 2. `AttributeValidator` checks the attributes.
 3. The content decides the rest. A simple value goes to `faultsOf`. Child elements go to `matchContent`, which follows all ways to
    match them with the particles at once. Each child is then validated against the particle that it matched.
@@ -106,6 +108,18 @@ error, is `ASSERTION_FAILED` with the expression as `expected`; the message has 
 Nodes are only read when an expression asks for them. An assertion with `//` on each of many nested levels still reads the lowest level many times.
 `current-date()` and the like are in UTC, which is also the zone of a value without one.
 
+### Type alternatives
+
+In XSD 1.1 the `xs:alternative` elements of an `xs:element` choose its type. The first one with a test that holds decides, then the one without a test, and else the
+declared type. An error in a test means that it does not hold.
+
+- A test sees the element with its attributes as the document has them, without types, defaults, children or parent (`testedElement` in
+  `src/lib/validator/assertedNodes.ts`). So `@n = 7.0` compares numbers, and `@n = '7.0'` compares text.
+- It also sees the attributes of ancestors that are `inheritable`, with their defaults, unless the element has one with that name. The nearest ancestor wins, and an
+  attribute that is not inheritable hides nothing. `DocumentValidator` keeps them while it walks. An `xs:assert` does not see them.
+- An element with the type `xs:error` gets one `TYPE_MISMATCH`, also when it is nil, and what is in it is not validated.
+- An `xsi:type` must derive from the chosen type, and that type decides with the element what is blocked.
+
 ### Whitespace and empty elements
 
 Whitespace is normalised before the value and its facets are checked, on elements and attributes alike: by the
@@ -116,7 +130,7 @@ An empty element with a `default` or `fixed` has that value. A `fixed` value is 
 
 ## Type substitution (`xsi:type`)
 
-The type that a document names in `xsi:type` must be the declared type or derive from it, in any number of steps;
+The type that a document names in `xsi:type` must be the type that the element has without it or derive from that, in any number of steps;
 every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`. Otherwise the element gets
 `TYPE_MISMATCH`, or `DERIVATION_BLOCKED` when the element or its type blocks a step. A member type of a union without facets derives
 from the union; nothing derives from a type that an element declares in place. The prefix is resolved in the document, so
@@ -141,11 +155,11 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
-   and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support. `checkExclusions` finds a `notQName` in a namespace that the
+   and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support, also in an `xs:alternative`. `checkExclusions` finds a `notQName` in a namespace that the
    wildcard does not allow anyway.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
-   from that of the head. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type,
+   from that of the head, and the type of an `xs:alternative` from that of its element, unless it is `xs:error`. Only the last one may have no `test`. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type,
    and `mixed` cannot differ between a type and its `xs:complexContent`.
 7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
@@ -156,16 +170,18 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
 10. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
     there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
-    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In an extension it finds an
+    whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In XSD 1.1 a restriction cannot
+    change `inheritable` either. In an extension it finds an
     `xs:anyAttribute` that no single one can combine with that of the base: `##other` with `##local`, but without the target namespace.
 11. `checkContentModels` checks the content of each type and named group by Structures 1.0, 3.8.6: no element can match two particles
-    (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type, and an `xs:all` is the whole content. A member of a
+    (`src/lib/xsd/checks/ambiguity.ts`), elements with one name have one type and the same alternatives, and an `xs:all` is the whole content. A member of a
     substitution group counts as an element with its own name, unless `block` closes the group. `contentModelOf`
     (`src/lib/xsd/checks/particles.ts`) gives the particles of a type in document order, with groups expanded and what an extension
-    inherits. An `xs:any` with `notNamespace` or `notQName` is not compared.
+    inherits. An `xs:any` with `notNamespace` or `notQName` is not compared. In XSD 1.1 an element must also have the same alternatives as the global one with its
+    name, when an `xs:any` next to it accepts that one. Two tests are the same when they compile to the same expression.
 12. `checkRestrictions` compares the content of a restriction with that of its base, by the table of Structures 1.0, 3.9.6: Particle
     Valid (Restriction). It is looser than the letter of XSD 1.0 in one case: an element may restrict an optional or repeated group
-    when it is optional or repeated itself, such as `a?` for `(a | b)?`. See [ADR-034](./adr/ADR-034-schema-validation.md).
+    when it is optional or repeated itself, such as `a?` for `(a | b)?`. An element must keep the alternatives of the one that it restricts. See [ADR-034](./adr/ADR-034-schema-validation.md).
 
 Steps 4 to 12 find what a name refers to with `Definitions` (`src/lib/xsd/checks/definitions.ts`). What compares with something that is
 not loaded is not checked.

@@ -1,4 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import {
   Definitions,
   childrenOf,
@@ -46,6 +47,7 @@ class Restrictions {
     private definitions: Definitions,
     private simpleTypes: SimpleTypes,
     private substitutions: Substitutions,
+    private alternatives: Alternatives,
   ) {}
 
   /** Whether a type allows no content that its base does not. What is not loaded counts as fitting. */
@@ -129,6 +131,7 @@ class Restrictions {
       // The name of an identity constraint is unique, so another declaration never has those of the base
       !childrenOf(node).some(({ localName }) => /^(unique|key|keyref)$/.test(localName)) &&
       baseBlock.every((method) => block.includes(method)) &&
+      this.alternatives.areSame(node, baseNode) &&
       isDerivedFrom(
         this.definitions.typeOf(node),
         this.definitions.typeOf(baseNode),
@@ -208,8 +211,9 @@ export const checkRestrictions = (
   definitions: Definitions,
   simpleTypes: SimpleTypes,
   substitutions: Substitutions,
+  alternatives: Alternatives,
 ): ValidationError[] => {
-  const restrictions = new Restrictions(definitions, simpleTypes, substitutions);
+  const restrictions = new Restrictions(definitions, simpleTypes, substitutions, alternatives);
   return definitions.nodes.flatMap((node) => {
     if (node.localName !== "complexType" || childrenOf(node)[0]?.localName !== "complexContent")
       return [];

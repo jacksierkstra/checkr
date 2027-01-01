@@ -304,7 +304,7 @@ const NAMES: Record<string, XPathFunction> = {
   },
 };
 
-/** checkr does not know where a document or a schema comes from, and never loads one. */
+/** checkr does not know where a document or a schema comes from, and never loads one. The default collection is empty. */
 const DOCUMENTS: Record<string, XPathFunction> = {
   root: (args, surroundings) => {
     const node = nodeFrom(orContext(args, surroundings));
@@ -316,7 +316,7 @@ const DOCUMENTS: Record<string, XPathFunction> = {
   },
   "static-base-uri": () => [],
   doc: ([uri]) => (uri.length === 0 ? [] : fail("checkr does not load the document of doc()")),
-  collection: () => fail("checkr has no documents for collection()"),
+  collection: ([uri]) => (uri ? fail("checkr has no documents for collection()") : []),
   "default-collation": () => [
     stringValue("http://www.w3.org/2005/xpath-functions/collation/codepoint"),
   ],

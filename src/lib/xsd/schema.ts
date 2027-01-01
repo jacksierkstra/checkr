@@ -1,5 +1,11 @@
+import { Alternative, Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Assertion, Assertions } from "@lib/xsd/checks/assertions.js";
-import { AttributeUses, Attributes, isRequired } from "@lib/xsd/checks/attributeUses.js";
+import {
+  AttributeUses,
+  Attributes,
+  isInheritable,
+  isRequired,
+} from "@lib/xsd/checks/attributeUses.js";
 import { Content, contentOf } from "@lib/xsd/checks/content.js";
 import {
   Definitions,
@@ -10,17 +16,13 @@ import {
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
-import { exclusionOf } from "@lib/xsd/checks/exclusions.js";
+import { nameTestOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { fixedValueOf } from "@lib/xsd/checks/fixedValues.js";
 import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
-import {
-  NameTest,
-  includesNamespace,
-  namespaceConstraintOf,
-} from "@lib/xsd/utils/attributeWildcard.js";
+import { NameTest } from "@lib/xsd/utils/attributeWildcard.js";
 import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
@@ -34,6 +36,8 @@ export interface ElementDeclaration {
   fixed?: string;
   /** The derivations that an xsi:type may not use, by the element or its type. */
   block: string[];
+  /** The types that its attributes choose from instead of `type`; empty when it always has that one. */
+  alternatives: Alternative[];
   /** The xs:key, xs:unique and xs:keyref nodes. */
   constraints: Element[];
 }
@@ -42,6 +46,7 @@ export interface ElementDeclaration {
 export interface AttributeDeclaration {
   name: string;
   isRequired: boolean;
+  isInheritable: boolean;
   /** An absent attribute gets the fixed value, or else this one. */
   default?: string;
   fixed?: string;
@@ -90,6 +95,7 @@ interface SchemaParts {
   substitutions: Substitutions;
   attributeUses: AttributeUses;
   assertions: Assertions;
+  alternatives: Alternatives;
 }
 
 /** A schema without mistakes. It looks up a declaration or type when it is asked for, so a type may contain itself. */
@@ -104,6 +110,7 @@ export class Schema {
   private substitutions: Substitutions;
   private attributeUses: AttributeUses;
   private assertions: Assertions;
+  private alternatives: Alternatives;
 
   constructor(parts: SchemaParts) {
     this.definitions = parts.definitions;
@@ -111,6 +118,7 @@ export class Schema {
     this.substitutions = parts.substitutions;
     this.attributeUses = parts.attributeUses;
     this.assertions = parts.assertions;
+    this.alternatives = parts.alternatives;
   }
 
   /** The global declaration of an element, or undefined. */
@@ -175,6 +183,7 @@ export class Schema {
         default: element.getAttribute("default") ?? undefined,
         fixed: element.getAttribute("fixed") ?? undefined,
         block: this.definitions.blockedBy(element),
+        alternatives: this.alternatives.of(element),
         constraints: childrenOf(element).filter(
           ({ localName, namespaceURI }) =>
             namespaceURI === XSD_NAMESPACE && /^(key|unique|keyref)$/.test(localName),
@@ -211,10 +220,7 @@ export class Schema {
         elementsIn(model).some((element) =>
           this.substitutions.matchesOf(element).has(`${namespace} ${localName}`),
         );
-      const constraint = namespaceConstraintOf(any);
-      const excludes = exclusionOf(any, this.definitions, isSibling);
-      return (namespace, localName) =>
-        includesNamespace(constraint, namespace) && !excludes?.(namespace, localName);
+      return nameTestOf(any, this.definitions, isSibling);
     });
   }
 
@@ -246,6 +252,7 @@ export class Schema {
       return {
         name: localNameOf(node),
         isRequired: isRequired(node),
+        isInheritable: isInheritable(node, definitions),
         default: node.getAttribute("default") ?? global?.getAttribute("default") ?? undefined,
         fixed: fixedValueOf(node, definitions),
         simpleType: this.simpleTypes.typeOf(definitions.typeOf(node)),

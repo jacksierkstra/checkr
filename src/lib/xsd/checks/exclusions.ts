@@ -47,6 +47,18 @@ export const exclusionOf = (
     (tokens.includes("##definedSibling") && isSibling(namespace, localName));
 };
 
+/** Which elements an xs:any accepts. */
+export const nameTestOf = (
+  any: Element,
+  definitions: Definitions,
+  isSibling: NameTest,
+): NameTest => {
+  const constraint = namespaceConstraintOf(any);
+  const excludes = exclusionOf(any, definitions, isSibling);
+  return (namespace, localName) =>
+    includesNamespace(constraint, namespace) && !excludes?.(namespace, localName);
+};
+
 /** Reports each name in a `notQName` that the wildcard does not allow anyway (Structures 1.1, 3.10.6.1). */
 export const checkExclusions = (definitions: Definitions): ValidationError[] =>
   definitions.nodes

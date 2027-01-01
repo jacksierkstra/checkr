@@ -1,5 +1,5 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
-import { AssertedElement, validValuesOf } from "@lib/validator/assertedNodes.js";
+import { AssertedElement, unboundNames, validValuesOf } from "@lib/validator/assertedNodes.js";
 import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
@@ -33,6 +33,8 @@ export class DocumentValidator {
   readonly assessments: Assessments = new Map();
 
   readonly located: LocatedNamespaces;
+  /** The inheritable attributes of the elements around the one that is validated, by namespace and name. */
+  private inherited = new Map<string, Value>();
 
   constructor(
     private schema: Schema,
@@ -64,12 +66,22 @@ export class DocumentValidator {
   private validateElement(node: Element, declaration?: ElementDeclaration): void {
     if (declaration?.isAbstract)
       this.report(node, "ABSTRACT_ELEMENT", "is abstract: only a member of its group can be used");
-    const { type, error } = actualType(node, declaration, this.schema, this.located);
+    const { type, error } = actualType(node, declaration, {
+      schema: this.schema,
+      located: this.located,
+      inherited: this.inherited,
+    });
     if (error) {
       this.errors.push(error);
       return;
     }
     if (type === undefined) return; // Not loaded (ADR-009)
+    if (type === "xs:error") {
+      this.report(node, "TYPE_MISMATCH", "is not allowed: its type is xs:error", {
+        expected: type,
+      });
+      return;
+    }
     const definition = this.schema.definitionOf(type);
     if (definition.isAbstract)
       this.report(node, "ABSTRACT_ELEMENT", "has an abstract type, so it needs an xsi:type");
@@ -77,7 +89,11 @@ export class DocumentValidator {
     const attributes = new AttributeValidator(node, this.schema, this.located).validate(definition);
     this.errors.push(...attributes.errors);
     const isNil = this.checkNil(node, declaration);
+    const outer = this.inherited;
+    if (attributes.inheritable.size > 0)
+      this.inherited = new Map([...outer, ...attributes.inheritable]);
     const value = isNil ? undefined : this.validateContent(node, declaration, definition);
+    this.inherited = outer;
     const { values } = attributes;
     this.assessments.set(node, { declaration, definition, isNil, value, attributes: values });
     if (definition.assertions.length > 0) this.checkAssertions(node, definition, value);
@@ -125,7 +141,10 @@ export class DocumentValidator {
       for (const child of children)
         this.report(child, "UNEXPECTED_ELEMENT", `is not allowed: <${node.localName}> has a value`);
       this.validateValue(node, raw, declaration, definition);
-      return { raw, type: simpleType };
+      const value = { raw, type: simpleType };
+      // The prefixes in a default are those of the schema
+      if (!isEmpty) this.reportFaults(node, unboundNames(value, node));
+      return value;
     }
     if (definition.type === "xs:anyType") this.validateLax(children);
     else this.validateChildren(node, children, definition);
@@ -142,14 +161,18 @@ export class DocumentValidator {
     return undefined;
   }
 
+  private reportFaults(node: Element, faults: ValueFault[]): void {
+    for (const { kind, reason, expected, actual } of faults)
+      this.report(node, CODES[kind], reason, { expected, actual });
+  }
+
   private validateValue(
     node: Element,
     raw: string,
     declaration: ElementDeclaration | undefined,
     { simpleType }: TypeDefinition,
   ): void {
-    for (const { kind, reason, expected, actual } of simpleType ? faultsOf(simpleType, raw) : [])
-      this.report(node, CODES[kind], reason, { expected, actual });
+    this.reportFaults(node, simpleType ? faultsOf(simpleType, raw) : []);
     const fixed = declaration?.fixed;
     if (fixed !== undefined && !isSame(simpleType, fixed, raw)) this.reportFixed(node, fixed, raw);
   }

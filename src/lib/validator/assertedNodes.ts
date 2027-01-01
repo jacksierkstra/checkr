@@ -1,6 +1,7 @@
 import { Assessments, Value, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import {
   SimpleType,
+  ValueFault,
   accepts,
   memberOf,
   normalizeFor,
@@ -16,6 +17,18 @@ export const validValuesOf = ({ raw, type }: Value, element: Element): AtomicVal
   type && accepts(type, raw)
     ? valuesOf(type, raw, (prefix) => namespaceOfPrefix(prefix, element))
     : undefined;
+
+/** Each xs:QName or xs:NOTATION in a value with a prefix that is not declared at the element. Only XSD 1.1 mode rejects it. */
+export const unboundNames = (value: Value, element: Element): ValueFault[] => {
+  if (value.type?.xsdVersion !== "1.1" || !value.raw.includes(":")) return [];
+  return (validValuesOf(value, element) ?? [])
+    .filter(({ text, namespace }) => namespace === "" && text.includes(":"))
+    .map(({ text }) => ({
+      kind: "type",
+      reason: `has the name "${text}", but its prefix is not declared`,
+      actual: text,
+    }));
+};
 
 /** The nearest built-in type of a value. Lists have none of their own, and a union has that of the member. */
 const typeNameOf = (type: SimpleType, raw: string): string => {
@@ -53,6 +66,30 @@ const attributeNode = (
       return validValuesOf(value, element) ?? untyped(text);
     },
   };
+};
+
+/** The attributes of an element, without namespace declarations. Those in `values` that it does not have itself come last. */
+const attributeNodes = (
+  element: Element,
+  parent: XPathNode,
+  values?: Map<string, Value>,
+): XPathNode[] => {
+  const absent = new Map(values);
+  const present = Array.from(element.attributes)
+    .filter((attr) => !isNamespaceDeclaration(attr))
+    .map((attr) => {
+      const key = nameKey(attr);
+      const value = absent.get(key) ?? { raw: attr.value };
+      absent.delete(key);
+      const { namespaceURI, localName, prefix } = attr;
+      const name = { namespace: namespaceURI ?? "", localName, prefix: prefix ?? undefined };
+      return attributeNode(name, value, element, parent);
+    });
+  const others = [...absent].map(([key, value]) => {
+    const [namespace, localName] = key.split(" ");
+    return attributeNode({ namespace, localName }, value, element, parent);
+  });
+  return [...present, ...others];
 };
 
 /**
@@ -114,7 +151,7 @@ export class AssertedElement implements XPathNode {
   }
 
   get attributes(): XPathNode[] {
-    this.knownAttributes ??= this.readAttributes();
+    this.knownAttributes ??= attributeNodes(this.element, this, this.assessment?.attributes);
     return this.knownAttributes;
   }
 
@@ -153,24 +190,29 @@ export class AssertedElement implements XPathNode {
     endText();
     return found;
   }
-
-  private readAttributes(): XPathNode[] {
-    const { element } = this;
-    const absent = new Map(this.assessment?.attributes);
-    const present = Array.from(element.attributes)
-      .filter((attr) => !isNamespaceDeclaration(attr))
-      .map((attr) => {
-        const key = nameKey(attr);
-        const value = absent.get(key) ?? { raw: attr.value };
-        absent.delete(key);
-        const { namespaceURI, localName, prefix } = attr;
-        const name = { namespace: namespaceURI ?? "", localName, prefix: prefix ?? undefined };
-        return attributeNode(name, value, element, this);
-      });
-    const defaults = [...absent].map(([key, value]) => {
-      const [namespace, localName] = key.split(" ");
-      return attributeNode({ namespace, localName }, value, element, this);
-    });
-    return [...present, ...defaults];
-  }
 }
+
+/**
+ * What the test of an xs:alternative sees (Structures 1.1, 3.12.4): the element with only its attributes, and the
+ * inherited ones that it does not have itself. Nothing has a type.
+ */
+export const testedElement = (element: Element, inherited: Map<string, Value>): XPathNode => {
+  const plain = new AssertedElement(element, new Map());
+  const own = new Set(Array.from(element.attributes).map(nameKey));
+  const others = [...inherited].filter(([key]) => !own.has(key));
+  const node: XPathNode = {
+    kind: "element",
+    name: plain.name,
+    children: [],
+    attributes: [],
+    text: "",
+    type: "xs:untyped",
+    typedValue: untyped(""),
+    get namespaces() {
+      return plain.namespaces;
+    },
+  };
+  const values = new Map(others.map(([key, { raw }]) => [key, { raw }]));
+  node.attributes = attributeNodes(element, node, values);
+  return node;
+};

@@ -2,6 +2,7 @@ import { ValidationError } from "@lib/types/validation.js";
 import { XMLDocument } from "@lib/types/xml.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
+import { Alternatives } from "@lib/xsd/checks/alternatives.js";
 import { Assertions } from "@lib/xsd/checks/assertions.js";
 import { AttributeUses, checkAttributes } from "@lib/xsd/checks/attributeUses.js";
 import { checkContentModels } from "@lib/xsd/checks/contentModels.js";
@@ -72,14 +73,16 @@ export class XSDParserImpl implements XSDParser {
     const attributeUses = new AttributeUses(definitions, simpleTypes);
     throwIfAny(checkAttributes(definitions, attributeUses));
     const substitutions = new Substitutions(definitions);
-    throwIfAny(checkContentModels(definitions, substitutions));
-    throwIfAny(checkRestrictions(definitions, simpleTypes, substitutions));
+    const alternatives = new Alternatives(definitions, assertions);
+    throwIfAny(checkContentModels(definitions, substitutions, alternatives));
+    throwIfAny(checkRestrictions(definitions, simpleTypes, substitutions, alternatives));
     return new Schema({
       definitions,
       simpleTypes,
       substitutions,
       attributeUses,
       assertions,
+      alternatives,
     });
   }
 }

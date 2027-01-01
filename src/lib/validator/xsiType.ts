@@ -1,23 +1,46 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { testedElement } from "@lib/validator/assertedNodes.js";
+import { Value, xsiAttribute } from "@lib/validator/assessment.js";
+import { assertionFault } from "@lib/xsd/checks/assertions.js";
 import { Type } from "@lib/xsd/checks/definitions.js";
-import { xsiAttribute } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { ElementDeclaration, Schema } from "@lib/xsd/schema.js";
 
 const nameOf = (type: Type): string =>
   (typeof type === "object" ? type.getAttribute("name") : type) ?? "an anonymous type";
 
+/** What decides the type of an element, next to its declaration. */
+interface Surroundings {
+  schema: Schema;
+  located: LocatedNamespaces;
+  /** The inheritable attributes of its ancestors, by namespace and name. */
+  inherited: Map<string, Value>;
+}
+
+/** The type without an xsi:type: that of the first xs:alternative that holds, or else the declared one. */
+const declaredType = (
+  node: Element,
+  declaration: ElementDeclaration,
+  inherited: Map<string, Value>,
+): Pick<ElementDeclaration, "type" | "block"> => {
+  const { alternatives } = declaration;
+  if (alternatives.length === 0) return declaration;
+  const item = testedElement(node, inherited);
+  return alternatives.find(({ test }) => !test || !assertionFault(test, [], item)) ?? declaration;
+};
+
 /**
- * The type of an element: that in its xsi:type, or else the declared one. `error` says why the xsi:type is not allowed
- * (Structures 1.0, 3.3.4: Element Locally Valid, 4).
+ * The type of an element: that in its xsi:type, or else the one of its declaration. `error` says why the xsi:type is not
+ * allowed (Structures 1.0, 3.3.4: Element Locally Valid, 4).
  */
 export const actualType = (
   node: Element,
   declaration: ElementDeclaration | undefined,
-  schema: Schema,
-  located: LocatedNamespaces,
+  { schema, located, inherited }: Surroundings,
 ): { type: Type; error?: ValidationError } => {
-  const declared = declaration ? declaration.type : "xs:anyType";
+  const { type: declared, block: blocked } = declaration
+    ? declaredType(node, declaration, inherited)
+    : { type: "xs:anyType", block: [] };
   const name = xsiAttribute(node, "type");
   if (name === undefined) return { type: declared };
 
@@ -29,7 +52,6 @@ export const actualType = (
     type: declared,
     error: { code, message, element: node.localName, expected, actual: name },
   });
-  const blocked = declaration?.block ?? [];
   const { type, fault } = schema.substituteType(name, node, declared, blocked);
   if (type === undefined) {
     const [, prefix = ""] = name.split(":").reverse();

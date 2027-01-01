@@ -1,4 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { unboundNames } from "@lib/validator/assertedNodes.js";
 import { Value, XSI_NAMESPACE, isNamespaceDeclaration } from "@lib/validator/assessment.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { ValueFault, faultsOf, isSame, normalizeFor } from "@lib/xsd/checks/simpleType.js";
@@ -19,6 +20,8 @@ const CODES: Record<ValueFault["kind"], ValidationError["code"]> = {
 export class AttributeValidator {
   readonly errors: ValidationError[] = [];
   readonly values = new Map<string, Value>();
+  /** Those that an xs:alternative of an element inside this one sees. */
+  readonly inheritable = new Map<string, Value>();
 
   constructor(
     private node: Element,
@@ -59,13 +62,22 @@ export class AttributeValidator {
       return;
     }
     const raw = use.fixed ?? use.default;
-    if (raw !== undefined) this.values.set(key, { raw, type: use.simpleType });
+    if (raw !== undefined) this.collect(key, raw, use);
+  }
+
+  private collect(key: string, raw: string, declaration: AttributeDeclaration): void {
+    const value = { raw, type: declaration.simpleType };
+    this.values.set(key, value);
+    if (declaration.isInheritable) this.inheritable.set(key, value);
   }
 
   /** Checks an attribute against its declaration. */
-  private check(attr: Attr, { fixed, simpleType: type }: AttributeDeclaration): void {
-    this.values.set(nameKey(attr), { raw: attr.value, type });
-    for (const { kind, reason, expected, actual } of type ? faultsOf(type, attr.value) : [])
+  private check(attr: Attr, declaration: AttributeDeclaration): void {
+    const { fixed, simpleType: type } = declaration;
+    this.collect(nameKey(attr), attr.value, declaration);
+    const faults = type ? faultsOf(type, attr.value) : [];
+    faults.push(...unboundNames({ raw: attr.value, type }, this.node));
+    for (const { kind, reason, expected, actual } of faults)
       this.report(attr.localName, reason, { code: CODES[kind], expected, actual });
 
     if (fixed === undefined || isSame(type, fixed, attr.value)) return;

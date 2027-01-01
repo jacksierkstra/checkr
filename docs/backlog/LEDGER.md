@@ -76,7 +76,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | CK-070 | Compile XPath 2.0 expressions | done | P1 |
 | CK-071 | Evaluate XPath 2.0 expressions on typed values | done | P1 |
 | CK-072 | Support xs:assert and xs:assertion | done | P1 |
-| CK-073 | Support xs:alternative and inheritable attributes | todo | P2 |
+| CK-073 | Support xs:alternative and inheritable attributes | done | P2 |
 | CK-074 | Decide whether callers can pass several schema documents | done | P3 |
 | CK-075 | Account for the last W3C tests and state the conformance | todo | P3 |
 | CK-076 | Take schema documents from the caller, and support xs:import | todo | P1 |

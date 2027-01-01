@@ -697,7 +697,8 @@ describe("functions", () => {
   it("never loads a document", () => {
     isTrue(["empty(doc(()))", "empty(static-base-uri())", "contains(default-collation(), 'code')"]);
     isTrue(["empty(base-uri(.))"], on("<r/>"));
-    isError(["doc('x.xml')", "collection()", "collection('x')"]);
+    isError(["doc('x.xml')", "collection('x')"]);
+    isTrue(["empty(collection())"]);
   });
 });
 

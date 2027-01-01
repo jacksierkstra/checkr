@@ -13,13 +13,16 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ `final="extension"` on an `xs:simpleType`, and no types in the namespace `http://www.w3.org/2001/XMLSchema-datatypes`
 - ✅ `xs:assert` in a complex type and `xs:assertion` in a simple one, with `xpathDefaultNamespace`, also on `xs:schema`. A value or element that does not
   satisfy one gives `ASSERTION_FAILED`. See [how assertions work](./type-system.md#assertions)
+- ✅ `xs:alternative`, which chooses the type of an element by its attributes, with `xs:error` as a type that no element can have, and `inheritable` on
+  `xs:attribute`. See [how alternatives work](./type-system.md#type-alternatives)
+- ✅ The prefix of an `xs:QName` or `xs:NOTATION` in a document must be declared
 - ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
 - 🚧 `xpathDefaultNamespace` on an `xs:schema` that has identity constraints, or on their `xs:selector` and `xs:field`
-- 🚧 Everything else that only 1.1 has, such as `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
+- 🚧 Everything else that only 1.1 has, such as `xs:override` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
 
 ## XPath in XSD 1.1
-checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert` and `xs:assertion`
-use it. What it supports:
+checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert`, `xs:assertion`
+and `xs:alternative` use it. What it supports:
 - ✅ Paths over all axes but `namespace`, with predicates and the node tests `node()`, `text()`, `comment()`, `processing-instruction()`, `element()` and
   `attribute()`. A path that starts with `/` or `//` gives an error, because an expression sees an element and not its document
 - ✅ `or`, `and`, `=`, `!=`, `<`, `<=`, `>`, `>=`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `is`, `<<`, `>>`, `to`, `+`, `-`, `*`, `div`, `idiv`, `mod`, `union`, `|`,
@@ -34,7 +37,8 @@ use it. What it supports:
 - ✅ Sequences and booleans: `true`, `false`, `not`, `boolean`, `data`, `empty`, `exists`, `count`, `exactly-one`, `distinct-values`, `index-of`, `position`, `last`
 - ✅ Names: `name`, `local-name`, `namespace-uri`, `node-name`, `in-scope-prefixes`, `resolve-QName`, `namespace-uri-from-QName`
 - ✅ Dates: `current-date`, `current-dateTime`, `implicit-timezone`, and the parts of an `xs:date`, `xs:dateTime` and `xs:time`, such as `year-from-date`
-- ✅ `root`, `default-collation`, and `base-uri` and `static-base-uri`, which are always empty. `doc` and `collection` give an error: checkr loads nothing
+- ✅ `root`, `default-collation`, and `base-uri` and `static-base-uri`, which are always empty, as is `collection()`. `doc` and `collection` with a
+  URI give an error: checkr loads nothing
 - 🚧 Not supported: `treat as`, `document-node()`, `schema-element()`, `schema-attribute()`, types of the schema itself, collations and other functions
 
 ## Structure and content models

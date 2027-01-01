@@ -12,6 +12,7 @@ The table lists each XSD element with its attributes and children. What is not i
 | What a name refers to, or what a type derives from | `definitions.ts` |
 | A simple type: facets, lists, unions | `SimpleTypes` in `facets.ts` builds the type, `faultsOf` in `simpleType.ts` checks a value |
 | An XPath expression | `assertions.ts` |
+| The types that an element chooses from | `alternatives.ts` |
 | The attributes of a type | `attributeUses.ts` |
 | Child elements and `xs:any` | `particles.ts` |
 | Substitution groups | `substitutions.ts` |

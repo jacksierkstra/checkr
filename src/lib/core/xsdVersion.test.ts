@@ -93,7 +93,7 @@ describe("the message about a part of XSD 1.1", () => {
 
   it.each([
     ["an element", type('<xs:openContent mode="none"/>')],
-    ["an attribute", '<xs:attribute name="a" inheritable="true"/>'],
+    ["an attribute", '<xs:complexType name="t" defaultAttributesApply="false"/>'],
     ["a local attribute", type('<xs:attribute name="a" targetNamespace="urn:a"/>')],
   ])("names the option for %s, in 1.0 only", (_, body) => {
     expect(namesOption(body)).toEqual([true]);

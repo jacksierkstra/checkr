@@ -4,6 +4,7 @@ import {
   Type,
   childrenOf,
   derivationOf,
+  isTrue,
   localNameOf,
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
@@ -36,6 +37,12 @@ export interface Attributes {
 }
 
 export const isRequired = (use: Element): boolean => tokensOf(use, "use")[0] === "required";
+
+/** Whether elements below see the attribute in an xs:alternative. What a reference says goes before the declaration. */
+export const isInheritable = (use: Element, definitions: Definitions): boolean => {
+  const declaration = use.hasAttribute("inheritable") ? use : definitions.find("attribute", use);
+  return declaration !== undefined && isTrue(declaration, "inheritable");
+};
 
 const wildcardOf = (node: Element, definitions: Definitions): AttributeWildcard => ({
   allowAnyAttribute: true,
@@ -190,6 +197,8 @@ export class AttributeUses {
       return isAllowed || !base.isKnown ? undefined : "is not an attribute of the base type";
     }
     if (isRequired(replaced) && !isRequired(use)) return "must be required, as in the base type";
+    const [own, other] = [use, replaced].map((node) => isInheritable(node, this.definitions));
+    if (own !== other) return 'must have the "inheritable" of the base type';
     const [type, baseType] = [use, replaced].map((node) => this.definitions.typeOf(node));
     if (!isDerivedFrom(type, baseType, this.definitions))
       return "has a type that does not derive from that in the base type";

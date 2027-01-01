@@ -215,7 +215,29 @@ const checkSubstitution = (element: Element, definitions: Definitions): Validati
   ];
 };
 
-/** Reports each type that cannot derive from its base, and each element that cannot be in its substitution group. */
+/** Structures 1.1, 3.3.3 and 3.3.6.1: only the last alternative is a default, and each type can take the place of the declared one. */
+const checkAlternative = (node: Element, definitions: Definitions): ValidationError[] => {
+  const element = node.parentNode as Element;
+  const siblings = directXsdChildren(element, "alternative");
+  if (!node.hasAttribute("test") && node !== siblings[siblings.length - 1])
+    return [invalid(`${tagOf(node)} needs a "test", because it is not the last one.`, "test")];
+  const type = definitions.typeOf(node);
+  const declared = definitions.typeOf(element);
+  if (
+    type === "xs:error" ||
+    isDerivedFrom(type, declared, definitions, definitions.blockedBy(element))
+  )
+    return [];
+  const name = nameOf(type);
+  return [
+    invalid(
+      `The type "${name}" of ${tagOf(node)} does not derive from that of ${tagOf(element)}, or that blocks it.`,
+      name,
+    ),
+  ];
+};
+
+/** Reports each type that cannot derive from its base, or cannot take the place of that of an element or its substitution group. */
 export const checkDerivations = (definitions: Definitions): ValidationError[] =>
   definitions.nodes.flatMap((node) => {
     switch (node.localName) {
@@ -225,6 +247,8 @@ export const checkDerivations = (definitions: Definitions): ValidationError[] =>
         return checkComplex(node, definitions);
       case "element":
         return checkSubstitution(node, definitions);
+      case "alternative":
+        return checkAlternative(node, definitions);
       default:
         return [];
     }

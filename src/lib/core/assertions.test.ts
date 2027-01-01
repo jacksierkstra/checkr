@@ -222,7 +222,7 @@ describe("xs:assertion", () => {
   it("resolves the prefix of a value as in the schema, like an enumeration", () => {
     const test = "$value = (xs:QName('xs:a'), xs:QName('b'))";
     const xsd = simple("xs:QName", assertion(test));
-    expect(codesOf("<r>xs:a</r>", xsd)).toEqual([]);
+    expect(codesOf('<r xmlns:xs="http://www.w3.org/2001/XMLSchema">xs:a</r>', xsd)).toEqual([]);
     expect(codesOf("<r>b</r>", xsd)).toEqual([]);
     expect(codesOf("<r>c</r>", xsd)).toEqual(FAILED);
   });
