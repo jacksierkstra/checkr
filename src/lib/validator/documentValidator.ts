@@ -40,6 +40,9 @@ export class DocumentValidator {
   readonly errors: ValidationError[] = [];
   readonly assessments: Assessments = new Map();
 
+  /** What wildcards do not check: attributes, and elements of which all that is in them is not checked either. */
+  readonly skipped: (Element | Attr)[] = [];
+
   readonly located: LocatedNamespaces;
   /** The inheritable attributes of the elements around the one that is validated, by namespace and name. */
   private inherited = new Map<string, Value>();
@@ -105,6 +108,7 @@ export class DocumentValidator {
 
     const attributes = new AttributeValidator(node, this.schema, this.located).validate(definition);
     this.errors.push(...attributes.errors);
+    this.skipped.push(...attributes.skipped);
     const isNil = this.checkNil(node, declaration);
     const outer = this.inherited;
     if (attributes.inheritable.size > 0)
@@ -287,7 +291,10 @@ export class DocumentValidator {
   }
 
   private validateByWildcard(child: Element, processContents: string, parent: Type): void {
-    if (processContents === "skip") return;
+    if (processContents === "skip") {
+      this.skipped.push(child);
+      return;
+    }
     const declaration = this.schema.globalElement(child);
     const localType = this.schema.localTypeOf(parent, child);
     const isUnknown =

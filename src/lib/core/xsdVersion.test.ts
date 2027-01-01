@@ -93,12 +93,6 @@ describe("the message about a part of XSD 1.1", () => {
 
   it.each([
     ["an element", type('<xs:openContent mode="none"/>')],
-    [
-      "an attribute",
-      `<xs:element name="e"><xs:unique name="u">
-        <xs:selector xpath="a" xpathDefaultNamespace="##local"/><xs:field xpath="a"/>
-      </xs:unique></xs:element>`,
-    ],
     ["a local attribute", type('<xs:attribute name="a" targetNamespace="urn:a"/>')],
   ])("names the option for %s, in 1.0 only", (_, body) => {
     expect(namesOption(body)).toEqual([true]);
@@ -107,8 +101,15 @@ describe("the message about a part of XSD 1.1", () => {
     expect(error.message).not.toContain("xsdVersion");
   });
 
-  it("names the option for an attribute of xs:schema", () => {
+  it("names the option for an attribute that 1.1 accepts", () => {
     expect(namesOption("", 'defaultAttributes="a"')).toEqual([true]);
+    const selector = `<xs:element name="e"><xs:unique name="u">
+      <xs:selector xpath="a" xpathDefaultNamespace="##local"/><xs:field xpath="a"/>
+    </xs:unique></xs:element>`;
+    expect(namesOption(selector)).toEqual([true]);
+    expect(errorsOf("1.1", schema(selector)).map(({ code }) => code)).not.toContain(
+      "SCHEMA_INVALID",
+    );
   });
 
   it.each([

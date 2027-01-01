@@ -40,11 +40,10 @@ export class ValidatorImpl implements Validator {
     const root = doc.parsed.documentElement;
     const validator = new DocumentValidator(schema.parsed, root);
     validator.validate();
-    const { assessments, located } = validator;
     const errors = [
       ...validator.errors,
-      ...identityErrors(root, schema.parsed, assessments, located),
-      ...identifierErrors(assessments),
+      ...identityErrors(root, schema.parsed, validator),
+      ...identifierErrors(validator.assessments),
     ];
     return { valid: errors.length === 0, errors };
   }

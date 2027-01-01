@@ -11,6 +11,8 @@ export interface Selected {
 export interface PathContext {
   /** The namespace of a prefix in the path. */
   namespaceOf(prefix: string): string | null;
+  /** The namespace of an element name without a prefix, if it has one. An attribute without a prefix never does. */
+  defaultNamespace?: string;
   /** The attributes of an element, each as its namespace, a space and its name. */
   attributesOf(node: Element): Iterable<string>;
 }
@@ -18,14 +20,15 @@ export interface PathContext {
 const followStep = (node: Element, step: string, context: PathContext): Selected[] => {
   if (step === ".") return [{ node }];
   const [, axis = "child", prefix, name] = IDENTITY_STEP.exec(step) ?? [];
-  const namespace = prefix ? context.namespaceOf(prefix) : "";
+  const isChild = axis.startsWith("child");
+  const byDefault = isChild ? context.defaultNamespace : undefined;
+  const namespace = prefix ? context.namespaceOf(prefix) : (byDefault ?? "");
   // An undeclared prefix is an error in the schema: it selects nothing.
   if (!name || (prefix && !namespace)) return [];
 
-  // As in XPath 1.0, a name without a prefix is in no namespace, whatever the default namespace is.
   const matches = (uri: string, localName: string): boolean =>
     (name === "*" && !prefix) || (uri === namespace && (name === "*" || localName === name));
-  if (axis.startsWith("child"))
+  if (isChild)
     return directChildElements(node)
       .filter((child) => matches(child.namespaceURI ?? "", child.localName))
       .map((child) => ({ node: child }));

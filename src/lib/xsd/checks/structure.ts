@@ -114,8 +114,9 @@ const checkCombinations = (
           invalid(`"${attribute}" and "${other}" cannot be together on ${tagOf(node)}.`, other),
         ),
     );
-  if (shape.oneOf.length > 0 && shape.oneOf.filter(has).length !== 1) {
-    const names = shape.oneOf.join('" and "');
+  for (const group of shape.oneOf) {
+    if (group.filter(has).length === 1) continue;
+    const names = group.join('" and "');
     errors.push(invalid(`${tagOf(node)} must have exactly one of "${names}".`, node.localName));
   }
   if (node.localName === "union" && !has("simpleType") && !valueOf(node, "memberTypes"))

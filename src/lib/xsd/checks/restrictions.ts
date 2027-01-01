@@ -124,8 +124,7 @@ class Restrictions {
     return (
       (isTrue(baseNode, "nillable") || !isTrue(node, "nillable")) &&
       keepsFixedValue(node, baseNode, this.definitions, this.simpleTypes) &&
-      // The name of an identity constraint is unique, so another declaration never has those of the base
-      !childrenOf(node).some(({ localName }) => /^(unique|key|keyref)$/.test(localName)) &&
+      this.keepsConstraints(node, baseNode) &&
       baseBlock.every((method) => block.includes(method)) &&
       this.alternatives.areSame(node, baseNode) &&
       isDerivedFrom(
@@ -135,6 +134,16 @@ class Restrictions {
         ["extension", "list", "union"],
       )
     );
+  }
+
+  /**
+   * In 1.0 a restriction has no other identity constraints than its base. Their names are unique, so another declaration can
+   * have none. In 1.1 it has at least those of its base, by `ref` (Structures 1.1, 3.4.6.4).
+   */
+  private keepsConstraints(node: Element, baseNode: Element): boolean {
+    const own = this.definitions.constraintsOf(node);
+    if (this.definitions.xsdVersion === "1.0") return own.length === 0;
+    return this.definitions.constraintsOf(baseNode).every((base) => own.includes(base));
   }
 
   /** NSCompat, NSSubset and NSRecurseCheckCardinality. */

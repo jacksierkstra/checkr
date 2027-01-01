@@ -56,7 +56,16 @@ const REFERENCES = new Map<string, [attribute: string, kind: Kind][]>([
   ["union", [["memberTypes", "type"]]],
   ["group", [["ref", "group"]]],
   ["attributeGroup", [["ref", "attribute group"]]],
-  ["keyref", [["refer", "key"]]],
+  // `checkIdentityConstraints` tells an xs:key from an xs:unique
+  ["key", [["ref", "key"]]],
+  ["unique", [["ref", "key"]]],
+  [
+    "keyref",
+    [
+      ["refer", "key"],
+      ["ref", "keyref"],
+    ],
+  ],
 ]);
 
 /** XSD 1.0 has the built-in types in this namespace as well (Datatypes 1.0, 3.1). In 1.1 that is an error. */
@@ -116,7 +125,11 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
 
   const exists = (qname: string, kind: Kind, node: Element): boolean => {
     // In 1.0 these references are a mistake themselves
-    if (version === "1.0" && /^(alternative|schema)$/.test(node.localName)) return true;
+    if (
+      version === "1.0" &&
+      (kind === "keyref" || /^(alternative|schema|key|unique)$/.test(node.localName))
+    )
+      return true;
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
     const namespace = node.lookupNamespaceURI(prefix) ?? "";

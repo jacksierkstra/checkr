@@ -7,14 +7,7 @@ import {
   isRequired,
 } from "@lib/xsd/checks/attributeUses.js";
 import { Content, contentOf } from "@lib/xsd/checks/content.js";
-import {
-  Definitions,
-  Type,
-  childrenOf,
-  isTrue,
-  localNameOf,
-  tokensOf,
-} from "@lib/xsd/checks/definitions.js";
+import { Definitions, Type, isTrue, localNameOf, tokensOf } from "@lib/xsd/checks/definitions.js";
 import { isDerivedFrom } from "@lib/xsd/checks/derivation.js";
 import { constraintOf } from "@lib/xsd/checks/exclusions.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
@@ -23,7 +16,6 @@ import { Particle, contentModelOf } from "@lib/xsd/checks/particles.js";
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
 import { Substitutions } from "@lib/xsd/checks/substitutions.js";
 import { NameConstraint, NameTest, allowsName } from "@lib/xsd/utils/attributeWildcard.js";
-import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 import { nameKey, namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
 /** What an xs:element says about the elements that match it. */
@@ -38,7 +30,7 @@ export interface ElementDeclaration {
   block: string[];
   /** The types that its attributes choose from instead of `type`; empty when it always has that one. */
   alternatives: Alternative[];
-  /** The xs:key, xs:unique and xs:keyref nodes. */
+  /** The xs:key, xs:unique and xs:keyref nodes, also those of another element that it refers to. */
   constraints: Element[];
 }
 
@@ -132,6 +124,11 @@ export class Schema {
     return this.definitions.xsdVersion === "1.1";
   }
 
+  /** Whether identity constraints leave out what a wildcard skips (Structures 1.1, 3.11.4). */
+  get ignoresSkipped(): boolean {
+    return this.definitions.xsdVersion === "1.1";
+  }
+
   /** The global declaration of an element, or undefined. */
   globalElement(node: Element): ElementDeclaration | undefined {
     const found = this.definitions.global("element", node.namespaceURI ?? "", node.localName);
@@ -159,6 +156,11 @@ export class Schema {
     const isDeclared = this.definitions.find("key", keyref, "refer") !== undefined;
     const namespace = namespaceOfPrefix(prefix, keyref) ?? "";
     return { name, isDeclared, isLoaded: isDeclared || this.isComplete(namespace) !== false };
+  }
+
+  /** The namespace of element names without a prefix in the `xpath` of an xs:selector or xs:field. */
+  xpathNamespaceOf(path: Element): string {
+    return this.definitions.xpathNamespaceOf(path);
   }
 
   /**
@@ -195,10 +197,7 @@ export class Schema {
         fixed: element.getAttribute("fixed") ?? undefined,
         block: this.definitions.blockedBy(element),
         alternatives: this.alternatives.of(element),
-        constraints: childrenOf(element).filter(
-          ({ localName, namespaceURI }) =>
-            namespaceURI === XSD_NAMESPACE && /^(key|unique|keyref)$/.test(localName),
-        ),
+        constraints: this.definitions.constraintsOf(element),
       }))
     );
   }

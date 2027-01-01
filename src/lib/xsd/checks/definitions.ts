@@ -13,7 +13,15 @@ import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.j
 /** The node that defines a type, the name of a built-in one, or undefined for a type that is not loaded (ADR-009). */
 export type Type = Element | string | undefined;
 
-type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup" | "notation" | "key";
+type Kind = "type" | "element" | "attribute" | "group" | "attributeGroup" | "notation" | Constraint;
+/** An xs:unique counts as a key. */
+type Constraint = "key" | "keyref";
+
+const CONSTRAINTS = new Map<string, Constraint>([
+  ["key", "key"],
+  ["unique", "key"],
+  ["keyref", "keyref"],
+]);
 
 export const tokensOf = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
@@ -44,7 +52,7 @@ export class Definitions {
   readonly targetNamespace: string;
   /** Where a name that is not found may be declared in a schema that is not loaded. */
   readonly unloaded: Set<string>;
-  /** The global declarations and the keys, by kind and name. */
+  /** The global declarations and the identity constraints, by kind and name. */
   private declared = new Map<string, Element>();
 
   constructor(
@@ -60,8 +68,9 @@ export class Definitions {
       this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
     }
     for (const node of this.nodes) {
-      if (node.localName === "key" || node.localName === "unique")
-        this.declared.set(`key ${node.getAttribute("name")?.trim()}`, node);
+      const kind = CONSTRAINTS.get(node.localName);
+      if (kind && node.hasAttribute("name"))
+        this.declared.set(`${kind} ${node.getAttribute("name")?.trim()}`, node);
     }
   }
 
@@ -76,6 +85,16 @@ export class Definitions {
     return tokensOf(element, "substitutionGroup").flatMap(
       (qname) => this.lookUp("element", qname, element) ?? [],
     );
+  }
+
+  /** The identity constraints of an element, each once, with those that it refers to. One that is not loaded is left out. */
+  constraintsOf(element: Element): Element[] {
+    const found = childrenOf(element).flatMap((node) => {
+      const kind = CONSTRAINTS.get(node.localName);
+      if (!kind) return [];
+      return node.hasAttribute("ref") ? (this.find(kind, node) ?? []) : node;
+    });
+    return [...new Set(found)];
   }
 
   /** The types that an attribute of a node names, then those that its xs:simpleType children define. */

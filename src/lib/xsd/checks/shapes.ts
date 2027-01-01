@@ -9,8 +9,8 @@ export interface Shape {
   content: string;
   /** Matches the names of the children, each followed by a comma. */
   order: RegExp;
-  /** The names of the attributes and children of which there must be exactly one. */
-  oneOf: string[];
+  /** Groups of attributes and children. Of each group there must be exactly one. */
+  oneOf: string[][];
   /** Attributes and children that may not be there together with the attribute that is the key. */
   conflicts: [attribute: string, others: string[]][];
 }
@@ -19,6 +19,7 @@ type Row = [
   names: string,
   attributes: string,
   content?: string,
+  /** A comma separates the groups of `oneOf`. */
   rules?: { oneOf?: string; conflicts?: Record<string, string> },
 ];
 
@@ -172,6 +173,9 @@ const ROWS: Row[] = [
   ["pattern", "value!:pattern"],
 ];
 
+/** An identity constraint of 1.1 holds nothing when it has a `ref` (Structures 1.1, 3.11.3). */
+const REFERABLE = "(selector field+)?";
+
 /** The rows that XSD 1.1 adds, or has instead of those of 1.0. */
 const ROWS_OF_11: Row[] = [
   ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`, SCHEMA_CONTENT],
@@ -189,6 +193,14 @@ const ROWS_OF_11: Row[] = [
     "(simpleType|complexType)?",
     { oneOf: "type simpleType complexType" },
   ],
+  ["unique key", "name:NCName ref:QName", REFERABLE, { oneOf: "name ref, ref selector" }],
+  [
+    "keyref",
+    "name:NCName ref:QName refer:QName",
+    REFERABLE,
+    { oneOf: "name ref, ref selector, ref refer" },
+  ],
+  ["selector field", "xpath!:token xpathDefaultNamespace:anyURI"],
   ...attributeRows("inheritable:boolean", TARGET, TARGET_CONFLICTS),
   ["group/all", "", "(element|any|group)*"],
   ["all", "minOccurs:zeroOrOne maxOccurs:zeroOrOne", "(element|any|group)*"],
@@ -217,7 +229,7 @@ const shapeOf = (name: string, [, attributes, ownContent = "", rules]: Row): Sha
     attributes: new Map(own),
     content,
     order: new RegExp(`^${content.replace(/\w+/g, "(?:$&,)").replace(/ /g, "")}$`),
-    oneOf: words(rules?.oneOf),
+    oneOf: (rules?.oneOf?.split(",") ?? []).map(words),
     conflicts: Object.entries(rules?.conflicts ?? {}).map(([key, others]) => [key, words(others)]),
   };
 };

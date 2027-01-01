@@ -23,6 +23,9 @@ export class AttributeValidator {
   /** Those that an xs:alternative of an element inside this one sees. */
   readonly inheritable = new Map<string, Value>();
 
+  /** Those that the xs:anyAttribute does not check. */
+  readonly skipped: Attr[] = [];
+
   constructor(
     private node: Element,
     private schema: Schema,
@@ -98,8 +101,8 @@ export class AttributeValidator {
           expected: wildcard.constraint?.namespaces,
           actual: namespaceURI ?? "",
         });
-      else if (anyAttributeProcessContents !== "skip")
-        this.checkGlobal(attr, anyAttributeProcessContents === "strict");
+      else if (anyAttributeProcessContents === "skip") this.skipped.push(attr);
+      else this.checkGlobal(attr, anyAttributeProcessContents === "strict");
     }
   }
 

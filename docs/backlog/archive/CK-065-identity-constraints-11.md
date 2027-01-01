@@ -3,7 +3,7 @@ id: CK-065
 title: Apply identity constraints by XSD 1.1
 area: validator
 priority: P2
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/research/xsd-11.md, docs/type-system.md]
 optional_context: []
@@ -61,3 +61,21 @@ CK-060. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has all that Deliver lists. `Definitions.constraintsOf` gives the constraints of an element with each `ref` replaced by what it refers to. The validator and the
+comparison of restrictions both use it, and the validator needed no change for `ref`.
+
+- W3C: 49 tests for XSD 1.1 are fixed, and `baseline-1.1.json` went from 341 to 292 tests. `identityConstraint.testSet` and `wild101` to `wild104` pass. XSD 1.0 has the same results.
+- The JavaScript in `dist` grows by 0.9%, from 321,531 to 324,565 characters without source maps.
+- The benchmark, which runs in 1.0 mode, shows no clear change.
+
+What would surprise you:
+
+- `Definitions.xpathNamespaceOf` was there already, from the assertions. Selectors and fields now use it too.
+- A restriction must have at least the constraints of its base (Structures 1.1, 3.4.6.4, clause 4.3), and may add others. So 1.1 mode rejects a restriction that leaves them out, which 1.0 mode
+  accepts. CK-069 has this condition in its list, and can keep `keepsConstraints`.
+- Attributes that an `xs:anyAttribute` skips are left out as well. A key with such a field gives `MISSING_REQUIRED_ELEMENT`; 1.0 mode gives `TYPE_MISMATCH`.
+- Only what has `processContents="skip"` is left out. An element that is not checked for another reason, such as a type that is not loaded, still counts.
+- A `ref` to a constraint that only a schema that is not loaded may declare is not checked.
+- `idZ011` in `IdentityConstraint_w3c.xml` still fails: it is about a fixed value on an `xs:ID`, not about identity constraints.
+- Two tests that expected `xpathDefaultNamespace` on a selector to be unsupported in 1.1 mode are replaced. No test of 1.0 mode changed what it expects.

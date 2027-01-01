@@ -261,16 +261,6 @@ describe("the expression in the schema", () => {
     expect(codes("", given("##targetNamespace"))).toEqual([]);
     expect(codes(given("##local"), given("##targetNamespace"))).toEqual(FAILED);
   });
-
-  it("does not ignore an xpathDefaultNamespace that an identity constraint would need", () => {
-    const xsd = schema(
-      `<xs:element name="r"><xs:unique name="u"><xs:selector xpath="a"/><xs:field xpath="@b"/></xs:unique></xs:element>`,
-      'xpathDefaultNamespace="##targetNamespace"',
-    );
-    expect(errorsOf("<r/>", xsd)).toMatchObject([
-      { code: "SCHEMA_INVALID", actual: "xpathDefaultNamespace" },
-    ]);
-  });
 });
 
 describe("mixed on a type and on its complex content", () => {

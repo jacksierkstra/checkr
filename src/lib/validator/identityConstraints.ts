@@ -1,5 +1,6 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
 import { Assessments, Value, isNamespaceDeclaration } from "@lib/validator/assessment.js";
+import { DocumentValidator } from "@lib/validator/documentValidator.js";
 import { Selected, selectNodes } from "@lib/validator/identityPath.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { valueKey } from "@lib/validator/valueKey.js";
@@ -40,15 +41,25 @@ const passedUp = (children: KeyValues[]): KeyValues => {
   );
 };
 
+const withDescendants = (node: Element | Attr): Node[] =>
+  "ownerElement" in node ? [node] : [node, ...Array.from(node.getElementsByTagNameNS("*", "*"))];
+
 /** Checks the identity constraints on each element (Structures 1.0, 3.11.4). */
 class IdentityChecker {
   readonly errors: ValidationError[] = [];
+  private assessments: Assessments;
+  private located: LocatedNamespaces;
+  /** What no selector or field selects. */
+  private skipped: Set<Node>;
 
   constructor(
     private schema: Schema,
-    private assessments: Assessments,
-    private located: LocatedNamespaces,
-  ) {}
+    { assessments, located, skipped }: DocumentValidator,
+  ) {
+    this.assessments = assessments;
+    this.located = located;
+    this.skipped = new Set(schema.ignoresSkipped ? skipped.flatMap(withDescendants) : []);
+  }
 
   /** Checks an element after its descendants, whose keys its own keyrefs can see. */
   check(node: Element): KeyValues {
@@ -137,16 +148,18 @@ class IdentityChecker {
   }
 
   private select(start: Element, path: Element): Selected[] {
-    return selectNodes(start, path.getAttribute("xpath") ?? "", {
+    const found = selectNodes(start, path.getAttribute("xpath") ?? "", {
+      defaultNamespace: this.schema.xpathNamespaceOf(path),
       namespaceOf: (prefix) => namespaceOfPrefix(prefix, path),
       attributesOf: (node) =>
         new Set([
           ...Array.from(node.attributes)
-            .filter((attr) => !isNamespaceDeclaration(attr))
+            .filter((attr) => !isNamespaceDeclaration(attr) && !this.skipped.has(attr))
             .map(nameKey),
           ...(this.assessments.get(node)?.attributes.keys() ?? []),
         ]),
     });
+    return found.filter(({ node }) => !this.skipped.has(node));
   }
 
   /** A value of which the declaration may be in a schema that is not loaded is compared as text. */
@@ -170,10 +183,9 @@ class IdentityChecker {
 export const identityErrors = (
   root: Element,
   schema: Schema,
-  assessments: Assessments,
-  located: LocatedNamespaces,
+  validated: DocumentValidator,
 ): ValidationError[] => {
-  const checker = new IdentityChecker(schema, assessments, located);
+  const checker = new IdentityChecker(schema, validated);
   checker.check(root);
   return checker.errors;
 };

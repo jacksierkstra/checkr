@@ -45,16 +45,18 @@ const checkKeyref = (node: Element, definitions: Definitions): ValidationError[]
   return [invalid(`${tagOf(node)} must have as many fields as ${tagOf(key)}.`, name)];
 };
 
+/** Reports a `ref` to a constraint of another kind (Structures 1.1, 3.11.3). That of a keyref finds only keyrefs. */
+const checkKey = (node: Element, definitions: Definitions): ValidationError[] => {
+  const target = definitions.find("key", node);
+  if (!target || target.localName === node.localName) return [];
+  const name = node.getAttribute("ref") ?? "";
+  return [invalid(`${tagOf(node)} refers to ${tagOf(target)}, which is of another kind.`, name)];
+};
+
 /** Reports each identity constraint that breaks a rule of Structures 1.0, 3.11.6. */
 export const checkIdentityConstraints = (definitions: Definitions): ValidationError[] =>
   definitions.nodes.flatMap((node) => {
-    if (node.localName === "selector" && definitions.root.hasAttribute("xpathDefaultNamespace"))
-      return [
-        invalid(
-          `checkr does not support xpathDefaultNamespace for ${tagOf(node)} yet.`,
-          "xpathDefaultNamespace",
-        ),
-      ];
     if (node.localName === "selector" || node.localName === "field") return checkPath(node);
+    if (node.localName === "key" || node.localName === "unique") return checkKey(node, definitions);
     return node.localName === "keyref" ? checkKeyref(node, definitions) : [];
   });

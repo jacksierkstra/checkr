@@ -78,6 +78,17 @@ No other choice can be better, because two elements, or two wildcards, may not c
 
 An `xs:all` cannot extend mixed content without child elements: that counts as an empty `xs:sequence` (Structures 1.1, 3.4.2.3.3).
 
+### Identity constraints in XSD 1.1
+
+- **`ref`** repeats a constraint of the same kind from another element. `Definitions.constraintsOf` gives the constraint that it refers to, so both elements have the
+  same node, with the prefixes of where it is declared. Each element checks its own values. A keyref sees the keys of its element and of those in it; a value that two
+  children have is ambiguous, and it does not see that one.
+- **`xpathDefaultNamespace`** on the `xs:selector` or `xs:field`, or else on `xs:schema`, gives the namespace of element names without a prefix.
+  `Definitions.xpathNamespaceOf` finds it, for assertions and alternatives too. It does not apply to attributes.
+- **What a wildcard skips** is left out of what a selector or field selects: an element with all that is in it, or an attribute. `DocumentValidator` records it in `skipped`.
+  In 1.0 such nodes do count, so a key on a skipped element that does not have the field gives `MISSING_REQUIRED_ELEMENT`.
+- **In a restriction** an element has at least the constraints of the element in the base, which it repeats by `ref`. In 1.0 it can have none.
+
 ## Facets
 
 - **String facets**:
@@ -189,7 +200,7 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
    In 1.1 an attribute group may contain itself: `AttributeUses` reads each group of the circle once.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
-   and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support, also in an `xs:alternative`. `checkExclusions` finds a `notQName` in a namespace that the
+   an `xs:keyref` with another number of fields than its key, and in XSD 1.1 a `ref` to a constraint of another kind. `Assertions` finds an expression that is wrong, or that checkr does not support, also in an `xs:alternative`. `checkExclusions` finds a `notQName` in a namespace that the
    wildcard does not allow anyway, and in XSD 1.1 a prefix in it that is not declared.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
