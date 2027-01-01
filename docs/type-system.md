@@ -17,6 +17,7 @@ The classes behind `Schema` are private, and the schema checks use them directly
 - `SimpleTypes` gives a simple type with all that it inherits: every facet, the patterns of each step, and the types of list items and
   union members.
 - `AttributeUses` gives the attributes of a type and its `xs:anyAttribute`, with groups and the base.
+- `Assertions` has each `xs:assert` and `xs:assertion` with its compiled expression, and gives those of a complex type and its base.
 - `contentModelOf` gives its particles in order, with groups and what an extension inherits.
 - `Substitutions` gives the elements that may stand in for another, by `block` and the derivation of their types. An element that
   blocks substitution passes on no members to the head of its own group.
@@ -37,6 +38,8 @@ A name is a built-in type when its prefix is bound to the XSD namespace where th
 4. When the children do not fit, `contentErrors` counts them to say why. It gives one error for each name: `UNEXPECTED_ELEMENT`
    when nothing in the type accepts it, `MISSING_REQUIRED_ELEMENT` for too few, `OCCURRENCE_VIOLATION` for too many. When all
    counts fit it is `SEQUENCE_VIOLATION`, and `CHOICE_VIOLATION` when the mistake is in an `xs:choice`.
+
+5. The `xs:assert` elements of the type are checked last, see [assertions](#assertions).
 
 Its records of types and values are the input for identity constraints (`identityConstraints.ts`), `xs:ID` and `xs:IDREF`
 (`identifiers.ts`). Values are compared as values: `1` equals `1.0` for an `xs:decimal`.
@@ -72,6 +75,8 @@ for what a wildcard accepts, and never when it is the target namespace.
 - **`xs:explicitTimezone`**, in XSD 1.1 and only for dates and times: whether a value must or may not have a timezone. A fault is
   `TYPE_MISMATCH` on an element, `ATTRIBUTE_INVALID` on an attribute.
 
+- **`xs:assertion`**, in XSD 1.1, for each simple type: an XPath expression that must hold. See [assertions](#assertions).
+
 In XSD 1.0 an `xs:anyURI` is only rejected for a `%` that escapes nothing (`100%`), a colon without a scheme before it or anything after it
 (`:a`, `a:`), and a `//` without a host. XSD 1.0 counts all other characters that do not belong in a URI as escaped.
 
@@ -85,6 +90,21 @@ A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `value
 - Any text is an `xs:anyURI`.
 - No value is within a `minInclusive` or `maxInclusive` of `NaN`. In both versions `NaN` is the same as itself in an enumeration or key, and zero the
   same as negative zero.
+
+### Assertions
+
+An assertion of XSD 1.1 holds an [XPath expression](./xsd-support.md#xpath-in-xsd-11), which is compiled once, with the schema. One that is false, or that gives an
+error, is `ASSERTION_FAILED` with the expression as `expected`; the message has the error ([ADR-029](./adr/ADR-029-xpath-evaluation.md)).
+
+- **`xs:assertion`** is a facet, so `faultsOf` checks it, once the value fits its type otherwise. It only sees `$value`; `.` is an error. For a value of a
+  list, `$value` has each item, and for a union it has the type of the member.
+- **`xs:assert`** is checked when the element, its attributes and its content were validated, also when they have mistakes. `AssertedElement`
+  (`src/lib/validator/assertedNodes.ts`) shows the element with what the walk recorded. The element is a root, with nothing outside it and no type of its own, so `.` is
+  text. What is in it has its type and its defaults, or no type when its value is not valid. `$value` is the typed value, and empty for an
+  element that is nil, not valid or without simple content. Comments and processing instructions are not there.
+
+Nodes are only read when an expression asks for them. An assertion with `//` on each of many nested levels still reads the lowest level many times.
+`current-date()` and the like are in UTC, which is also the zone of a value without one.
 
 ### Whitespace and empty elements
 
@@ -121,11 +141,12 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
-   and an `xs:keyref` with another number of fields than its key. `checkExclusions` finds a `notQName` in a namespace that the
+   and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support. `checkExclusions` finds a `notQName` in a namespace that the
    wildcard does not allow anyway.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
-   from that of the head. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type.
+   from that of the head. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type,
+   and `mixed` cannot differ between a type and its `xs:complexContent`.
 7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
    all that they inherit, and `compareValues` the order of their values. Two facets in an order that is not certain, such as `P1M` and `P30D`,
@@ -206,4 +227,5 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
 - **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD 1.0 does not allow it, but the W3C suite calls such a schema valid
   (`particlesZ007`). XSD 1.1 only forbids to validate a value with it, so there the member accepts no value.
+- **The prefix of an `xs:QName` in `$value` of an `xs:assertion` is looked up in the schema**, not in the document. An `xs:assert` does use the document.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

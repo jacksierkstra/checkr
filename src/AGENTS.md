@@ -37,7 +37,7 @@ fallback can match unrelated elements. Use the global DOM types (`Element`, `Doc
   paths.
 - **Types:** the public types and their codes live only in `src/lib/types/validation.ts`.
 - **One model of a schema (ADR-035).** `Schema` and the checks read the nodes of the schema document through `Definitions`,
-  `SimpleTypes`, `AttributeUses` and `Substitutions`. Never copy or expand a declaration: a type may contain itself.
+  `SimpleTypes`, `AttributeUses`, `Substitutions` and `Assertions`. Never copy or expand a declaration: a type may contain itself.
 - **A rule is written once.** The checks of a schema and the validation of a document share `faultsOf` for a value and
   `contentModelOf` for the content.
 - **One walk.** `DocumentValidator` records what each element is in `Assessments`. What needs the whole document, such as an

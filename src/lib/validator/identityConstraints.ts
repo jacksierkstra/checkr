@@ -163,7 +163,7 @@ class IdentityChecker {
       return value ?? this.untyped(namespace, node.getAttributeNS(namespace || null, localName));
     }
     if (!assessment) return this.untyped(node.namespaceURI, node.textContent);
-    return assessment.isSimple ? assessment.value : "complex";
+    return assessment.definition.content === "simple" ? assessment.value : "complex";
   }
 }
 

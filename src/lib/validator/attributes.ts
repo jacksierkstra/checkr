@@ -12,6 +12,7 @@ const CODES: Record<ValueFault["kind"], ValidationError["code"]> = {
   enumeration: "PATTERN_MISMATCH",
   pattern: "PATTERN_MISMATCH",
   range: "RANGE_VIOLATION",
+  assertion: "ASSERTION_FAILED",
 };
 
 /** Validates the attributes of one element, and collects their values. */

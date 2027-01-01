@@ -27,7 +27,7 @@ const FACETS_OF_10 = (
 /** The facets of each version that checkr supports. */
 export const FACET_NAMES: Record<XsdVersion, Set<string>> = {
   "1.0": new Set(FACETS_OF_10),
-  "1.1": new Set([...FACETS_OF_10, "explicitTimezone"]),
+  "1.1": new Set([...FACETS_OF_10, "explicitTimezone", "assertion"]),
 };
 
 /** The attributes of a schema that name a type. */

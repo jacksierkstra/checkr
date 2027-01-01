@@ -1,5 +1,5 @@
 import { SimpleType } from "@lib/xsd/checks/simpleType.js";
-import { ElementDeclaration } from "@lib/xsd/schema.js";
+import { ElementDeclaration, TypeDefinition } from "@lib/xsd/schema.js";
 
 /** The value of an element or attribute, with its default when it has none itself. */
 export interface Value {
@@ -8,11 +8,11 @@ export interface Value {
   type?: SimpleType;
 }
 
-/** What validation found out about an element. Identity constraints and identifiers read it. */
+/** What validation found out about an element. Identity constraints, identifiers and assertions read it. */
 interface Assessment {
   declaration?: ElementDeclaration;
-  /** Whether its type gives it a value. */
-  isSimple: boolean;
+  definition: TypeDefinition;
+  isNil: boolean;
   /** Undefined for an element that is nil, or not simple. */
   value?: Value;
   /** By namespace and name, with absent attributes that have a default. */

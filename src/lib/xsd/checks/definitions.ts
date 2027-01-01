@@ -112,6 +112,18 @@ export class Definitions {
     return isQualified ? this.targetNamespace : "";
   }
 
+  /** The namespace of names without a prefix in an XPath expression on a node, by `xpathDefaultNamespace` (Structures 1.1, 3.13.2). */
+  xpathNamespaceOf(node: Element): string {
+    const attribute = "xpathDefaultNamespace";
+    const [namespace = "##local"] = [
+      ...tokensOf(node, attribute),
+      ...tokensOf(this.root, attribute),
+    ];
+    if (namespace === "##defaultNamespace") return namespaceOfPrefix("", node) ?? "";
+    if (namespace === "##targetNamespace") return this.targetNamespace;
+    return namespace === "##local" ? "" : namespace;
+  }
+
   /** What the `block` of an element or complex type, or else the `blockDefault` of the schema, excludes. */
   blockOf(node: Element): string[] {
     const block = node.hasAttribute("block")

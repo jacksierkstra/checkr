@@ -1,3 +1,4 @@
+import { Assertion, Assertions } from "@lib/xsd/checks/assertions.js";
 import { AttributeUses, Attributes, isRequired } from "@lib/xsd/checks/attributeUses.js";
 import { Content, contentOf } from "@lib/xsd/checks/content.js";
 import {
@@ -62,6 +63,8 @@ export interface TypeDefinition {
     /** By namespace and name. */
     uses: Map<string, AttributeDeclaration>;
   };
+  /** Of a complex type, with those of its base. */
+  assertions: Assertion[];
 }
 
 const elementsIn = (particle: Particle): Element[] =>
@@ -80,6 +83,15 @@ const remembered = <K, V>(known: Map<K, V>, key: K, find: () => V): V => {
   return value;
 };
 
+/** The classes that read the schema document. */
+interface SchemaParts {
+  definitions: Definitions;
+  simpleTypes: SimpleTypes;
+  substitutions: Substitutions;
+  attributeUses: AttributeUses;
+  assertions: Assertions;
+}
+
 /** A schema without mistakes. It looks up a declaration or type when it is asked for, so a type may contain itself. */
 export class Schema {
   private declarations = new Map<Element, ElementDeclaration>();
@@ -87,12 +99,19 @@ export class Schema {
   private wildcards = new Map<Particle, Map<Element, NameTest>>();
   private types = new Map<Type, TypeDefinition>();
 
-  constructor(
-    private definitions: Definitions,
-    private simpleTypes: SimpleTypes,
-    private substitutions: Substitutions,
-    private attributeUses: AttributeUses,
-  ) {}
+  private definitions: Definitions;
+  private simpleTypes: SimpleTypes;
+  private substitutions: Substitutions;
+  private attributeUses: AttributeUses;
+  private assertions: Assertions;
+
+  constructor(parts: SchemaParts) {
+    this.definitions = parts.definitions;
+    this.simpleTypes = parts.simpleTypes;
+    this.substitutions = parts.substitutions;
+    this.attributeUses = parts.attributeUses;
+    this.assertions = parts.assertions;
+  }
 
   /** The global declaration of an element, or undefined. */
   globalElement(node: Element): ElementDeclaration | undefined {
@@ -215,6 +234,7 @@ export class Schema {
           wildcard,
           isKnown: hasAll,
         },
+        assertions: this.assertions.ofType(type),
       };
     });
   }

@@ -1,10 +1,12 @@
 import { ValidationError, ValidationErrorCode } from "@lib/types/validation.js";
+import { AssertedElement, validValuesOf } from "@lib/validator/assertedNodes.js";
 import { Assessments, Value, xsiAttribute } from "@lib/validator/assessment.js";
 import { AttributeValidator } from "@lib/validator/attributes.js";
 import { contentErrors } from "@lib/validator/contentErrors.js";
 import { Accepts, leavesOf, matchContent } from "@lib/validator/contentMatch.js";
 import { LocatedNamespaces } from "@lib/validator/locatedNamespaces.js";
 import { actualType } from "@lib/validator/xsiType.js";
+import { assertionFault } from "@lib/xsd/checks/assertions.js";
 import { Particle, processContentsOf } from "@lib/xsd/checks/particles.js";
 import { ValueFault, faultsOf, isSame } from "@lib/xsd/checks/simpleType.js";
 import { ElementDeclaration, Schema, TypeDefinition } from "@lib/xsd/schema.js";
@@ -15,6 +17,7 @@ const CODES: Record<ValueFault["kind"], ValidationErrorCode> = {
   enumeration: "TYPE_MISMATCH",
   pattern: "PATTERN_MISMATCH",
   range: "RANGE_VIOLATION",
+  assertion: "ASSERTION_FAILED",
 };
 
 /** The text and CDATA in an element itself. */
@@ -75,8 +78,19 @@ export class DocumentValidator {
     this.errors.push(...attributes.errors);
     const isNil = this.checkNil(node, declaration);
     const value = isNil ? undefined : this.validateContent(node, declaration, definition);
-    const isSimple = definition.content === "simple";
-    this.assessments.set(node, { declaration, isSimple, value, attributes: attributes.values });
+    const { values } = attributes;
+    this.assessments.set(node, { declaration, definition, isNil, value, attributes: values });
+    if (definition.assertions.length > 0) this.checkAssertions(node, definition, value);
+  }
+
+  /** Structures 1.1, 3.13.4. What is in the element was validated before. */
+  private checkAssertions(node: Element, { assertions }: TypeDefinition, value?: Value): void {
+    const item = new AssertedElement(node, this.assessments);
+    const values = (value && validValuesOf(value, node)) ?? [];
+    for (const assertion of assertions) {
+      const fault = assertionFault(assertion, values, item);
+      if (fault) this.report(node, "ASSERTION_FAILED", fault, { expected: assertion.test });
+    }
   }
 
   /** Whether the element is nil: then its type and its default do not apply. */

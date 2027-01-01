@@ -92,7 +92,7 @@ describe("the message about a part of XSD 1.1", () => {
     errorsOf("1.0", schema(body, attributes)).map(({ message }) => message.includes("xsdVersion"));
 
   it.each([
-    ["an element", type('<xs:assert test="true()"/>')],
+    ["an element", type('<xs:openContent mode="none"/>')],
     ["an attribute", '<xs:attribute name="a" inheritable="true"/>'],
     ["a local attribute", type('<xs:attribute name="a" targetNamespace="urn:a"/>')],
   ])("names the option for %s, in 1.0 only", (_, body) => {

@@ -1,4 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { Assertion, Assertions } from "@lib/xsd/checks/assertions.js";
 import { Definitions, Type, childrenOf, isTrue } from "@lib/xsd/checks/definitions.js";
 import {
   SimpleType,
@@ -30,7 +31,7 @@ const EXTRA_FACETS = new Map<string, readonly string[]>([
 ]);
 
 const isAllowed = (name: string, { variety, primitive }: SimpleType): boolean => {
-  if (name === "pattern") return true;
+  if (name === "pattern" || name === "assertion") return true;
   if (name === "enumeration") return primitive !== "xs:boolean";
   if (variety === "union") return false;
   if (name === "whiteSpace") return true;
@@ -149,7 +150,7 @@ const applyFacet = (node: Element, step: Step): ValidationError[] => {
   if (!isAllowed(name, base))
     return [invalid(`${tagOf(node)} does not apply to its base type.`, name)];
   if (!isInBase(name, raw, base)) return report("is not a value of the base type");
-  if (name === "pattern" || name === "enumeration") return [];
+  if (["pattern", "enumeration", "assertion"].includes(name)) return [];
   const value = BOUNDS.includes(name) ? normalizeFor(raw, base) : raw.trim();
   const fault = relationFault(name, value, step);
   if (fault) return report(fault);
@@ -162,7 +163,7 @@ const applyFacet = (node: Element, step: Step): ValidationError[] => {
 };
 
 /** The base type with the facets of a restriction, and the errors in those. */
-const restrict = (base: SimpleType, restriction: Element) => {
+const restrict = (base: SimpleType, restriction: Element, assertions: Assertion[]) => {
   const facets = directChildElements(restriction).filter((c) =>
     FACET_NAMES[base.xsdVersion].has(c.localName),
   );
@@ -175,6 +176,7 @@ const restrict = (base: SimpleType, restriction: Element) => {
     facets: new Map(base.facets),
     patterns: patterns.length > 0 ? [...base.patterns, patterns] : base.patterns,
     enumeration: enumeration.length > 0 ? enumeration : base.enumeration,
+    assertions: [...base.assertions, ...assertions],
   };
   const step = { base, type, own: new Set<string>() };
   return { type, errors: facets.flatMap((node) => applyFacet(node, step)) };
@@ -186,7 +188,10 @@ export class SimpleTypes {
   readonly errors: ValidationError[] = [];
   private types = new Map<Element, SimpleType | undefined>();
 
-  constructor(private definitions: Definitions) {}
+  constructor(
+    private definitions: Definitions,
+    private assertions: Assertions,
+  ) {}
 
   /** The type of a value; undefined for a type that is not loaded, or that has no simple content. */
   typeOf(type: Type): SimpleType | undefined {
@@ -235,7 +240,7 @@ export class SimpleTypes {
         // In simple content an inline type narrows the base, and takes its place
         const base = this.typesIn(node, "base").pop();
         if (!base) return undefined;
-        const { type, errors } = restrict(base, node);
+        const { type, errors } = restrict(base, node, this.assertions.in(node, "assertion"));
         this.errors.push(...errors);
         return type;
       }

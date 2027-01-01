@@ -5,6 +5,7 @@ import {
   Type,
   childrenOf,
   derivationOf,
+  isTrue,
   tokensOf,
 } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
@@ -175,9 +176,17 @@ const complexContentFault = (complexType: Element, definitions: Definitions) => 
   return own.kind === "empty" && !content.isEmptiable ? "has required elements" : undefined;
 };
 
+/** Whether `mixed` is on a type and on its xs:complexContent, with another value (Structures 1.1, 3.4.3). */
+const hasMixedConflict = (complexType: Element): boolean => {
+  const given = [complexType, childrenOf(complexType)[0]].filter((n) => n.hasAttribute("mixed"));
+  return given.length === 2 && isTrue(given[0], "mixed") !== isTrue(given[1], "mixed");
+};
+
 const checkComplex = (complexType: Element, definitions: Definitions): ValidationError[] => {
   const derivation = derivationOf(complexType);
   if (!derivation) return [];
+  if (definitions.xsdVersion === "1.1" && hasMixedConflict(complexType))
+    return [invalid(`"mixed" differs on ${tagOf(complexType)} and its content.`, "mixed")];
   const base = definitions.baseOf(complexType);
   const method = derivation.localName;
   const isFinal = finalOf(base, definitions).includes(method);

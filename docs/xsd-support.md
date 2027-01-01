@@ -11,11 +11,15 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ Values: `+INF`, the year `0000`, `24:00:00` as the same `xs:time` as `00:00:00`, and any text as `xs:anyURI`
 - ✅ An `xs:union` may not contain itself, nor a type made from it. `xs:anySimpleType` and `xs:anyAtomicType` cannot be a member or item type
 - ✅ `final="extension"` on an `xs:simpleType`, and no types in the namespace `http://www.w3.org/2001/XMLSchema-datatypes`
-- 🚧 Everything else that only 1.1 has, such as `xs:assert`, `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
+- ✅ `xs:assert` in a complex type and `xs:assertion` in a simple one, with `xpathDefaultNamespace`, also on `xs:schema`. A value or element that does not
+  satisfy one gives `ASSERTION_FAILED`. See [how assertions work](./type-system.md#assertions)
+- ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
+- 🚧 `xpathDefaultNamespace` on an `xs:schema` that has identity constraints, or on their `xs:selector` and `xs:field`
+- 🚧 Everything else that only 1.1 has, such as `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
 
 ## XPath in XSD 1.1
-checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert`, `xs:assertion` and `xs:alternative` will
-use it; today nothing in a schema does. What it supports:
+checkr has its own engine for a subset of XPath 2.0 ([ADR-029](./adr/ADR-029-xpath-evaluation.md)). `xs:assert` and `xs:assertion`
+use it. What it supports:
 - ✅ Paths over all axes but `namespace`, with predicates and the node tests `node()`, `text()`, `comment()`, `processing-instruction()`, `element()` and
   `attribute()`. A path that starts with `/` or `//` gives an error, because an expression sees an element and not its document
 - ✅ `or`, `and`, `=`, `!=`, `<`, `<=`, `>`, `>=`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `is`, `<<`, `>>`, `to`, `+`, `-`, `*`, `div`, `idiv`, `mod`, `union`, `|`,

@@ -45,7 +45,7 @@ export interface DynamicContext extends Pick<StaticContext, "namespaceOf" | "ele
   item?: Item;
   /** By the names of `StaticContext.variables`. */
   variables?: Map<string, Item[]>;
-  /** The current moment as an xs:dateTime with a time zone, which is also the implicit one. The same for a whole validation. */
+  /** The current moment as an xs:dateTime with a time zone, which is also the implicit one. */
   now: string;
 }
 

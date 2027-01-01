@@ -16,6 +16,7 @@ export type ValidationErrorCode =
   | "DUPLICATE_ID"
   | "UNRESOLVED_IDREF"
   | "DERIVATION_BLOCKED"
+  | "ASSERTION_FAILED"
   | "PARSE_ERROR"
   | "SCHEMA_INVALID";
 

@@ -1,4 +1,5 @@
 import { XsdVersion } from "@lib/types/xsdVersion.js";
+import { Assertion, assertionFault } from "@lib/xsd/checks/assertions.js";
 import { primitiveOf } from "@lib/xsd/utils/builtinBase.js";
 import {
   INTEGER_BOUNDS,
@@ -11,6 +12,8 @@ import {
 import { compareValues } from "@lib/xsd/utils/compareValues.js";
 import { valueLength } from "@lib/xsd/utils/valueLength.js";
 import { patternToRegExp } from "@lib/xsd/utils/xsdPattern.js";
+import { AtomicValue, UNTYPED } from "@lib/xsd/xpath/item.js";
+import { StaticContext } from "@lib/xsd/xpath/names.js";
 
 export interface Facet {
   value: string;
@@ -30,6 +33,8 @@ export interface SimpleType {
   enumeration?: string[];
   /** The patterns of each derivation step: a value fits one of each. */
   patterns: string[][];
+  /** With those of the base type: a value satisfies each. */
+  assertions: Assertion[];
   /** The item type of a list or the member types of a union; undefined for one that is not known. */
   parts: (SimpleType | undefined)[];
 }
@@ -49,6 +54,7 @@ export const listOf = (item: SimpleType | undefined, xsdVersion: XsdVersion): Si
   primitive: "xs:NMTOKENS",
   facets: new Map([["whiteSpace", facet("collapse", true)]]),
   patterns: [],
+  assertions: [],
   parts: [item],
 });
 
@@ -62,6 +68,7 @@ export const unionOf = (
   primitive: "xs:anySimpleType",
   facets: new Map(),
   patterns: [],
+  assertions: [],
   parts: members,
 });
 
@@ -88,6 +95,7 @@ export const builtinType = (name: string, xsdVersion: XsdVersion): SimpleType =>
     primitive: primitiveOf(name),
     facets,
     patterns: [],
+    assertions: [],
     parts: [],
   };
 };
@@ -107,6 +115,39 @@ export const normalizeFor = (raw: string, type: SimpleType): string => {
 /** The items of a normalised list. */
 export const itemsOf = (text: string): string[] => (text ? text.split(" ") : []);
 
+/** The values that an XPath expression sees of a valid value: one for each item of a list. */
+export const valuesOf = (
+  type: SimpleType,
+  raw: string,
+  namespaceOf: StaticContext["namespaceOf"],
+): AtomicValue[] => {
+  const text = normalizeFor(raw, type);
+  const partValues = (part: SimpleType | undefined, value: string): AtomicValue[] =>
+    part ? valuesOf(part, value, namespaceOf) : [{ type: UNTYPED, text: value }];
+  if (type.variety === "union") return partValues(memberOf(type, raw), raw);
+  if (type.variety === "list")
+    return itemsOf(text).flatMap((item) => partValues(type.parts[0], item));
+  const { builtin, primitive } = type;
+  // The two types above the primitive ones say nothing about the value
+  if (primitive === "xs:anySimpleType") return partValues(undefined, text);
+  if (primitive !== "xs:QName" && primitive !== "xs:NOTATION") return [{ type: builtin, text }];
+  const [, prefix = ""] = text.split(":").reverse();
+  return [{ type: builtin, text, namespace: namespaceOf(prefix) ?? "" }];
+};
+
+/**
+ * The assertions that a valid value does not satisfy. A prefix in the value means what it does in the schema, as in an
+ * enumeration.
+ */
+const assertionFaults = (type: SimpleType, raw: string, text: string): ValueFault[] =>
+  type.assertions.flatMap((assertion) => {
+    const { test, names } = assertion;
+    const fault = assertionFault(assertion, valuesOf(type, raw, names.namespaceOf));
+    if (!fault) return [];
+    const reason = `${fault}, but found "${text}"`;
+    return [{ kind: "assertion" as const, reason, expected: test, actual: text }];
+  });
+
 /** Digits that count for the digit facets: no sign, no leading or trailing zeros. */
 const digitsOf = (text: string): { total: number; fraction: number } => {
   const [intPart, fracPart = ""] = text.replace(/^[+-]/, "").split(".");
@@ -116,7 +157,7 @@ const digitsOf = (text: string): { total: number; fraction: number } => {
 
 /** What is wrong with a value. The reason reads as "X must be ..., but found ...". */
 export interface ValueFault {
-  kind: "type" | "enumeration" | "pattern" | "range";
+  kind: "type" | "enumeration" | "pattern" | "range" | "assertion";
   reason: string;
   expected?: unknown;
   actual?: unknown;
@@ -274,6 +315,7 @@ export const faultsOf = (type: SimpleType, raw: string): ValueFault[] => {
     const fault = facetFault(name, value, text, type);
     if (fault) faults.push(fault);
   }
+  if (wrongType.length === 0) faults.push(...assertionFaults(type, raw, text));
   return [...faults, ...wrongType];
 };
 

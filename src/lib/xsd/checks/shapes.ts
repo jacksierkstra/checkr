@@ -30,10 +30,12 @@ const WILDCARD =
   "namespace:wildcard processContents:processContents notNamespace:notNamespace notQName:notQName";
 const NOT_BOTH = { conflicts: { namespace: "notNamespace" } };
 const MODEL_GROUP = "(all|choice|sequence)";
-const COMPLEX_CONTENT = `(group|all|choice|sequence)? ${ATTRIBUTES}`;
-const COMPLEX_TYPE = `(simpleContent|complexContent|(${COMPLEX_CONTENT}))`;
 const PARTICLES = "(element|group|choice|sequence|any)*";
 const DEFINITIONS = "simpleType|complexType|group|attributeGroup";
+const SCHEMA =
+  "targetNamespace:namespace version:token finalDefault:anyDerivation blockDefault:elementBlock " +
+  "attributeFormDefault:form elementFormDefault:form";
+const SCHEMA_CONTENT = `(include|import|redefine|annotation)* ((${DEFINITIONS}|element|attribute|notation) annotation*)*`;
 const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
 const ELEMENT_CONTENT = "(simpleType|complexType)? (unique|key|keyref)*";
 const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
@@ -45,10 +47,22 @@ const LOCAL_ELEMENT: Row[3] = {
   },
 };
 
-const restrictionRows = (facetNames: Set<string>): Row[] => {
+/** The rows of types, with the facets that there are and what comes after the attributes. */
+const typeRows = (facetNames: Set<string>, last = ""): Row[] => {
   const facets = `(${[...facetNames].join("|")})*`;
+  const attributes = `${ATTRIBUTES} ${last}`.trim();
+  const content = `(group|all|choice|sequence)? ${attributes}`;
+  const type = `(simpleContent|complexContent|(${content}))`;
   return [
-    ["simpleContent/restriction", "base!:QName", `simpleType? ${facets} ${ATTRIBUTES}`],
+    [
+      "schema/complexType redefine/complexType",
+      "name!:NCName mixed:boolean abstract:boolean final:derivation block:derivation",
+      type,
+    ],
+    ["complexType", "mixed:boolean", type],
+    ["simpleContent/extension", "base!:QName", attributes],
+    ["complexContent/restriction complexContent/extension", "base!:QName", content],
+    ["simpleContent/restriction", "base!:QName", `simpleType? ${facets} ${attributes}`],
     ["restriction", "base:QName", `simpleType? ${facets}`, { oneOf: "base simpleType" }],
   ];
 };
@@ -59,12 +73,7 @@ const restrictionRows = (facetNames: Set<string>): Row[] => {
  * of the content are added, except where NO_ID and OWN_ANNOTATION say otherwise.
  */
 const ROWS: Row[] = [
-  [
-    "schema",
-    "targetNamespace:namespace version:token finalDefault:anyDerivation blockDefault:elementBlock " +
-      "attributeFormDefault:form elementFormDefault:form",
-    `(include|import|redefine|annotation)* ((${DEFINITIONS}|element|attribute|notation) annotation*)*`,
-  ],
+  ["schema", SCHEMA, SCHEMA_CONTENT],
   ["include", "schemaLocation!:anyURI"],
   ["redefine", "schemaLocation!:anyURI", `(annotation|${DEFINITIONS})*`],
   ["import", "namespace:namespace schemaLocation:anyURI"],
@@ -108,16 +117,9 @@ const ROWS: Row[] = [
   ["attributeGroup", "ref!:QName"],
   ["anyAttribute", WILDCARD, "", NOT_BOTH],
 
-  [
-    "schema/complexType redefine/complexType",
-    "name!:NCName mixed:boolean abstract:boolean final:derivation block:derivation",
-    COMPLEX_TYPE,
-  ],
-  ["complexType", "mixed:boolean", COMPLEX_TYPE],
+  ...typeRows(FACET_NAMES["1.0"]),
   ["simpleContent", "", "(restriction|extension)"],
   ["complexContent", "mixed:boolean", "(restriction|extension)"],
-  ["simpleContent/extension", "base!:QName", ATTRIBUTES],
-  ["complexContent/restriction complexContent/extension", "base!:QName", COMPLEX_CONTENT],
 
   ["schema/group redefine/group", "name!:NCName", MODEL_GROUP],
   ["group", `ref!:QName ${OCCURS}`],
@@ -133,7 +135,6 @@ const ROWS: Row[] = [
     "(restriction|list|union)",
   ],
   ["simpleType", "", "(restriction|list|union)"],
-  ...restrictionRows(FACET_NAMES["1.0"]),
   ["list", "itemType:QName", "simpleType?", { oneOf: "itemType simpleType" }],
   ["union", "memberTypes:qnames", "simpleType*"],
   ["minExclusive minInclusive maxExclusive maxInclusive", "value!:string fixed:boolean"],
@@ -146,7 +147,9 @@ const ROWS: Row[] = [
 
 /** The rows that XSD 1.1 adds, or has instead of those of 1.0. */
 const ROWS_OF_11: Row[] = [
-  ...restrictionRows(FACET_NAMES["1.1"]),
+  ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI`, SCHEMA_CONTENT],
+  ...typeRows(FACET_NAMES["1.1"], "assert*"),
+  ["assert assertion", "test!:string xpathDefaultNamespace:anyURI"],
   [
     "schema/simpleType redefine/simpleType",
     "name!:NCName final:anyDerivation",

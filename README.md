@@ -67,7 +67,26 @@ Checkr follows XSD 1.0, unless you ask for 1.1:
 new Checkr({ xsdVersion: "1.1" }).validate(xml, xsd);
 ```
 
-Support for 1.1 is not complete: a schema with a part that Checkr does not support yet, such as `xs:assert`, gives a `SCHEMA_INVALID`
+With 1.1 a schema can have rules between values, as [XPath expressions](docs/xsd-support.md#xpath-in-xsd-11):
+
+```ts
+const range = `
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="range">
+    <xs:complexType>
+      <xs:attribute name="min" type="xs:integer"/>
+      <xs:attribute name="max" type="xs:integer"/>
+      <xs:assert test="@min le @max"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`;
+
+const { errors } = new Checkr({ xsdVersion: "1.1" }).validate('<range min="10" max="9"/>', range);
+
+console.log(errors[0].code, errors[0].expected); // ASSERTION_FAILED @min le @max
+```
+
+Support for 1.1 is not complete: a schema with a part that Checkr does not support yet, such as `xs:alternative`, gives a `SCHEMA_INVALID`
 error. The version is never taken from the schema.
 
 ## W3C conformance

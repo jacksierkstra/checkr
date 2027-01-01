@@ -11,11 +11,12 @@ The table lists each XSD element with its attributes and children. What is not i
 | --- | --- |
 | What a name refers to, or what a type derives from | `definitions.ts` |
 | A simple type: facets, lists, unions | `SimpleTypes` in `facets.ts` builds the type, `faultsOf` in `simpleType.ts` checks a value |
+| An XPath expression | `assertions.ts` |
 | The attributes of a type | `attributeUses.ts` |
 | Child elements and `xs:any` | `particles.ts` |
 | Substitution groups | `substitutions.ts` |
 
-Each reads the schema document when asked, and remembers the answer. A name can be missing because its schema is not loaded
+Each reads the schema document when asked, and remembers the answer, but `Assertions` compiles every expression at once. A name can be missing because its schema is not loaded
 (ADR-009): the result is then `undefined`, and nothing is checked.
 
 **3. Check the schema**
@@ -25,7 +26,8 @@ order there matters: later checks rely on the earlier ones.
 **4. Check the document** (`src/lib/validator/`)
 The validator asks `Schema` (`src/lib/xsd/schema.ts`), which keeps the classes of step 2 private. Answer a new question there
 instead of reading the schema document in the validator.
-A new facet or type needs nothing here: `faultsOf` covers elements and attributes. For the rest, see
+A new facet or type needs nothing here, unless it adds a `kind` to `ValueFault`: give that a code in `CODES` of `documentValidator.ts` and `attributes.ts`.
+`faultsOf` covers elements and attributes. For the rest, see
 [how a document is validated](./type-system.md#how-a-document-is-validated). Use a `code` from `ValidationErrorCode`, and set `element`,
 `expected` and `actual` where they apply.
 

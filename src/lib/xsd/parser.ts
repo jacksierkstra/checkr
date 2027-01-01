@@ -2,6 +2,7 @@ import { ValidationError } from "@lib/types/validation.js";
 import { XMLDocument } from "@lib/types/xml.js";
 import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { XMLParser } from "@lib/xml/parser.js";
+import { Assertions } from "@lib/xsd/checks/assertions.js";
 import { AttributeUses, checkAttributes } from "@lib/xsd/checks/attributeUses.js";
 import { checkContentModels } from "@lib/xsd/checks/contentModels.js";
 import { checkCycles } from "@lib/xsd/checks/cycles.js";
@@ -56,10 +57,15 @@ export class XSDParserImpl implements XSDParser {
 
     normalizeBuiltinNames(doc);
     const definitions = new Definitions(root, this.xsdVersion);
-    const simpleTypes = new SimpleTypes(definitions);
     throwIfAny(checkCycles(definitions));
-    throwIfAny(checkIdentityConstraints(definitions), checkExclusions(definitions));
+    const assertions = new Assertions(definitions);
+    throwIfAny(
+      checkIdentityConstraints(definitions),
+      checkExclusions(definitions),
+      assertions.errors,
+    );
     throwIfAny(checkDerivations(definitions));
+    const simpleTypes = new SimpleTypes(definitions, assertions);
     throwIfAny(checkFacets(definitions, simpleTypes));
     throwIfAny(checkNotations(definitions, simpleTypes));
     throwIfAny(checkDeclarations(definitions, simpleTypes));
@@ -68,6 +74,12 @@ export class XSDParserImpl implements XSDParser {
     const substitutions = new Substitutions(definitions);
     throwIfAny(checkContentModels(definitions, substitutions));
     throwIfAny(checkRestrictions(definitions, simpleTypes, substitutions));
-    return new Schema(definitions, simpleTypes, substitutions, attributeUses);
+    return new Schema({
+      definitions,
+      simpleTypes,
+      substitutions,
+      attributeUses,
+      assertions,
+    });
   }
 }

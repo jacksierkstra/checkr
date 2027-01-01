@@ -48,6 +48,13 @@ const checkKeyref = (node: Element, definitions: Definitions): ValidationError[]
 /** Reports each identity constraint that breaks a rule of Structures 1.0, 3.11.6. */
 export const checkIdentityConstraints = (definitions: Definitions): ValidationError[] =>
   definitions.nodes.flatMap((node) => {
+    if (node.localName === "selector" && definitions.root.hasAttribute("xpathDefaultNamespace"))
+      return [
+        invalid(
+          `checkr does not support xpathDefaultNamespace for ${tagOf(node)} yet.`,
+          "xpathDefaultNamespace",
+        ),
+      ];
     if (node.localName === "selector" || node.localName === "field") return checkPath(node);
     return node.localName === "keyref" ? checkKeyref(node, definitions) : [];
   });
