@@ -1185,6 +1185,8 @@ Return data only.`,
 
   // ---- Commit -------------------------------------------------------------------------
   phase("Commit");
+  // commitlint rejects a subject that starts with a capital; an abbreviation such as XSD keeps its case
+  const subject = t.title.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
   const c = await agent(
     `Commit the already-staged changes for ${CONFIG.repo} backlog brief ${t.id} — ${t.title}.
 The index was audited against the declared paths BEFORE verification, and an independent verifier
@@ -1193,8 +1195,9 @@ confirmed that tree is green. Do not re-verify and do not re-stage.
 - Commit ONLY what is already staged. Do not \`git add\` anything and do not modify any file.
   Anything unstaged was deliberately excluded; pulling it in would commit code nobody verified.
 - Commit directly on ${CONFIG.branch}. Do NOT push, do NOT amend, never skip hooks, never \`git commit -a\`.
-- Conventional Commits subject in this repo's style: \`feat(${t.id}): ${t.title}\` (use fix/chore/
-  docs/refactor instead of feat if it fits better). Summary of the change: ${r.summary}
+- Conventional Commits subject in this repo's style: \`feat(${t.id}): ${subject}\` (use fix/chore/
+  docs/refactor instead of feat if it fits better). Keep its first letter as it is here: commitlint
+  rejects a capitalised subject. Summary of the change: ${r.summary}
 - End the commit message with:
   ${COMMIT_TRAILER}
 - If nothing is staged, do not commit: return committed=false and say so.
