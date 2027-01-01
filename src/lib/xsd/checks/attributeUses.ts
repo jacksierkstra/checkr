@@ -77,7 +77,7 @@ export class AttributeUses {
     let attributes = this.known.get(owner);
     if (!attributes) {
       const derivation = owner.localName === "complexType" ? derivationOf(owner) : undefined;
-      attributes = this.declaredIn(derivation ?? owner);
+      attributes = this.declaredIn(derivation ?? owner, owner);
       if (derivation)
         attributes = this.inherit(this.definitions.baseOf(owner), derivation, attributes);
       this.known.set(owner, attributes);
@@ -119,28 +119,61 @@ export class AttributeUses {
     }
   }
 
-  /** What the children of a node declare, with the attribute groups expanded. */
-  private declaredIn(holder: Element): Attributes {
+  /**
+   * What a node declares, with the attribute groups expanded; undefined stands for a group that is not loaded. Each group
+   * is there once, so in 1.1 one may contain itself (Structures 1.1, 3.6.2.2). An xs:anyAttribute goes before those of groups.
+   */
+  private declarationsIn(holder: Element, seen: Set<Element>): (Element | undefined)[] {
+    const isWildcard = ({ localName }: Element) => localName === "anyAttribute";
+    const children = childrenOf(holder);
+    const others = children.filter((child) => !isWildcard(child));
+    return [
+      ...children.filter(isWildcard),
+      ...others.flatMap((child) =>
+        child.localName === "attributeGroup" ? this.expand(child, "ref", seen) : [child],
+      ),
+    ];
+  }
+
+  /** What the attribute group that an attribute of a node names declares, unless it was seen before. */
+  private expand(node: Element, attribute: string, seen: Set<Element>): (Element | undefined)[] {
+    const group = this.definitions.find("attributeGroup", node, attribute);
+    if (!group) return [undefined];
+    if (seen.has(group)) return [];
+    seen.add(group);
+    return this.declarationsIn(group, seen);
+  }
+
+  /** Whether a type has the attribute group in the `defaultAttributes` of the schema (Structures 1.1, 3.4.2.4). */
+  private hasDefaults(owner: Element): boolean {
+    const choice = "defaultAttributesApply";
+    return (
+      owner.localName === "complexType" &&
+      this.definitions.root.hasAttribute("defaultAttributes") &&
+      (!owner.hasAttribute(choice) || isTrue(owner, choice))
+    );
+  }
+
+  /** What a type or attribute group declares itself, in `holder`. */
+  private declaredIn(holder: Element, owner: Element): Attributes {
+    const seen = new Set([owner]);
+    const nodes = this.declarationsIn(holder, seen);
+    if (this.hasDefaults(owner))
+      nodes.push(...this.expand(this.definitions.root, "defaultAttributes", seen));
+
     const result: Attributes = {
       uses: new Map(),
       prohibited: new Set(),
       wildcard: {},
-      isKnown: true,
+      isKnown: !nodes.includes(undefined),
     };
     const wildcards: AttributeWildcard[] = [];
-    for (const child of childrenOf(holder)) {
-      if (child.localName === "attribute") {
-        const key = `${this.definitions.namespaceOf(child)} ${localNameOf(child)}`;
-        if (tokensOf(child, "use")[0] === "prohibited") result.prohibited.add(key);
-        else this.add(result, [[key, child]]);
-      } else if (child.localName === "anyAttribute") {
-        wildcards.unshift(wildcardOf(child, this.definitions)); // Its processContents wins from that of a group
-      } else if (child.localName === "attributeGroup") {
-        const group = this.attributesOf(this.definitions.find("attributeGroup", child));
-        this.add(result, group.uses);
-        if (group.wildcard.allowAnyAttribute !== undefined) wildcards.push(group.wildcard);
-        result.isKnown &&= group.isKnown;
-      }
+    for (const node of nodes) {
+      if (node?.localName === "anyAttribute") wildcards.push(wildcardOf(node, this.definitions));
+      if (node?.localName !== "attribute") continue;
+      const key = `${this.definitions.namespaceOf(node)} ${localNameOf(node)}`;
+      if (tokensOf(node, "use")[0] !== "prohibited") this.add(result, [[key, node]]);
+      else if (node.parentNode === holder) result.prohibited.add(key); // In a group it says nothing
     }
     result.wildcard = intersectWildcards(wildcards);
     return result;

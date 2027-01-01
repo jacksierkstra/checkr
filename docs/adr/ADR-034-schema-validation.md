@@ -70,6 +70,8 @@ Option C: checkr rejects every schema that XSD 1.0 calls invalid, within the lim
 - The checks are always on. An option to turn them off would keep the silent failures for those who do not know it.
 - A reference to something missing is always an error, because it is nearly always a typo. A reference into a namespace that
   needs an `xs:import` is not: checkr does not load it (ADR-009).
+- One exception to that, decided by the owner on 2027-01-01: `defaultAttributes` of XSD 1.1 is an error when it names a group in a namespace
+  without an `xs:import`, as Structures 1.1, 3.17.6.2 says. It is new, so no schema that checkr accepted before breaks on it.
 - One exception to XSD 1.0, decided by the owner on 2026-12-28: an element that is optional or repeated may restrict a group that
   is optional or repeated, such as `a?` for `(a | b)?`. The letter of XSD 1.0 forbids it, although the base allows the same
   content. The W3C suite contradicts itself: it calls one such schema valid (`particlesZ001`) and four invalid

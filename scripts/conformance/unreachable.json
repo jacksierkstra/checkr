@@ -186,6 +186,12 @@
     "versions": "1.1",
     "reason": "Expects a union that contains itself to be valid. XSD 1.1 forbids it (Datatypes 1.1, 2.4.1.3). W3C status: queried (bug 4957)."
    }
+  },
+  "ibmMeta/defaultAttributesApply.testSet": {
+   "s3_4_2_4si03/s3_4_2_4si03s": {
+    "versions": "1.1",
+    "reason": "Expects a circle of attribute groups to be rejected. XSD 1.1 allows it (Structures 1.1, 3.6.2), and attgC010 expects the opposite."
+   }
   }
  }
 }

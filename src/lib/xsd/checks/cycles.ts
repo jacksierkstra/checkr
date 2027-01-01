@@ -26,10 +26,11 @@ const nextOf = (node: Element, definitions: Definitions): (Element | undefined)[
         (type) => typeof type !== "string",
       );
     case "element":
-      return [definitions.find("element", node, "substitutionGroup")];
+      return definitions.headsOf(node);
     case "group":
       return groupReferences(node).map((ref) => definitions.find("group", ref));
     case "attributeGroup":
+      if (definitions.xsdVersion === "1.1") return []; // `AttributeUses` reads the circle (Structures 1.1, 3.6.2.2)
       return directXsdChildren(node, "attributeGroup").map((ref) =>
         definitions.find("attributeGroup", ref),
       );

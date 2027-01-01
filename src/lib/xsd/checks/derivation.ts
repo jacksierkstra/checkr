@@ -200,19 +200,21 @@ const checkComplex = (complexType: Element, definitions: Definitions): Validatio
   return [invalid(`The base "${name}" of ${tagOf(derivation)} ${fault}.`, name)];
 };
 
-/** Reports a member of a substitution group whose type does not derive from that of the head. */
+/** Reports each head of a substitution group whose type that of the member does not derive from. */
 const checkSubstitution = (element: Element, definitions: Definitions): ValidationError[] => {
-  const head = definitions.find("element", element, "substitutionGroup");
-  if (!head) return [];
-  const [type, headType] = [element, head].map((node) => definitions.typeOf(node));
-  if (isDerivedFrom(type, headType, definitions, finalOf(head, definitions))) return [];
   const name = element.getAttribute("name") ?? "";
-  return [
-    invalid(
-      `The type of ${tagOf(element)} does not derive from that of ${tagOf(head)}, or that is final.`,
-      name,
-    ),
-  ];
+  return definitions
+    .headsOf(element)
+    .filter((head) => {
+      const [type, headType] = [element, head].map((node) => definitions.typeOf(node));
+      return !isDerivedFrom(type, headType, definitions, finalOf(head, definitions));
+    })
+    .map((head) =>
+      invalid(
+        `The type of ${tagOf(element)} does not derive from that of ${tagOf(head)}, or that is final.`,
+        name,
+      ),
+    );
 };
 
 /** Structures 1.1, 3.3.3 and 3.3.6.1: only the last alternative is a default, and each type can take the place of the declared one. */

@@ -100,7 +100,10 @@ const checkAttributes = ({ node, parent, shape, version }: Checked): ValidationE
 };
 
 /** The rules on attributes and children together. */
-const checkCombinations = (node: Element, shape: Shape, children: string[]): ValidationError[] => {
+const checkCombinations = (
+  { node, shape, version }: Checked,
+  children: string[],
+): ValidationError[] => {
   const has = (name: string) => node.hasAttribute(name) || children.includes(name);
   const errors = shape.conflicts
     .filter(([attribute]) => node.hasAttribute(attribute))
@@ -124,6 +127,9 @@ const checkCombinations = (node: Element, shape: Shape, children: string[]): Val
   const use = valueOf(node, "use") ?? "optional";
   if (node.hasAttribute("default") && use !== "optional")
     errors.push(invalid(`"default" needs use="optional" on ${tagOf(node)}.`, use));
+  // Structures 1.1, 3.2.3
+  if (version === "1.1" && node.hasAttribute("fixed") && use === "prohibited")
+    errors.push(invalid(`"fixed" cannot be with use="prohibited" on ${tagOf(node)}.`, use));
 
   const [min, max] = [valueOf(node, "minOccurs") ?? "1", valueOf(node, "maxOccurs") ?? "1"];
   if (Number(min) > Number(max))
@@ -186,8 +192,7 @@ export const checkStructure = (root: Element, version: XsdVersion): ValidationEr
       ...errors,
       ...checkId(node),
       ...checkCombinations(
-        node,
-        shape,
+        checked,
         children.map((child) => child.localName),
       ),
       ...checkContent(checked),

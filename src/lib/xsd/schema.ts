@@ -121,6 +121,11 @@ export class Schema {
     this.alternatives = parts.alternatives;
   }
 
+  /** Whether an xs:attribute may refer to `xsi:type` and the like. 1.0 mode never finds such an attribute in a document. */
+  get hasXsiAttributes(): boolean {
+    return this.definitions.xsdVersion === "1.1";
+  }
+
   /** The global declaration of an element, or undefined. */
   globalElement(node: Element): ElementDeclaration | undefined {
     const found = this.definitions.global("element", node.namespaceURI ?? "", node.localName);

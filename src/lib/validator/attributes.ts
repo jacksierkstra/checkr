@@ -31,10 +31,10 @@ export class AttributeValidator {
 
   validate({ attributes }: TypeDefinition): this {
     const { uses, isKnown } = attributes;
-    const present = Array.from(this.node.attributes).filter(
-      (attr) => !isNamespaceDeclaration(attr) && attr.namespaceURI !== XSI_NAMESPACE,
-    );
-    const names = new Set(present.map(nameKey));
+    const all = Array.from(this.node.attributes).filter((attr) => !isNamespaceDeclaration(attr));
+    const present = all.filter(({ namespaceURI }) => namespaceURI !== XSI_NAMESPACE);
+    // A type can require an xsi: attribute, but says nothing about its value (Structures 1.1, 3.4.4.2)
+    const names = new Set((this.schema.hasXsiAttributes ? all : present).map(nameKey));
     for (const [key, use] of uses) if (!names.has(key)) this.addAbsent(key, use);
 
     const byWildcard = present.filter((attr) => {

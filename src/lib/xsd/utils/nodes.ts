@@ -18,5 +18,6 @@ const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 export const namespaceOfPrefix = (prefix: string, node: Element): string | null =>
   prefix === "xml" ? XML_NAMESPACE : node.lookupNamespaceURI(prefix);
 
-export const targetNamespaceOf = (root: Element): string =>
-  root.getAttribute("targetNamespace")?.trim() ?? "";
+/** What the `targetNamespace` of a schema, or of a local declaration in XSD 1.1, says. */
+export const targetNamespaceOf = (node: Element): string =>
+  node.getAttribute("targetNamespace")?.trim() ?? "";

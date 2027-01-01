@@ -18,6 +18,10 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 - ✅ `xs:alternative`, which chooses the type of an element by its attributes, with `xs:error` as a type that no element can have, and `inheritable` on
   `xs:attribute`. See [how alternatives work](./type-system.md#type-alternatives)
 - ✅ The prefix of an `xs:QName` or `xs:NOTATION` in a document must be declared
+- ✅ `defaultAttributes` on `xs:schema`, `defaultAttributesApply` on `xs:complexType`, and an `xs:attributeGroup` that contains itself
+- ✅ `targetNamespace` on a local `xs:element` or `xs:attribute`; only a restriction may give another one than that of the schema
+- ✅ Several heads in `substitutionGroup`
+- ✅ An `xs:attribute` may refer to `xsi:type` and the other `xsi:` attributes, and may not have `fixed` with `use="prohibited"`
 - ✅ `mixed` on an `xs:complexType` and on its `xs:complexContent` may not differ
 - 🚧 `xpathDefaultNamespace` on an `xs:schema` that has identity constraints, or on their `xs:selector` and `xs:field`
 - 🚧 Everything else that only 1.1 has, such as `xs:override` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0

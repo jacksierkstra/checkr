@@ -1,12 +1,31 @@
 import { ValidationError } from "@lib/types/validation.js";
 import { contentOf } from "@lib/xsd/checks/content.js";
-import { Definitions } from "@lib/xsd/checks/definitions.js";
+import { Definitions, tokensOf } from "@lib/xsd/checks/definitions.js";
 import { isSimple } from "@lib/xsd/checks/derivation.js";
 import { SimpleTypes } from "@lib/xsd/checks/facets.js";
 import { accepts } from "@lib/xsd/checks/simpleType.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
+import { targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 
 const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
+
+/** Reports a `targetNamespace` other than that of the schema outside a restriction (Structures 1.1, 3.2.3 and 3.3.3). */
+const checkTarget = (node: Element, { targetNamespace }: Definitions): ValidationError[] => {
+  const namespace = targetNamespaceOf(node);
+  if (!node.hasAttribute("targetNamespace") || (namespace && namespace === targetNamespace))
+    return [];
+  let holder = node.parentNode as Element;
+  while (!/^(restriction|complexType|schema)$/.test(holder.localName))
+    holder = holder.parentNode as Element;
+  return holder.localName === "restriction" && tokensOf(holder, "base")[0] !== "xs:anyType"
+    ? []
+    : [
+        invalid(
+          `The targetNamespace of ${tagOf(node)} is not that of the schema, which only a restriction allows.`,
+          namespace,
+        ),
+      ];
+};
 
 /** Reports an attribute whose type is not simple, or that is declared in the namespace of `xsi:type`. */
 const checkAttribute = (node: Element, definitions: Definitions): ValidationError[] => {
@@ -51,6 +70,7 @@ export const checkDeclarations = (
   definitions.nodes
     .filter(({ localName }) => localName === "element" || localName === "attribute")
     .flatMap((node) => {
-      const errors = node.localName === "attribute" ? checkAttribute(node, definitions) : [];
+      const errors = checkTarget(node, definitions);
+      if (node.localName === "attribute") errors.push(...checkAttribute(node, definitions));
       return errors.length > 0 ? errors : checkValue(node, definitions, simpleTypes);
     });

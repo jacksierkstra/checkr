@@ -25,19 +25,7 @@
    "isDefault060_2/isDefault060_2",
    "isDefault069/isDefault069"
   ],
-  "msMeta/AttributeGroup_w3c.xml": [
-   "attgC010/attgC010",
-   "attgC010/attgC010a",
-   "attgC010/attgC010b",
-   "attgC020/attgC020",
-   "attgC031/attgC031",
-   "attgD015/attgD015"
-  ],
   "msMeta/Attribute_w3c.xml": [
-   "attKb009/attKb009",
-   "attKc009/attKc009",
-   "attP029/attP029",
-   "attP031/attP031",
    "attZ013a/attZ013a",
    "attZ013b/attZ013b",
    "attZ014a/attZ014a.i",
@@ -159,11 +147,6 @@
    "all314/all314.v02.xml",
    "all314/all314.v05.xml",
    "all314/all314.xsd"
-  ],
-  "saxonMeta/Complex.testSet": [
-   "complex009/complex009.v1.xml",
-   "complex009/complex009.v2.xml",
-   "complex010/complex010.v1.xml"
   ],
   "saxonMeta/CTA.testSet": [
    "cta0021/cta0021.v01",
@@ -356,41 +339,14 @@
    "open031/open031.v4.xml",
    "open031/open031.xsd",
    "open034/open034.xsd",
-   "open035/open035.n1.xml",
-   "open035/open035.n2.xml",
-   "open035/open035.v1.xml",
-   "open035/open035.xsd",
    "open047/open047.n1.xml",
    "open047/open047.v1.xml",
    "open047/open047.v2.xml",
    "open047/open047.v3.xml",
-   "open047/open047.xsd",
-   "open201/open201.v1.xml",
-   "open201/open201.v2.xml",
-   "open201/open201.xsd",
-   "open202/open202.n1.xml",
-   "open202/open202.v1.xml",
-   "open202/open202.xsd"
+   "open047/open047.xsd"
   ],
   "saxonMeta/Simple.testSet": [
    "simple093/simple093.xsd"
-  ],
-  "saxonMeta/Subsgroup.testSet": [
-   "subsgroup001/subsgroup001.n1.xml",
-   "subsgroup001/subsgroup001.v1.xml",
-   "subsgroup001/subsgroup001.xsd",
-   "subsgroup002/subsgroup002.n1.xml",
-   "subsgroup002/subsgroup002.v1.xml",
-   "subsgroup002/subsgroup002.xsd"
-  ],
-  "saxonMeta/TargetNS.testSet": [
-   "target001/target001.n1.xml",
-   "target001/target001.v1.xml",
-   "target001/target001.xsd",
-   "target003/target003.n1.xml",
-   "target003/target003.n2.xml",
-   "target003/target003.v1.xml",
-   "target003/target003.xsd"
   ],
   "saxonMeta/Wild.testSet": [
    "wild020/wild020.xsd",
@@ -460,35 +416,6 @@
    "s3_3_6v04/s3_3_6v04s",
    "s3_3_6v05/s3_3_6v05i",
    "s3_3_6v05/s3_3_6v05s"
-  ],
-  "ibmMeta/assert.testSet": [
-   "assert_029/assert_029_1",
-   "assert_029/assert_029_2",
-   "assert_029/assert_029_3"
-  ],
-  "ibmMeta/constraintsOnAttribute.testSet": [
-   "s3_2_3ii01/s3_2_3ii01i",
-   "s3_2_3ii01/s3_2_3ii01s",
-   "s3_2_3ii04/s3_2_3ii04i",
-   "s3_2_3ii04/s3_2_3ii04s",
-   "s3_2_3v01/s3_2_3v01i",
-   "s3_2_3v01/s3_2_3v01s",
-   "s3_2_3v04/s3_2_3v04i",
-   "s3_2_3v04/s3_2_3v04s"
-  ],
-  "ibmMeta/defaultAttributesApply.testSet": [
-   "s3_4_2_4ii02/s3_4_2_4ii02i",
-   "s3_4_2_4ii02/s3_4_2_4ii02s",
-   "s3_4_2_4ii11/s3_4_2_4ii11i",
-   "s3_4_2_4ii11/s3_4_2_4ii11s",
-   "s3_4_2_4v01/s3_4_2_4v01i",
-   "s3_4_2_4v01/s3_4_2_4v01s",
-   "s3_4_2_4v02/s3_4_2_4v02i",
-   "s3_4_2_4v02/s3_4_2_4v02s",
-   "s3_4_2_4v03/s3_4_2_4v03i",
-   "s3_4_2_4v03/s3_4_2_4v03s",
-   "s3_4_2_4v13/s3_4_2_4v13i",
-   "s3_4_2_4v13/s3_4_2_4v13s"
   ],
   "ibmMeta/edcWildcard.testSet": [
    "s3_8_6ii01/s3_8_6ii01i",
@@ -606,16 +533,6 @@
    "s3_4_6v04/s3_4_6v04s",
    "s3_4_6v05/s3_4_6v05i",
    "s3_4_6v05/s3_4_6v05s"
-  ],
-  "ibmMeta/substitutionGroup.testSet": [
-   "s2_2_2v01/s2_2_2v01i",
-   "s2_2_2v01/s2_2_2v01s",
-   "s2_2_2v02/s2_2_2v02i",
-   "s2_2_2v02/s2_2_2v02s"
-  ],
-  "ibmMeta/targetNamespace.testSet": [
-   "targetNamespace_005/targetNamespace_005_1",
-   "targetNamespace_005/targetNamespace_005_2"
   ],
   "ibmMeta/typeAlternatives.testSet": [
    "s3_12ii04/s3_12ii04i",

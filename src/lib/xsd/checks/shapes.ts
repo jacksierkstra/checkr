@@ -39,33 +39,37 @@ const SCHEMA_CONTENT = `(include|import|redefine|annotation)* ((${DEFINITIONS}|e
 const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
 const TYPE_ONCE = { type: "simpleType complexType", default: "fixed" };
 
-/** The rows of elements, with what comes after the type. */
-const elementRows = (afterType = ""): Row[] => {
+/** What only local declarations have in 1.1. It needs a `name`, and no `form` (Structures 1.1, 3.2.3 and 3.3.3). */
+const TARGET = "targetNamespace:anyURI";
+const TARGET_CONFLICTS = { targetNamespace: "ref form" };
+
+/** The rows of elements, with the type of `substitutionGroup`, what comes after the type and the attributes of a local one that only one version has. */
+const elementRows = (heads: string, afterType = "", more = "", conflicts = {}): Row[] => {
   const content = `(simpleType|complexType)? ${afterType} (unique|key|keyref)*`;
   const ref = "type nillable block default fixed form simpleType complexType unique key keyref";
   const local: Row[3] = {
     oneOf: "name ref",
-    conflicts: { ...TYPE_ONCE, ref: `${ref} ${afterType.replace("*", "")}` },
+    conflicts: { ...TYPE_ONCE, ...conflicts, ref: `${ref} ${afterType.replace("*", "")}` },
   };
   return [
     [
       "schema/element",
-      `${ELEMENT} name!:NCName substitutionGroup:QName abstract:boolean final:derivation`,
+      `${ELEMENT} name!:NCName substitutionGroup:${heads} abstract:boolean final:derivation`,
       content,
       { conflicts: TYPE_ONCE },
     ],
-    ["element", `${ELEMENT} ref:QName form:form ${OCCURS}`, content, local],
+    ["element", `${ELEMENT} ref:QName form:form ${OCCURS} ${more}`, content, local],
     [
       "all/element",
-      `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne`,
+      `${ELEMENT} ref:QName form:form minOccurs:zeroOrOne maxOccurs:zeroOrOne ${more}`,
       content,
       local,
     ],
   ];
 };
 
-/** The rows of attributes, with the attributes that only one version has. */
-const attributeRows = (more = ""): Row[] => [
+/** The rows of attributes, with the attributes that only one version has, on each of them or on a local one. */
+const attributeRows = (more = "", moreLocal = "", conflicts = {}): Row[] => [
   [
     "schema/attribute",
     `name!:attributeName type:QName ${VALUE} ${more}`,
@@ -74,17 +78,22 @@ const attributeRows = (more = ""): Row[] => [
   ],
   [
     "attribute",
-    `name:attributeName ref:QName type:QName use:use form:form ${VALUE} ${more}`,
+    `name:attributeName ref:QName type:QName use:use form:form ${VALUE} ${more} ${moreLocal}`,
     "simpleType?",
     {
       oneOf: "name ref",
-      conflicts: { type: "simpleType", default: "fixed", ref: "type form simpleType" },
+      conflicts: {
+        ...conflicts,
+        type: "simpleType",
+        default: "fixed",
+        ref: "type form simpleType",
+      },
     },
   ],
 ];
 
-/** The rows of types, with the facets that there are and what comes after the attributes. */
-const typeRows = (facetNames: Set<string>, last = ""): Row[] => {
+/** The rows of types, with the facets that there are, what comes after the attributes, and the attributes of 1.1. */
+const typeRows = (facetNames: Set<string>, last = "", more = ""): Row[] => {
   const facets = `(${[...facetNames].join("|")})*`;
   const attributes = `${ATTRIBUTES} ${last}`.trim();
   const content = `(group|all|choice|sequence)? ${attributes}`;
@@ -92,10 +101,10 @@ const typeRows = (facetNames: Set<string>, last = ""): Row[] => {
   return [
     [
       "schema/complexType redefine/complexType",
-      "name!:NCName mixed:boolean abstract:boolean final:derivation block:derivation",
+      `name!:NCName mixed:boolean abstract:boolean final:derivation block:derivation ${more}`,
       type,
     ],
-    ["complexType", "mixed:boolean", type],
+    ["complexType", `mixed:boolean ${more}`, type],
     ["simpleContent/extension", "base!:QName", attributes],
     ["complexContent/restriction complexContent/extension", "base!:QName", content],
     ["simpleContent/restriction", "base!:QName", `simpleType? ${facets} ${attributes}`],
@@ -117,7 +126,7 @@ const ROWS: Row[] = [
   ["appinfo documentation", "source:anyURI"],
   ["notation", "name!:NCName public:token system:anyURI"],
 
-  ...elementRows(),
+  ...elementRows("QName"),
   ["unique key", "name!:NCName", "selector field+"],
   ["keyref", "name!:NCName refer!:QName", "selector field+"],
   ["selector field", "xpath!:token"],
@@ -157,16 +166,16 @@ const ROWS: Row[] = [
 
 /** The rows that XSD 1.1 adds, or has instead of those of 1.0. */
 const ROWS_OF_11: Row[] = [
-  ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI`, SCHEMA_CONTENT],
-  ...typeRows(FACET_NAMES["1.1"], "assert*"),
-  ...elementRows("alternative*"),
+  ["schema", `${SCHEMA} xpathDefaultNamespace:anyURI defaultAttributes:QName`, SCHEMA_CONTENT],
+  ...typeRows(FACET_NAMES["1.1"], "assert*", "defaultAttributesApply:boolean"),
+  ...elementRows("qnames", "alternative*", TARGET, TARGET_CONFLICTS),
   [
     "alternative",
     "test:string type:QName xpathDefaultNamespace:anyURI",
     "(simpleType|complexType)?",
     { oneOf: "type simpleType complexType" },
   ],
-  ...attributeRows("inheritable:boolean"),
+  ...attributeRows("inheritable:boolean", TARGET, TARGET_CONFLICTS),
   ["assert assertion", "test!:string xpathDefaultNamespace:anyURI"],
   [
     "schema/simpleType redefine/simpleType",

@@ -33,6 +33,7 @@ const CONSTRAINT_KINDS = new Map<string, Kind>([
 
 /** The attributes that refer to a declaration, by the element that they are on. */
 const REFERENCES = new Map<string, [attribute: string, kind: Kind][]>([
+  ["schema", [["defaultAttributes", "attribute group"]]],
   [
     "element",
     [
@@ -114,7 +115,8 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
   ];
 
   const exists = (qname: string, kind: Kind, node: Element): boolean => {
-    if (version === "1.0" && node.localName === "alternative") return true; // It is a mistake itself
+    // In 1.0 these references are a mistake themselves
+    if (version === "1.0" && /^(alternative|schema)$/.test(node.localName)) return true;
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
     const namespace = node.lookupNamespaceURI(prefix) ?? "";
@@ -126,12 +128,13 @@ export const checkNames = (root: Element, version: XsdVersion): ValidationError[
     )
       return true;
     if (namespace === targetNamespace && declared.get(kind)?.has(localName)) return true;
-    if (version === "1.1" && namespace === DATATYPES_NAMESPACE)
+    // `defaultAttributes` must name a loaded or imported group, unlike other references (ADR-034)
+    if (version === "1.1" && (namespace === DATATYPES_NAMESPACE || node === root))
       return unloadedNamespaces(root).has(namespace);
     return !mustDeclare(root, namespace);
   };
 
-  const missing = nodes.flatMap((node) =>
+  const missing = [root, ...nodes].flatMap((node) =>
     (REFERENCES.get(node.localName) ?? []).flatMap(([attribute, kind]) =>
       namesIn(node, attribute)
         .filter((qname) => !exists(qname, kind, node))

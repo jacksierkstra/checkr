@@ -97,7 +97,7 @@ A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `value
 
 The grammar is that of Datatypes 1.1, appendix G. It differs from that of 1.0 in two ways, both in `src/lib/xsd/utils/xsdPattern.ts`:
 
-- A `-` in a character class is a plain character after a range or an escape: `[a-c-1-4]` is `a` to `c`, `-` and `1` to `4`, and `[\w-.]` is correct. A
+- A `-` in a character class is a plain character after a range or an escape for a set of characters, such as `\w`: `[a-c-1-4]` is `a` to `c`, `-` and `1` to `4`, and `[\w-.]` is correct. A
   range still cannot begin or end with a `-` without a backslash, as in `[a--z]`.
 - `\p{IsNowhere}` and `\P{IsNowhere}`, with the name of a block that checkr does not know, match every character. In 1.0 they are `SCHEMA_INVALID`. checkr
   knows the block names of XSD 1.0 only, so a later name such as `IsGreekandCoptic` also matches every character.
@@ -162,9 +162,10 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    (`src/lib/xsd/utils/xsdPattern.ts`), but a backslash before any character that is no letter or digit is accepted.
 3. `checkNames` finds each reference to something that does not exist, and each name that is declared twice. A reference into a
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
-   resolve: those are not loaded (ADR-009). What such a reference refers to is not checked.
+   resolve: those are not loaded (ADR-009). What such a reference refers to is not checked. Only `defaultAttributes` of XSD 1.1 needs the `xs:import`.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
    contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
+   In 1.1 an attribute group may contain itself: `AttributeUses` reads each group of the circle once.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
    and an `xs:keyref` with another number of fields than its key. `Assertions` finds an expression that is wrong, or that checkr does not support, also in an `xs:alternative`. `checkExclusions` finds a `notQName` in a namespace that the
    wildcard does not allow anyway.
@@ -178,8 +179,9 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    are no error.
 8. `checkNotations` finds an `xs:NOTATION` without an enumeration as the type of an element, attribute, list item or simple content,
    and an enumeration of a notation that the schema does not declare.
-9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple.
-10. `checkAttributes` collects the attributes of each type, with groups and the base type. It finds a name or an `xs:ID` that is
+9. `checkDeclarations` checks each `default` and `fixed` against its type, and that the type of an attribute is simple. In XSD 1.1 it also finds a
+   local `targetNamespace` that is not that of the schema outside a restriction.
+10. `checkAttributes` collects the attributes of each type, with groups, the `defaultAttributes` of the schema and the base type. It finds a name or an `xs:ID` that is
     there twice, a changed `fixed` value, and what a restriction may not have: a new attribute, one that is no longer required, one
     whose type does not derive from that in the base (without a type it is `xs:anySimpleType`), or a wider `xs:anyAttribute`. In XSD 1.1 a restriction cannot
     change `inheritable` either. In an extension it finds an

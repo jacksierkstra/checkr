@@ -71,6 +71,13 @@ export class Definitions {
     return qname ? this.lookUp(kind, qname, node) : undefined;
   }
 
+  /** The heads of the substitution groups that an element is in: one at most in 1.0. */
+  headsOf(element: Element): Element[] {
+    return tokensOf(element, "substitutionGroup").flatMap(
+      (qname) => this.lookUp("element", qname, element) ?? [],
+    );
+  }
+
   /** The types that an attribute of a node names, then those that its xs:simpleType children define. */
   typesIn(node: Element, attribute: string): Type[] {
     const named = tokensOf(node, attribute).map((qname) =>
@@ -106,6 +113,7 @@ export class Definitions {
       const [, prefix = ""] = tokensOf(node, "ref")[0].split(":").reverse();
       return namespaceOfPrefix(prefix, node) ?? "";
     }
+    if (node.hasAttribute("targetNamespace")) return targetNamespaceOf(node);
     const formDefault = `${node.localName}FormDefault`;
     const [form] = [...tokensOf(node, "form"), ...tokensOf(this.root, formDefault)];
     const isQualified = node.parentNode === this.root || form === "qualified";

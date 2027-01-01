@@ -15,8 +15,8 @@ export class Substitutions {
 
   constructor(private definitions: Definitions) {
     for (const node of definitions.nodes) {
-      const head = definitions.find("element", node, "substitutionGroup");
-      if (head) this.members.set(head, [...(this.members.get(head) ?? []), node]);
+      for (const head of definitions.headsOf(node))
+        this.members.set(head, [...(this.members.get(head) ?? []), node]);
     }
   }
 
@@ -43,18 +43,24 @@ export class Substitutions {
   blockedOf(element: Element): Set<string> {
     const head = this.definitions.find("element", element);
     const allowed = this.matchesOf(element);
-    const names = (head ? this.membersOf(head) : []).map(
+    const names = [...(head ? this.membersOf(head) : [])].map(
       (node) => `${this.definitions.namespaceOf(node)} ${localNameOf(node)}`,
     );
     return new Set(names.filter((name) => !allowed.has(name)));
   }
 
-  /** The members of a group, and those of each member that `isHead` accepts. */
-  private membersOf(head: Element, isHead: (node: Element) => boolean = () => true): Element[] {
-    return (this.members.get(head) ?? []).flatMap((node) => [
-      node,
-      ...(isHead(node) ? this.membersOf(node, isHead) : []),
-    ]);
+  /** The members of a group, and those of each member that `isHead` accepts. An element with several heads is there once. */
+  private membersOf(
+    head: Element,
+    isHead: (node: Element) => boolean = () => true,
+    seen = new Set<Element>(),
+  ): Set<Element> {
+    for (const node of this.members.get(head) ?? []) {
+      if (seen.has(node)) continue;
+      seen.add(node);
+      if (isHead(node)) this.membersOf(node, isHead, seen);
+    }
+    return seen;
   }
 
   /**
@@ -62,10 +68,9 @@ export class Substitutions {
    * has no members, so it passes none on to the head of its own group.
    */
   private substitutesOf(head: Element): Element[] {
-    const members = this.membersOf(
-      head,
-      (node) => !this.definitions.blockOf(node).includes("substitution"),
-    );
+    const members = [
+      ...this.membersOf(head, (node) => !this.definitions.blockOf(node).includes("substitution")),
+    ];
     if (members.length === 0) return members;
     const type = this.definitions.typeOf(head);
     const blocked = this.definitions.blockedBy(head);
