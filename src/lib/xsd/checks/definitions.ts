@@ -8,8 +8,7 @@ import {
 } from "@lib/xsd/utils/nodes.js";
 import { unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 import { BUILTIN_BASES } from "@lib/xsd/utils/builtinBase.js";
-import { XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
-import { isBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
+import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
 
 /** The node that defines a type, the name of a built-in one, or undefined for a type that is not loaded (ADR-009). */
 export type Type = Element | string | undefined;
@@ -84,7 +83,7 @@ export class Definitions {
   typeNamed(qname: string, node: Element): Type {
     const [localName, prefix = ""] = qname.split(":").reverse();
     if (node.lookupNamespaceURI(prefix) !== XSD_NAMESPACE) return this.lookUp("type", qname, node);
-    return isBuiltinType(`xs:${localName}`) ? `xs:${localName}` : undefined;
+    return BUILTIN_TYPE_NAMES[this.xsdVersion].has(localName) ? `xs:${localName}` : undefined;
   }
 
   /** The type of an element or attribute declaration, or of the one that it refers to. */
@@ -130,10 +129,13 @@ export class Definitions {
     return [...new Set([...this.blockOf(element), ...byType])];
   }
 
-  /** The type that a type derives from. A list, a union and a primitive type derive from xs:anySimpleType. */
+  /** The type that a type derives from. A list and a union derive from xs:anySimpleType, a primitive type only in 1.0. */
   baseOf(type: Type): Type {
     if (type === undefined || type === "xs:anyType") return undefined;
-    if (typeof type === "string") return BUILTIN_BASES[type] ?? "xs:anySimpleType";
+    if (typeof type === "string") {
+      const primitiveBase = this.xsdVersion === "1.1" ? "xs:anyAtomicType" : "xs:anySimpleType";
+      return BUILTIN_BASES[type] ?? primitiveBase;
+    }
     if (type.localName === "complexType") {
       const derivation = derivationOf(type);
       return derivation ? this.typesIn(derivation, "base")[0] : "xs:anyType";

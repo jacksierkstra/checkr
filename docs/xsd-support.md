@@ -6,6 +6,11 @@ Checkr follows XSD 1.0 by default, and this page is about that version unless it
 `new Checkr({ xsdVersion: "1.1" })` chooses XSD 1.1 ([ADR-028](./adr/ADR-028-xsd-11-support.md)). Support is not complete. What differs from 1.0 today:
 - ✅ Conditional inclusion: `vc:minVersion` and the other `vc:` attributes are compared with version 1.1, a wrong value of one is a mistake in
   the schema, and an `xs:schema` that is left out itself counts as empty
+- ✅ The types `xs:anyAtomicType`, `xs:dateTimeStamp`, `xs:yearMonthDuration`, `xs:dayTimeDuration` and `xs:error`, which no value fits
+- ✅ The facet `xs:explicitTimezone` (`required`, `prohibited`, `optional`)
+- ✅ Values: `+INF`, the year `0000`, `24:00:00` as the same `xs:time` as `00:00:00`, and any text as `xs:anyURI`
+- ✅ An `xs:union` may not contain itself, nor a type made from it. `xs:anySimpleType` and `xs:anyAtomicType` cannot be a member or item type
+- ✅ `final="extension"` on an `xs:simpleType`, and no types in the namespace `http://www.w3.org/2001/XMLSchema-datatypes`
 - 🚧 Everything else that only 1.1 has, such as `xs:assert`, `xs:alternative` and `xs:openContent`, gives a `SCHEMA_INVALID` error, as in 1.0
 
 ## Structure and content models

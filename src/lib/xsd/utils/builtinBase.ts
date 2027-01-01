@@ -1,6 +1,14 @@
-/** The built-in types that derive from another one than xs:anySimpleType (Datatypes 1.0, 3). */
+/** The built-in types that derive from another one than xs:anySimpleType (Datatypes 1.0, 3), or than xs:anyAtomicType in XSD 1.1. */
 export const BUILTIN_BASES: Record<string, string> = {
   "xs:anySimpleType": "xs:anyType",
+  "xs:anyAtomicType": "xs:anySimpleType",
+  "xs:NMTOKENS": "xs:anySimpleType",
+  "xs:IDREFS": "xs:anySimpleType",
+  "xs:ENTITIES": "xs:anySimpleType",
+  "xs:error": "xs:anySimpleType",
+  "xs:dateTimeStamp": "xs:dateTime",
+  "xs:yearMonthDuration": "xs:duration",
+  "xs:dayTimeDuration": "xs:duration",
   "xs:normalizedString": "xs:string",
   "xs:token": "xs:normalizedString",
   "xs:language": "xs:token",

@@ -1,3 +1,4 @@
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { FACET_NAMES } from "@lib/xsd/utils/builtinNames.js";
 
 /** What the schema for schemas (Structures 1.0, appendix A) says about one XSD element. */
@@ -32,7 +33,6 @@ const MODEL_GROUP = "(all|choice|sequence)";
 const COMPLEX_CONTENT = `(group|all|choice|sequence)? ${ATTRIBUTES}`;
 const COMPLEX_TYPE = `(simpleContent|complexContent|(${COMPLEX_CONTENT}))`;
 const PARTICLES = "(element|group|choice|sequence|any)*";
-const FACETS = `(${[...FACET_NAMES].join("|")})*`;
 const DEFINITIONS = "simpleType|complexType|group|attributeGroup";
 const ELEMENT = `name:NCName type:QName nillable:boolean block:elementBlock ${VALUE}`;
 const ELEMENT_CONTENT = "(simpleType|complexType)? (unique|key|keyref)*";
@@ -43,6 +43,14 @@ const LOCAL_ELEMENT: Row[3] = {
     ...TYPE_ONCE,
     ref: "type nillable block default fixed form simpleType complexType unique key keyref",
   },
+};
+
+const restrictionRows = (facetNames: Set<string>): Row[] => {
+  const facets = `(${[...facetNames].join("|")})*`;
+  return [
+    ["simpleContent/restriction", "base!:QName", `simpleType? ${facets} ${ATTRIBUTES}`],
+    ["restriction", "base:QName", `simpleType? ${facets}`, { oneOf: "base simpleType" }],
+  ];
 };
 
 /**
@@ -108,7 +116,6 @@ const ROWS: Row[] = [
   ["complexType", "mixed:boolean", COMPLEX_TYPE],
   ["simpleContent", "", "(restriction|extension)"],
   ["complexContent", "mixed:boolean", "(restriction|extension)"],
-  ["simpleContent/restriction", "base!:QName", `simpleType? ${FACETS} ${ATTRIBUTES}`],
   ["simpleContent/extension", "base!:QName", ATTRIBUTES],
   ["complexContent/restriction complexContent/extension", "base!:QName", COMPLEX_CONTENT],
 
@@ -126,7 +133,7 @@ const ROWS: Row[] = [
     "(restriction|list|union)",
   ],
   ["simpleType", "", "(restriction|list|union)"],
-  ["restriction", "base:QName", `simpleType? ${FACETS}`, { oneOf: "base simpleType" }],
+  ...restrictionRows(FACET_NAMES["1.0"]),
   ["list", "itemType:QName", "simpleType?", { oneOf: "itemType simpleType" }],
   ["union", "memberTypes:qnames", "simpleType*"],
   ["minExclusive minInclusive maxExclusive maxInclusive", "value!:string fixed:boolean"],
@@ -135,6 +142,17 @@ const ROWS: Row[] = [
   ["whiteSpace", "value!:whiteSpace fixed:boolean"],
   ["enumeration", "value!:string"],
   ["pattern", "value!:pattern"],
+];
+
+/** The rows that XSD 1.1 adds, or has instead of those of 1.0. */
+const ROWS_OF_11: Row[] = [
+  ...restrictionRows(FACET_NAMES["1.1"]),
+  [
+    "schema/simpleType redefine/simpleType",
+    "name!:NCName final:anyDerivation",
+    "(restriction|list|union)",
+  ],
+  ["explicitTimezone", "value!:explicitTimezone fixed:boolean"],
 ];
 
 const NO_ID = ["appinfo", "documentation"];
@@ -157,9 +175,14 @@ const shapeOf = (name: string, [, attributes, ownContent = "", rules]: Row): Sha
   };
 };
 
-const SHAPES = new Map(
-  ROWS.flatMap((row) => words(row[0]).map((name) => [name, shapeOf(name, row)] as const)),
-);
+const shapesOf = (rows: Row[]) =>
+  rows.flatMap((row) => words(row[0]).map((name) => [name, shapeOf(name, row)] as const));
+
+const SHAPES_OF_10 = new Map(shapesOf(ROWS));
+const SHAPES: Record<XsdVersion, Map<string, Shape>> = {
+  "1.0": SHAPES_OF_10,
+  "1.1": new Map([...SHAPES_OF_10, ...shapesOf(ROWS_OF_11)]),
+};
 
 /** The elements that only XSD 1.1 has. */
 const ELEMENTS_OF_11 = new Set(
@@ -181,5 +204,5 @@ export const isElementOf11 = (name: string): boolean => ELEMENTS_OF_11.has(name)
 export const isAttributeOf11 = (attribute: string, name: string, parent = ""): boolean =>
   ATTRIBUTES_OF_11.get(attribute)?.test(`${parent}/${name}`) ?? false;
 
-export const shapeFor = (name: string, parent = ""): Shape | undefined =>
-  SHAPES.get(`${parent}/${name}`) ?? SHAPES.get(name);
+export const shapeFor = (version: XsdVersion, name: string, parent = ""): Shape | undefined =>
+  SHAPES[version].get(`${parent}/${name}`) ?? SHAPES[version].get(name);

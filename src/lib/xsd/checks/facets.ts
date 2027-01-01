@@ -12,17 +12,18 @@ import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { directChildElements } from "@lib/xsd/utils/nodes.js";
 import { FACET_NAMES } from "@lib/xsd/utils/builtinNames.js";
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
-import { compareValues } from "@lib/xsd/utils/compareValues.js";
+import { TO_DATE_TIME, compareValues } from "@lib/xsd/utils/compareValues.js";
 
 const LENGTHS = ["length", "minLength", "maxLength"];
 const BOUNDS = ["minInclusive", "minExclusive", "maxInclusive", "maxExclusive"];
 const DIGITS = ["totalDigits", "fractionDigits"];
 
-/** The facets of an atomic type besides pattern, whiteSpace and enumeration, by primitive type (Datatypes 1.0, 4.1.5). */
-const EXTRA_FACETS = new Map<string, string[]>([
+/** The facets of an atomic type besides pattern, whiteSpace and enumeration, by primitive type (Datatypes 1.0, 4.1.5, and 1.1, 4.1.5). */
+const EXTRA_FACETS = new Map<string, readonly string[]>([
   ...["string", "hexBinary", "base64Binary", "anyURI", "QName", "NOTATION"].map(
     (name) => [`xs:${name}`, LENGTHS] as const,
   ),
+  ...[...TO_DATE_TIME.keys()].map((name) => [name, [...BOUNDS, "explicitTimezone"]] as const),
   ["xs:decimal", [...BOUNDS, ...DIGITS]],
   ["xs:boolean", []],
   ["xs:anySimpleType", []],
@@ -59,6 +60,7 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   totalDigits: { totalDigits: "<=", fractionDigits: ">=" },
   fractionDigits: { totalDigits: "<=", fractionDigits: "<=" },
   whiteSpace: { whiteSpace: ">=" },
+  explicitTimezone: { explicitTimezone: ">=" },
 };
 
 /** Facets that may not be in one step together. */
@@ -74,9 +76,16 @@ const NOT_TOGETHER: Record<string, string[]> = {
 
 const WHITE_SPACES = ["preserve", "replace", "collapse"];
 
-const compareFacets = (name: string, a: string, b: string, primitive: string) => {
+const compareFacets = (
+  name: string,
+  a: string,
+  b: string,
+  { primitive, xsdVersion }: SimpleType,
+) => {
+  // Only "optional" can become another value (Datatypes 1.1, 4.3.14.4)
+  if (name === "explicitTimezone") return a === b ? 0 : b === "optional" ? 1 : -1;
   if (name === "whiteSpace") return WHITE_SPACES.indexOf(a) - WHITE_SPACES.indexOf(b);
-  return compareValues(a, b, BOUNDS.includes(name) ? primitive : "xs:decimal");
+  return compareValues(a, b, BOUNDS.includes(name) ? primitive : "xs:decimal", xsdVersion);
 };
 
 interface Step {
@@ -107,7 +116,7 @@ const relationFault = (name: string, value: string, step: Step): string | undefi
   );
   if (forbidden) return `cannot be together with ${forbidden}`;
   const inherited = type.facets.get(name);
-  const orderTo = (limit: string) => compareFacets(name, value, limit, type.primitive);
+  const orderTo = (limit: string) => compareFacets(name, value, limit, type);
   if (inherited?.fixed && orderTo(inherited.value) !== 0)
     return `is fixed to "${inherited.value}" in the base type`;
 
@@ -124,7 +133,10 @@ const relationFault = (name: string, value: string, step: Step): string | undefi
 
 const isInBase = (name: string, raw: string, base: SimpleType): boolean => {
   if (name === "enumeration") return accepts(base, raw);
-  return !BOUNDS.includes(name) || isValidBuiltinType(normalizeFor(raw, base), base.builtin);
+  return (
+    !BOUNDS.includes(name) ||
+    isValidBuiltinType(normalizeFor(raw, base), base.builtin, base.xsdVersion)
+  );
 };
 
 /** Adds one facet to the type of the step, or reports why it does not fit. */
@@ -151,7 +163,9 @@ const applyFacet = (node: Element, step: Step): ValidationError[] => {
 
 /** The base type with the facets of a restriction, and the errors in those. */
 const restrict = (base: SimpleType, restriction: Element) => {
-  const facets = directChildElements(restriction).filter((c) => FACET_NAMES.has(c.localName));
+  const facets = directChildElements(restriction).filter((c) =>
+    FACET_NAMES[base.xsdVersion].has(c.localName),
+  );
   const valuesOf = (name: string) =>
     facets.filter((f) => f.localName === name).map((f) => f.getAttribute("value") ?? "");
   const patterns = valuesOf("pattern");
@@ -177,7 +191,9 @@ export class SimpleTypes {
   /** The type of a value; undefined for a type that is not loaded, or that has no simple content. */
   typeOf(type: Type): SimpleType | undefined {
     if (type === undefined || type === "xs:anyType") return undefined;
-    return typeof type === "string" ? builtinType(type) : this.typeIn(type);
+    return typeof type === "string"
+      ? builtinType(type, this.definitions.xsdVersion)
+      : this.typeIn(type);
   }
 
   /** The type that a simpleType or complexType defines, or that one of the elements in it does. */
@@ -193,7 +209,15 @@ export class SimpleTypes {
     return this.definitions.typesIn(node, attribute).map((type) => this.typeOf(type));
   }
 
+  /** In 1.1 no value is validated against xs:NOTATION itself (Datatypes 1.1, 3.3.19), so as a member it accepts none. */
+  private membersIn(union: Element): (SimpleType | undefined)[] {
+    return this.typesIn(union, "memberTypes").filter(
+      (type) => type?.primitive !== "xs:NOTATION" || type.enumeration || type.xsdVersion === "1.0",
+    );
+  }
+
   private read(node: Element): SimpleType | undefined {
+    const { xsdVersion } = this.definitions;
     switch (node.localName) {
       case "simpleType":
       case "complexType":
@@ -202,9 +226,9 @@ export class SimpleTypes {
         return content && this.typeIn(content);
       }
       case "list":
-        return listOf(this.typesIn(node, "itemType")[0]);
+        return listOf(this.typesIn(node, "itemType")[0], xsdVersion);
       case "union":
-        return unionOf(this.typesIn(node, "memberTypes"));
+        return unionOf(this.membersIn(node), xsdVersion);
       case "extension":
         return this.typesIn(node, "base")[0];
       case "restriction": {

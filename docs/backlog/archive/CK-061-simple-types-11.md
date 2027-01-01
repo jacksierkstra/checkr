@@ -3,7 +3,7 @@ id: CK-061
 title: Add the simple types and facets of XSD 1.1
 area: xsd
 priority: P1
-status: todo
+status: done
 depends_on: [CK-060]
 required_context: [docs/research/xsd-11.md, docs/type-system.md, docs/adding-an-xsd-feature.md]
 optional_context: [docs/adr/ADR-034-schema-validation.md]
@@ -66,3 +66,16 @@ CK-060. Shrinks the W3C baseline for XSD 1.1 (hence `touches_harness`).
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+XSD 1.1 mode has the new types, `explicitTimezone`, the changed values and the rules for unions. `explicitTimezone`, `dateTimeStamp`, `yearMonthDuration`, `dayTimeDuration`
+and both `Zone` test sets have no failures left. For XSD 1.1, 234 W3C tests are fixed and `baseline-1.1.json` went from 1,245 to 1,011 tests. XSD 1.0 has the same results.
+The JavaScript in `dist` grows by 3.2%.
+
+The owner approved on 2027-01-01:
+
+- `ste110/ste110` and `ste110/ste110.i` are in `unreachable.json` for 1.1. They expect a union that contains itself to be valid, and `s3_16_2si05` expects the opposite.
+- A written `<xs:union/>` without members stays `SCHEMA_INVALID`, unlike this brief says: Structures 1.1, 3.16.3 requires a member. Only `xs:error` has none.
+- `xs:NOTATION` as a member of a union is accepted in the schema, but the member accepts no value. `simple093` expects the schema to be invalid and `particlesZ007` expects it to
+  be valid, so `simple093` stays in the baseline.
+
+A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `valueKey` apply the right rules without asking for it.

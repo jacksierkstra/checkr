@@ -1,7 +1,7 @@
 import { Value } from "@lib/validator/assessment.js";
 import { SimpleType, itemsOf, memberOf, normalizeFor } from "@lib/xsd/checks/simpleType.js";
 import { isValidBuiltinType } from "@lib/xsd/utils/builtinTypeCheck.js";
-import { TO_DATE_TIME, parseDateTime, parseDuration } from "@lib/xsd/utils/compareValues.js";
+import { momentOf, parseDuration } from "@lib/xsd/utils/compareValues.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 import { namespaceOfPrefix } from "@lib/xsd/utils/nodes.js";
 
@@ -21,7 +21,12 @@ const canonicalName = (text: string, node: Element): string => {
 };
 
 /** One text for all spellings of a value of a primitive type; that of the other types is the text itself. */
-const canonical = (text: string, primitive: string, node: Element): string => {
+const canonical = (
+  text: string,
+  primitive: string,
+  { xsdVersion }: SimpleType,
+  node: Element,
+): string => {
   switch (primitive) {
     case "xs:decimal":
       return canonicalDecimal(text);
@@ -41,8 +46,8 @@ const canonical = (text: string, primitive: string, node: Element): string => {
     case "xs:duration":
       return JSON.stringify(parseDuration(text));
     default: {
-      const toDateTime = TO_DATE_TIME.get(primitive);
-      return toDateTime ? JSON.stringify(parseDateTime(toDateTime(text))) : text;
+      const moment = momentOf(text, primitive, xsdVersion);
+      return moment ? JSON.stringify(moment) : text;
     }
   }
 };
@@ -56,10 +61,10 @@ const keyFor = (type: SimpleType, raw: string, node: Element): string => {
   const [item] = type.parts;
   if (type.variety === "list")
     return `list ${JSON.stringify(itemsOf(text).map((one) => (item ? keyFor(item, one, node) : one)))}`;
-  const isValid = isValidBuiltinType(text, type.builtin);
+  const isValid = isValidBuiltinType(text, type.builtin, type.xsdVersion);
   // A value of xs:anySimpleType has no type of its own, so it is compared as text
   const primitive = type.primitive === "xs:anySimpleType" ? "xs:string" : type.primitive;
-  return `${primitive} ${isValid ? canonical(text, primitive, node) : text}`;
+  return `${primitive} ${isValid ? canonical(text, primitive, type, node) : text}`;
 };
 
 /**

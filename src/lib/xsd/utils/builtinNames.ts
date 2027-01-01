@@ -1,24 +1,34 @@
 import { XMLDocument } from "@lib/types/xml.js";
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 
 export const XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 
-/** The types of XSD 1.0, by local name. */
-export const BUILTIN_TYPE_NAMES = new Set(
-  (
-    "anyType anySimpleType string boolean decimal float double duration dateTime time date gYearMonth gYear " +
-    "gMonthDay gDay gMonth hexBinary base64Binary anyURI QName NOTATION normalizedString token language NMTOKEN " +
-    "NMTOKENS Name NCName ID IDREF IDREFS ENTITY ENTITIES integer nonPositiveInteger negativeInteger long int short " +
-    "byte nonNegativeInteger unsignedLong unsignedInt unsignedShort unsignedByte positiveInteger"
-  ).split(" "),
-);
+const TYPES_OF_10 = (
+  "anyType anySimpleType string boolean decimal float double duration dateTime time date gYearMonth gYear " +
+  "gMonthDay gDay gMonth hexBinary base64Binary anyURI QName NOTATION normalizedString token language NMTOKEN " +
+  "NMTOKENS Name NCName ID IDREF IDREFS ENTITY ENTITIES integer nonPositiveInteger negativeInteger long int short " +
+  "byte nonNegativeInteger unsignedLong unsignedInt unsignedShort unsignedByte positiveInteger"
+).split(" ");
 
-/** The facets of XSD 1.0. */
-export const FACET_NAMES = new Set(
-  (
-    "minExclusive minInclusive maxExclusive maxInclusive totalDigits fractionDigits " +
-    "length minLength maxLength enumeration whiteSpace pattern"
-  ).split(" "),
-);
+/** The built-in types of each version, by local name. */
+export const BUILTIN_TYPE_NAMES: Record<XsdVersion, Set<string>> = {
+  "1.0": new Set(TYPES_OF_10),
+  "1.1": new Set([
+    ...TYPES_OF_10,
+    ...["anyAtomicType", "dateTimeStamp", "yearMonthDuration", "dayTimeDuration", "error"],
+  ]),
+};
+
+const FACETS_OF_10 = (
+  "minExclusive minInclusive maxExclusive maxInclusive totalDigits fractionDigits " +
+  "length minLength maxLength enumeration whiteSpace pattern"
+).split(" ");
+
+/** The facets of each version that checkr supports. */
+export const FACET_NAMES: Record<XsdVersion, Set<string>> = {
+  "1.0": new Set(FACETS_OF_10),
+  "1.1": new Set([...FACETS_OF_10, "explicitTimezone"]),
+};
 
 /** The attributes of a schema that name a type. */
 const TYPE_ATTRIBUTES = ["type", "base", "itemType", "memberTypes"];

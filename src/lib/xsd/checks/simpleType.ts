@@ -1,7 +1,9 @@
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { primitiveOf } from "@lib/xsd/utils/builtinBase.js";
 import {
   INTEGER_BOUNDS,
   WhiteSpace,
+  hasTimezone,
   isValidBuiltinType,
   normalizeSpace,
   whiteSpaceOf,
@@ -18,6 +20,8 @@ export interface Facet {
 /** A simple type with all that it inherits. */
 export interface SimpleType {
   variety: "atomic" | "list" | "union";
+  /** The version of XSD whose rules decide which values are valid, and which are the same. */
+  xsdVersion: XsdVersion;
   /** The nearest built-in type, and the primitive type that it derives from. For a list these stand for its length. */
   builtin: string;
   primitive: string;
@@ -38,8 +42,9 @@ const BUILTIN_LISTS = new Map([
 
 const facet = (value: string, fixed = false): Facet => ({ value, fixed });
 
-export const listOf = (item: SimpleType | undefined): SimpleType => ({
+export const listOf = (item: SimpleType | undefined, xsdVersion: XsdVersion): SimpleType => ({
   variety: "list",
+  xsdVersion,
   builtin: "xs:NMTOKENS",
   primitive: "xs:NMTOKENS",
   facets: new Map([["whiteSpace", facet("collapse", true)]]),
@@ -47,8 +52,12 @@ export const listOf = (item: SimpleType | undefined): SimpleType => ({
   parts: [item],
 });
 
-export const unionOf = (members: (SimpleType | undefined)[]): SimpleType => ({
+export const unionOf = (
+  members: (SimpleType | undefined)[],
+  xsdVersion: XsdVersion,
+): SimpleType => ({
   variety: "union",
+  xsdVersion,
   builtin: "xs:anySimpleType",
   primitive: "xs:anySimpleType",
   facets: new Map(),
@@ -56,10 +65,11 @@ export const unionOf = (members: (SimpleType | undefined)[]): SimpleType => ({
   parts: members,
 });
 
-export const builtinType = (name: string): SimpleType => {
+export const builtinType = (name: string, xsdVersion: XsdVersion): SimpleType => {
+  if (name === "xs:error") return unionOf([], xsdVersion); // Structures 1.1, 3.16.7.3
   const item = BUILTIN_LISTS.get(name);
   if (item) {
-    const list = listOf(builtinType(item));
+    const list = listOf(builtinType(item, xsdVersion), xsdVersion);
     list.facets.set("minLength", facet("1"));
     return list;
   }
@@ -70,8 +80,10 @@ export const builtinType = (name: string): SimpleType => {
     if (bounds[0]) facets.set("minInclusive", facet(bounds[0]));
     if (bounds[1]) facets.set("maxInclusive", facet(bounds[1]));
   }
+  if (name === "xs:dateTimeStamp") facets.set("explicitTimezone", facet("required", true));
   return {
     variety: "atomic",
+    xsdVersion,
     builtin: name,
     primitive: primitiveOf(name),
     facets,
@@ -148,6 +160,18 @@ const BOUNDS: Record<string, Omit<Measure, "of">> = {
   maxExclusive: { relation: "less than", holds: (order) => order < 0 },
 };
 
+/** Datatypes 1.1, 4.3.14.3. */
+const timezoneFault = (rule: string, text: string): ValueFault | undefined => {
+  const isRequired = rule === "required";
+  if (rule === "optional" || hasTimezone(text) === isRequired) return undefined;
+  return {
+    kind: "type",
+    reason: `must have ${isRequired ? "a" : "no"} timezone, but found "${text}"`,
+    expected: isRequired ? "a timezone" : "no timezone",
+    actual: text,
+  };
+};
+
 /** A value without a certain order, such as NaN, is outside every limit. */
 const facetFault = (
   name: string,
@@ -167,9 +191,14 @@ const facetFault = (
       actual,
     };
   }
+  if (name === "explicitTimezone") return timezoneFault(limit, text);
   const bound = BOUNDS[name];
   if (!bound) return undefined;
-  const order = compareValues(text, limit, type.primitive);
+  // In 1.1 no value is in order with NaN, not even itself (Datatypes 1.1, 3.3.4.1)
+  const isOutOfOrder = type.xsdVersion === "1.1" && limit === "NaN";
+  const order = isOutOfOrder
+    ? undefined
+    : compareValues(text, limit, type.primitive, type.xsdVersion);
   if (order !== undefined && bound.holds(order)) return undefined;
   return {
     kind: "range",
@@ -185,7 +214,7 @@ const typeFaults = (text: string, raw: string, type: SimpleType): ValueFault[] =
     { kind: "type", reason, expected, actual },
   ];
   if (type.variety === "atomic")
-    return isValidBuiltinType(text, type.builtin)
+    return isValidBuiltinType(text, type.builtin, type.xsdVersion)
       ? []
       : fault(`must be a valid ${type.builtin}, but found "${text}"`, type.builtin, text);
   if (type.variety === "union")
@@ -210,8 +239,9 @@ export const isSame = (type: SimpleType | undefined, first: string, second: stri
   }
   const [a, b] = [normalizeFor(first, type), normalizeFor(second, type)];
   if (type.variety === "atomic") {
-    const isComparable = [a, b].every((text) => isValidBuiltinType(text, type.primitive));
-    return isComparable ? compareValues(a, b, type.primitive) === 0 : a === b;
+    const { primitive, xsdVersion } = type;
+    const isComparable = [a, b].every((text) => isValidBuiltinType(text, primitive, xsdVersion));
+    return isComparable ? compareValues(a, b, primitive, xsdVersion) === 0 : a === b;
   }
   const [items, others] = [itemsOf(a), itemsOf(b)];
   return (

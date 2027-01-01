@@ -1,7 +1,8 @@
 import { ValidationError } from "@lib/types/validation.js";
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { directChildElements, targetNamespaceOf } from "@lib/xsd/utils/nodes.js";
 import { BUILTIN_TYPE_NAMES, XSD_NAMESPACE } from "@lib/xsd/utils/builtinNames.js";
-import { mustDeclare } from "@lib/xsd/utils/notLoaded.js";
+import { mustDeclare, unloadedNamespaces } from "@lib/xsd/utils/notLoaded.js";
 
 /** What a name can stand for. Each kind has its own names; a keyref shares them with the keys, but no `refer` finds it. */
 type Kind =
@@ -56,6 +57,9 @@ const REFERENCES = new Map<string, [attribute: string, kind: Kind][]>([
   ["keyref", [["refer", "key"]]],
 ]);
 
+/** XSD 1.0 has the built-in types in this namespace as well (Datatypes 1.0, 3.1). In 1.1 that is an error. */
+const DATATYPES_NAMESPACE = "http://www.w3.org/2001/XMLSchema-datatypes";
+
 const namesIn = (node: Element, attribute: string): string[] =>
   node.getAttribute(attribute)?.match(/\S+/g) ?? [];
 
@@ -95,7 +99,7 @@ const declareNames = (
 };
 
 /** Reports every reference to something that does not exist, and every name that is declared twice. */
-export const checkNames = (root: Element): ValidationError[] => {
+export const checkNames = (root: Element, version: XsdVersion): ValidationError[] => {
   const targetNamespace = targetNamespaceOf(root);
   const nodes = schemaNodes(root);
   const declared = new Map<Kind, Set<string>>();
@@ -113,9 +117,15 @@ export const checkNames = (root: Element): ValidationError[] => {
     if (prefix === "xml") return true; // Bound without a declaration, and never the target namespace
     const namespace = node.lookupNamespaceURI(prefix) ?? "";
     if (prefix && !namespace) return false;
-    if (namespace === XSD_NAMESPACE && kind === "type" && BUILTIN_TYPE_NAMES.has(localName))
+    if (
+      namespace === XSD_NAMESPACE &&
+      kind === "type" &&
+      BUILTIN_TYPE_NAMES[version].has(localName)
+    )
       return true;
     if (namespace === targetNamespace && declared.get(kind)?.has(localName)) return true;
+    if (version === "1.1" && namespace === DATATYPES_NAMESPACE)
+      return unloadedNamespaces(root).has(namespace);
     return !mustDeclare(root, namespace);
   };
 

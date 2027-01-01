@@ -1,5 +1,5 @@
 import { ValidationError } from "@lib/types/validation.js";
-import { Definitions, childrenOf, occursNever } from "@lib/xsd/checks/definitions.js";
+import { Definitions, Type, childrenOf, occursNever } from "@lib/xsd/checks/definitions.js";
 import { invalid, tagOf } from "@lib/xsd/checks/structure.js";
 import { directXsdChildren } from "@lib/xsd/utils/nodes.js";
 
@@ -10,14 +10,21 @@ const groupReferences = (node: Element): Element[] => {
   return childrenOf(node).flatMap(groupReferences);
 };
 
+/** What a simple type is made of: in 1.1 a union may not contain itself either (Datatypes 1.1, 2.4.1.3). */
+const partsOf = (type: Element, definitions: Definitions): Type[] => {
+  if (type.localName !== "simpleType" || definitions.xsdVersion === "1.0") return [];
+  const [variety] = childrenOf(type);
+  return ["itemType", "memberTypes"].flatMap((name) => definitions.typesIn(variety, name));
+};
+
 /** The nodes that a global declaration may not lead back to itself through. */
 const nextOf = (node: Element, definitions: Definitions): (Element | undefined)[] => {
   switch (node.localName) {
     case "simpleType":
-    case "complexType": {
-      const base = definitions.baseOf(node);
-      return typeof base === "string" ? [] : [base];
-    }
+    case "complexType":
+      return [definitions.baseOf(node), ...partsOf(node, definitions)].filter(
+        (type) => typeof type !== "string",
+      );
     case "element":
       return [definitions.find("element", node, "substitutionGroup")];
     case "group":

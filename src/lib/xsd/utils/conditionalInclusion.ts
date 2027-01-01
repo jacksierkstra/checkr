@@ -32,15 +32,18 @@ const available = (names: string, known: Set<string>, node: Element): boolean[] 
     return known.has(localName) && node.lookupNamespaceURI(prefix) === XSD_NAMESPACE;
   });
 
-const whenMissing = (known: Set<string>): Condition => ({
+/** The names that each version knows. */
+type Known = Record<XsdVersion, Set<string>>;
+
+const whenMissing = (known: Known): Condition => ({
   isValue: areQNames,
-  excludes: (value, node) => available(value, known, node).includes(false),
+  excludes: (value, node, version) => available(value, known[version], node).includes(false),
 });
 
-const whenAllAvailable = (known: Set<string>): Condition => ({
+const whenAllAvailable = (known: Known): Condition => ({
   isValue: areQNames,
   excludes: (value, node, version) => {
-    const found = available(value, known, node);
+    const found = available(value, known[version], node);
     // By the rules of 1.1 an empty list excludes its element
     return !found.includes(false) && (found.length > 0 || version === "1.1");
   },

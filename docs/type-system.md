@@ -69,8 +69,22 @@ for what a wildcard accepts, and never when it is the target namespace.
   - `xs:totalDigits` - Maximum total significant digits
   - `xs:fractionDigits` - Maximum digits after the decimal point
 
-An `xs:anyURI` is only rejected for a `%` that escapes nothing (`100%`), a colon without a scheme before it or anything after it
+- **`xs:explicitTimezone`**, in XSD 1.1 and only for dates and times: whether a value must or may not have a timezone. A fault is
+  `TYPE_MISMATCH` on an element, `ATTRIBUTE_INVALID` on an attribute.
+
+In XSD 1.0 an `xs:anyURI` is only rejected for a `%` that escapes nothing (`100%`), a colon without a scheme before it or anything after it
 (`:a`, `a:`), and a `//` without a host. XSD 1.0 counts all other characters that do not belong in a URI as escaped.
+
+### Values in XSD 1.1
+
+A `SimpleType` has the version of its schema, so `faultsOf`, `isSame` and `valueKey` apply the right rules without asking for it. The tables in
+`src/lib/xsd/utils/builtinNames.ts` and `builtinTypeCheck.ts` have the names and the values of each version. What 1.1 changes:
+
+- `+INF` is a number, and the year `0000` exists: it is 1 BCE and a leap year, `-0001` is 2 BCE.
+- `24:00:00` is the same `xs:time` as `00:00:00`. In an `xs:dateTime` it is the start of the next day, as in 1.0.
+- Any text is an `xs:anyURI`.
+- No value is within a `minInclusive` or `maxInclusive` of `NaN`. In both versions `NaN` is the same as itself in an enumeration or key, and zero the
+  same as negative zero.
 
 ### Whitespace and empty elements
 
@@ -88,6 +102,9 @@ every type derives from `xs:anyType`, every simple type from `xs:anySimpleType`.
 from the union; nothing derives from a type that an element declares in place. The prefix is resolved in the document, so
 `xs:int` there needs an `xmlns:xs`. The declaration keeps deciding `default`, `fixed` and `nillable`; the named type decides the rest.
 
+In XSD 1.1 every primitive type derives from `xs:anyAtomicType`, and lists and unions do not. A member type of a union inside the union only counts when
+that inner union has no facets either.
+
 ## Schema checks
 
 These things happen to a schema before it is used. Each mistake is a `SCHEMA_INVALID` error, and the document is then not validated.
@@ -102,13 +119,13 @@ From step 4 on, a step only runs when the ones before it found nothing, because 
    namespace that needs an `xs:import` is not an error, nor is one that an `xs:include` or `xs:redefine` in the schema may
    resolve: those are not loaded (ADR-009). What such a reference refers to is not checked.
 4. `checkCycles` finds each type that derives from itself, each circular substitution group, and each group or attribute group that
-   contains itself with no element in between. A union may contain itself.
+   contains itself with no element in between. In XSD 1.0 a union may contain itself; in 1.1 it is a mistake, also through a list or a derived type.
 5. `checkIdentityConstraints` finds an `xpath` outside the subset of Structures 1.0, 3.11.6, or with a prefix that is not declared,
    and an `xs:keyref` with another number of fields than its key. `checkExclusions` finds a `notQName` in a namespace that the
    wildcard does not allow anyway.
 6. `checkDerivations` compares each type with its base (Structures 1.0, 3.4.6 and 3.14.6): the kind of base, `final` and
    `finalDefault`, a list of lists, and simple, mixed or empty content. The type of a member of a substitution group must derive
-   from that of the head. Step 12 compares the content.
+   from that of the head. Step 12 compares the content. In XSD 1.1 `xs:anySimpleType` and `xs:anyAtomicType` cannot be a base, item or member type.
 7. `checkFacets` compares each facet in a restriction with the base type and with the other
    facets, by the "Constraints on Schema Components" of Datatypes 1.0, 4.3. `src/lib/xsd/checks/simpleType.ts` has the types with
    all that they inherit, and `compareValues` the order of their values. Two facets in an order that is not certain, such as `P1M` and `P30D`,
@@ -187,5 +204,6 @@ own `xs:enumeration` and `xs:pattern` apply as well. A fault is `TYPE_MISMATCH` 
 - **A name that an `xs:import`, `xs:include` or `xs:redefine` may declare is not checked**, because its schema is not loaded. With an
   `xs:include`, that hides a typing mistake in a name of the target namespace under a strict wildcard or in an `xsi:type`.
 - **An ambiguous content model with a group that repeats a fixed number of times is not always found**, when the length of a round varies: `((a{1,2} | b){2}, b)` is accepted.
-- **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD does not allow it, but the W3C suite calls such a schema valid (`particlesZ007`).
+- **`xs:NOTATION` without an enumeration is accepted as a member type of a union.** XSD 1.0 does not allow it, but the W3C suite calls such a schema valid
+  (`particlesZ007`). XSD 1.1 only forbids to validate a value with it, so there the member accepts no value.
 - `xs:import`, `xs:include`, `xs:redefine` (external schema loading) — explicitly deferred. See [ADR-009](./adr/ADR-009-deferred-xsd-features.md).

@@ -1,3 +1,4 @@
+import { XsdVersion } from "@lib/types/xsdVersion.js";
 import { parseNumericValue } from "@lib/xsd/utils/numericValue.js";
 
 /** Negative, zero or positive like a sort function; undefined when the two values have no order. */
@@ -47,7 +48,12 @@ export const TO_DATE_TIME = new Map<string, (text: string) => string>([
 const DATE_TIME =
   /^(-?\d+)(?:-(\d\d)(?:-(\d\d)(?:T(\d\d):(\d\d):([\d.]+))?)?)?(?:(Z)|([+-])(\d\d):(\d\d))?$/;
 
-export const parseDateTime = (text: string): { seconds: number; hasTimezone: boolean } => {
+interface Moment {
+  seconds: number;
+  hasTimezone: boolean;
+}
+
+const parseDateTime = (text: string): Moment => {
   const [, year, month = 1, day = 1, hours = 0, minutes = 0, seconds = 0, utc, sign, ...zone] =
     DATE_TIME.exec(text) ?? [];
   const offset = sign ? Number(`${sign}1`) * (Number(zone[0]) * 3600 + Number(zone[1]) * 60) : 0;
@@ -58,9 +64,20 @@ export const parseDateTime = (text: string): { seconds: number; hasTimezone: boo
   };
 };
 
+/** The moment that a value of a date or time type stands for; undefined for another primitive type. */
+export const momentOf = (
+  text: string,
+  primitive: string,
+  version: XsdVersion,
+): Moment | undefined => {
+  const toDateTime = TO_DATE_TIME.get(primitive);
+  // Without a date, 24:00:00 is the same time as 00:00:00 (Datatypes 1.1, 3.3.8.2)
+  const isSameMidnight = version === "1.1" && primitive === "xs:time";
+  return toDateTime && parseDateTime(toDateTime(isSameMidnight ? text.replace(/^24/, "00") : text));
+};
+
 /** Datatypes 1.0, 3.2.7.4: a value without a timezone can be in any. */
-const compareDateTimes = (a: string, b: string): Order => {
-  const [first, second] = [parseDateTime(a), parseDateTime(b)];
+const compareMoments = (first: Moment, second: Moment): Order => {
   const difference = first.seconds - second.seconds;
   const isCertain = first.hasTimezone === second.hasTimezone || Math.abs(difference) > MAX_TIMEZONE;
   return isCertain ? difference : undefined;
@@ -107,7 +124,12 @@ const compareFloats = (a: string, b: string, round: (value: number) => number): 
 const isTrue = (text: string): boolean => text === "true" || text === "1";
 
 /** The order of two normalised, valid values of a primitive type (Datatypes 1.0, 3.2). */
-export const compareValues = (a: string, b: string, primitive: string): Order => {
+export const compareValues = (
+  a: string,
+  b: string,
+  primitive: string,
+  version: XsdVersion,
+): Order => {
   if (a === b) return 0;
   switch (primitive) {
     case "xs:decimal":
@@ -129,8 +151,8 @@ export const compareValues = (a: string, b: string, primitive: string): Order =>
       // The prefixes are not resolved: two of them can stand for one namespace
       return a.replace(/^.*:/, "") === b.replace(/^.*:/, "") ? 0 : undefined;
     default: {
-      const toDateTime = TO_DATE_TIME.get(primitive);
-      return toDateTime && compareDateTimes(toDateTime(a), toDateTime(b));
+      const [first, second] = [a, b].map((text) => momentOf(text, primitive, version));
+      return first && second && compareMoments(first, second);
     }
   }
 };

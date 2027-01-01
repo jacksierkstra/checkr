@@ -52,7 +52,7 @@ export class XSDParserImpl implements XSDParser {
   /** Throws the mistakes in the schema (ADR-034). Each group of checks relies on it that those before found nothing. */
   private read(doc: XMLDocument): Schema {
     const root = doc.documentElement;
-    throwIfAny(checkStructure(root, this.xsdVersion), checkNames(root));
+    throwIfAny(checkStructure(root, this.xsdVersion), checkNames(root, this.xsdVersion));
 
     normalizeBuiltinNames(doc);
     const definitions = new Definitions(root, this.xsdVersion);

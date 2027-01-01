@@ -24,12 +24,19 @@ const nameOf = (type: Type): string =>
 export const isSimple = (type: Type): boolean =>
   typeof type === "object" ? type.localName === "simpleType" : type !== "xs:anyType";
 
+const ALL_METHODS = ["extension", "restriction", "list", "union"];
+
+/** The types that only built-in ones derive from (Datatypes 1.1, 2.4.1 and 3.2). */
+const isSpecial = (type: Type): boolean =>
+  type === "xs:anySimpleType" || type === "xs:anyAtomicType";
+
 /** The ways to derive from a declaration that its `final`, or else the `finalDefault` of the schema, forbids. */
-const finalOf = (node: Element, { root }: Definitions): string[] => {
+const finalOf = (node: Type, { root }: Definitions): string[] => {
+  if (typeof node !== "object") return node === "xs:error" ? ALL_METHODS : []; // Structures 1.1, 3.16.7.3
   const final = node.hasAttribute("final")
     ? tokensOf(node, "final")
     : tokensOf(root, "finalDefault");
-  return final.includes("#all") ? ["extension", "restriction", "list", "union"] : final;
+  return final.includes("#all") ? ALL_METHODS : final;
 };
 
 /** The xs:list or xs:union that a simple type is, or restricts. */
@@ -52,13 +59,18 @@ const hasFacets = (type: Type, definitions: Definitions): boolean => {
   );
 };
 
-/** The member types of a union, and theirs. A union may contain itself. */
-const membersOf = (type: Type, definitions: Definitions, seen = new Set<Type>()): Set<Type> => {
+/** The member types of a union, and those of each union that `isOpen` is true for. In 1.0 a union may contain itself. */
+const membersOf = (
+  type: Type,
+  definitions: Definitions,
+  isOpen: (union: Type) => boolean = () => true,
+  seen = new Set<Type>(),
+): Set<Type> => {
   const variety = varietyOf(type, definitions);
-  if (variety?.localName !== "union" || seen.has(type)) return seen;
+  if (variety?.localName !== "union" || seen.has(type) || !isOpen(type)) return seen;
   seen.add(type);
   for (const member of definitions.typesIn(variety, "memberTypes")) {
-    membersOf(member, definitions, seen);
+    membersOf(member, definitions, isOpen, seen);
     seen.add(member);
   }
   return seen;
@@ -78,7 +90,13 @@ export const isDerivedFrom = (
   definitions: Definitions,
   excluded: string[] = [],
 ): boolean => {
-  const members = hasFacets(base, definitions) ? new Set<Type>() : membersOf(base, definitions);
+  // In 1.1 the facets of a union inside the union count as well (Structures 1.1, 3.16.6.3, 2.2.4.3)
+  const members = membersOf(
+    base,
+    definitions,
+    (union) =>
+      (definitions.xsdVersion === "1.0" && union !== base) || !hasFacets(union, definitions),
+  );
   if (base === undefined || members.has(undefined)) return true;
   for (let step = type; step !== "xs:anyType"; step = definitions.baseOf(step)) {
     if (step === undefined || step === base) return true;
@@ -103,9 +121,11 @@ const checkSimple = (node: Element, definitions: Definitions): ValidationError[]
   const attribute = BASE_ATTRIBUTES[method];
   return definitions.typesIn(node, attribute).flatMap((type) => {
     const name = nameOf(type);
-    if (!isSimple(type) || (method === "restriction" && type === "xs:anySimpleType"))
+    // In 1.1 they cannot be an item or member type either (Structures 1.1, 3.16.6.2, 2.1 and 3.1)
+    const mayBeSpecial = method !== "restriction" && definitions.xsdVersion === "1.0";
+    if (!isSimple(type) || (isSpecial(type) && !mayBeSpecial))
       return [invalid(`"${name}" cannot be the ${attribute} of a simple type.`, name)];
-    if (typeof type === "object" && finalOf(type, definitions).includes(method))
+    if (finalOf(type, definitions).includes(method))
       return [invalid(`"${name}" is final: no ${method} can derive from it.`, name)];
     const parts = [type, ...membersOf(type, definitions)];
     if (method === "list" && parts.some((part) => isList(part, definitions)))
@@ -126,8 +146,10 @@ const simpleContentFault = (complexType: Element, definitions: Definitions): str
   if (isSimple(base)) return "is a simple type, which only an extension can have as its base";
   const [inline] = directXsdChildren(derivation, "simpleType");
   if (content.kind === "simple") {
-    const isNarrower =
-      !inline || isDerivedFrom(inline, valueTypeOf(base, definitions), definitions);
+    const valueType = valueTypeOf(base, definitions);
+    if (!inline && definitions.xsdVersion === "1.1" && isSpecial(valueType))
+      return `has a value of type "${nameOf(valueType)}", which cannot be restricted`;
+    const isNarrower = !inline || isDerivedFrom(inline, valueType, definitions);
     return isNarrower ? undefined : "has a value that the xs:simpleType does not derive from";
   }
   return inline && content.kind === "mixed" && content.isEmptiable
@@ -158,7 +180,7 @@ const checkComplex = (complexType: Element, definitions: Definitions): Validatio
   if (!derivation) return [];
   const base = definitions.baseOf(complexType);
   const method = derivation.localName;
-  const isFinal = typeof base === "object" && finalOf(base, definitions).includes(method);
+  const isFinal = finalOf(base, definitions).includes(method);
   const isSimpleContent = childrenOf(complexType)[0].localName === "simpleContent";
   const faultOf = isSimpleContent ? simpleContentFault : complexContentFault;
   const fault = isFinal

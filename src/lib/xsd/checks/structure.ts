@@ -18,6 +18,7 @@ const VALUE_TYPES = new Map<string, RegExp>([
   ["use", /^(optional|prohibited|required)$/],
   ["processContents", /^(lax|skip|strict)$/],
   ["whiteSpace", /^(preserve|replace|collapse)$/],
+  ["explicitTimezone", /^(optional|required|prohibited)$/],
   ["wildcard", /^(##any|##other|((##targetNamespace|##local|(?!##)\S+)( |$))*)$/],
   ["notNamespace", /^((##targetNamespace|##local|(?!##)\S+)( |$))*$/],
   ["elementBlock", setOf("extension|restriction|substitution")],
@@ -35,13 +36,13 @@ const isPattern = (value: string): boolean => {
   }
 };
 
-const isValid = (value: string, type: string): boolean => {
-  if (type === "attributeName") return value !== "xmlns" && isValid(value, "NCName");
+const isValid = (value: string, type: string, version: XsdVersion): boolean => {
+  if (type === "attributeName") return value !== "xmlns" && isValid(value, "NCName", version);
   if (type === "pattern") return isPattern(value);
   if (type === "notQName")
-    return isValid(value.replace(/##defined(Sibling)?(?= |$)/g, "_"), "qnames");
-  if (type === "qnames") return value.split(" ").every((name) => isValid(name, "QName"));
-  return VALUE_TYPES.get(type)?.test(value) ?? isValidBuiltinType(value, `xs:${type}`);
+    return isValid(value.replace(/##defined(Sibling)?(?= |$)/g, "_"), "qnames", version);
+  if (type === "qnames") return value.split(" ").every((name) => isValid(name, "QName", version));
+  return VALUE_TYPES.get(type)?.test(value) ?? isValidBuiltinType(value, `xs:${type}`, version);
 };
 
 const valueOf = (node: Element, attribute: string): string | undefined => {
@@ -77,7 +78,7 @@ interface Checked {
 
 const checkAttributes = ({ node, parent, shape, version }: Checked): ValidationError[] => {
   const errors = Array.from(node.attributes).flatMap(({ name, namespaceURI, value: raw }) => {
-    if (name === "xml:lang" && !isValid(normalizeSpace(raw, "collapse"), "language"))
+    if (name === "xml:lang" && !isValid(normalizeSpace(raw, "collapse"), "language", version))
       return [invalid(`"${raw}" is not a language for "xml:lang" on ${tagOf(node)}.`, raw)];
     // The schema for schemas leaves other namespaces free, and a namespace declaration is in one
     if (namespaceURI && namespaceURI !== XSD_NAMESPACE) return [];
@@ -88,7 +89,7 @@ const checkAttributes = ({ node, parent, shape, version }: Checked): ValidationE
     }
     // The spaces in a pattern count
     const value = type === "pattern" ? raw : (valueOf(node, name) ?? "");
-    if (isValid(value, type)) return [];
+    if (isValid(value, type, version)) return [];
     return [invalid(`"${value}" is not a value for "${name}" on ${tagOf(node)}.`, value)];
   });
   for (const [name, { required }] of shape.attributes) {
@@ -136,7 +137,10 @@ const checkContent = ({ node, shape, version }: Checked): ValidationError[] => {
   const errors = children
     .filter((child) => child.namespaceURI !== XSD_NAMESPACE || !allowed.has(child.localName))
     .map((child) => {
-      const isOf11 = child.namespaceURI === XSD_NAMESPACE && isElementOf11(child.localName);
+      const isOf11 =
+        child.namespaceURI === XSD_NAMESPACE &&
+        isElementOf11(child.localName) &&
+        !shapeFor(version, child.localName, node.localName);
       const hint = isOf11 ? HINTS[version] : "";
       return invalid(`${tagOf(child)} is not allowed in ${tagOf(node)}.${hint}`, child.nodeName);
     });
@@ -171,7 +175,7 @@ export const checkStructure = (root: Element, version: XsdVersion): ValidationEr
   };
 
   const check = (node: Element, parent?: string): ValidationError[] => {
-    const shape = node.namespaceURI === XSD_NAMESPACE && shapeFor(node.localName, parent);
+    const shape = node.namespaceURI === XSD_NAMESPACE && shapeFor(version, node.localName, parent);
     if (!shape) return []; // Reported on the parent
     const checked = { node, parent, shape, version };
     const errors = checkAttributes(checked);
